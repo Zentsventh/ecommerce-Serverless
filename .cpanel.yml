@@ -7,30 +7,29 @@ deployment:
 
       export REPOPATH="/home/zentdev/repositories/ferreteria-kimora"
       export DEPLOYPATH="/home/zentdev/ferreteria-kimora-app"
-      export PATH="/opt/cpanel/ea-php83/root/usr/bin:/opt/cpanel/composer/bin:$PATH"
+
+      export PHP_BIN="/opt/cpanel/ea-php83/root/usr/bin/php"
+      export COMPOSER_BIN="$DEPLOYPATH/composer.phar"
+
+      export PATH="/opt/cpanel/ea-php83/root/usr/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
       echo "=== INICIANDO DESPLIEGUE KIMORA ==="
 
       mkdir -p "$DEPLOYPATH"
 
       test -f "$DEPLOYPATH/.env" || {
-        echo "ERROR: No existe el .env de produccion"
+        echo "ERROR: No existe .env"
         exit 1
       }
 
-      echo "=== VERIFICANDO REQUISITOS ==="
+      test -f "$COMPOSER_BIN" || {
+        echo "ERROR: No existe composer.phar"
+        exit 1
+      }
 
-      command -v php
-      command -v composer
-      command -v node
-      command -v npm
-      command -v rsync
+      echo "=== VERIFICANDO PHP ==="
 
-      php -v
-      php -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);'
-      composer --version
-      node --version
-      npm --version
+      "$PHP_BIN" -v
 
       echo "=== COPIANDO PROYECTO ==="
 
@@ -39,11 +38,12 @@ deployment:
         --exclude='.github/' \
         --exclude='.env' \
         --exclude='.env.*' \
-        --exclude='storage/' \
-        --exclude='vendor/' \
-        --exclude='node_modules/' \
-        --exclude='public/storage' \
-        --exclude='public/hot' \
+        --exclude='/storage/' \
+        --exclude='/vendor/' \
+        --exclude='/node_modules/' \
+        --exclude='/composer.phar' \
+        --exclude='/public/storage' \
+        --exclude='/public/hot' \
         "$REPOPATH/" "$DEPLOYPATH/"
 
       cd "$DEPLOYPATH"
@@ -61,34 +61,67 @@ deployment:
       chmod 600 .env
       chmod -R u+rwX storage bootstrap/cache
 
-      echo "=== INSTALANDO COMPOSER ==="
+      echo "=== VERIFICANDO COMPOSER ==="
 
-      composer install \
+      "$PHP_BIN" "$COMPOSER_BIN" --version
+
+      echo "=== INSTALANDO DEPENDENCIAS PHP ==="
+
+      "$PHP_BIN" "$COMPOSER_BIN" install \
         --no-dev \
         --optimize-autoloader \
         --no-interaction \
         --prefer-dist
 
-      composer check-platform-reqs --no-dev
+      "$PHP_BIN" "$COMPOSER_BIN" check-platform-reqs --no-dev
 
-      echo "=== INSTALANDO DEPENDENCIAS FRONTEND ==="
+      echo "=== BUSCANDO NODE.JS ==="
 
-      npm ci --include=dev --no-audit --no-fund
+      for NODE_PATH in \
+        /opt/cpanel/ea-nodejs24/bin \
+        /opt/cpanel/ea-nodejs22/bin \
+        /opt/cpanel/ea-nodejs20/bin \
+        /opt/alt/alt-nodejs24/root/usr/bin \
+        /opt/alt/alt-nodejs22/root/usr/bin \
+        /opt/alt/alt-nodejs20/root/usr/bin
+      do
+        if [ -x "$NODE_PATH/node" ] && [ -x "$NODE_PATH/npm" ]; then
+          export PATH="$NODE_PATH:$PATH"
+          break
+        fi
+      done
 
-      echo "=== COMPILANDO VITE ==="
+      if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
 
-      npm run build
+        node --version
+        npm --version
+
+        echo "=== INSTALANDO DEPENDENCIAS FRONTEND ==="
+
+        npm ci --include=dev --no-audit --no-fund
+
+        echo "=== COMPILANDO VITE ==="
+
+        npm run build
+
+      else
+
+        echo "ERROR: Node.js o NPM no disponibles"
+        echo "Se necesita compilar Vite desde el equipo local"
+        exit 1
+
+      fi
 
       test -f public/build/manifest.json
 
       echo "=== CONFIGURANDO LARAVEL ==="
 
-      php artisan config:clear
-      php artisan route:clear
-      php artisan view:clear
+      "$PHP_BIN" artisan config:clear
+      "$PHP_BIN" artisan route:clear
+      "$PHP_BIN" artisan view:clear
 
       if [ ! -e public/storage ] && [ ! -L public/storage ]; then
-        php artisan storage:link
+        "$PHP_BIN" artisan storage:link
       fi
 
-      echo "=== ARCHIVOS DE PRODUCCION PREPARADOS ==="
+      echo "=== DESPLIEGUE COMPLETADO ==="
