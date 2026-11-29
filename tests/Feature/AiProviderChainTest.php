@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class AiProviderChainTest extends TestCase
 {
-    public function test_four_keys_are_tried_in_order_after_rate_limits(): void
+    public function test_tries_one_key_per_provider_after_rate_limits(): void
     {
         config(['services.gemini.key' => 'gemini-one', 'services.gemini.secondary_key' => 'gemini-two',
             'services.groq.key' => 'groq-three', 'services.groq.secondary_key' => 'groq-four']);
@@ -21,7 +21,7 @@ class AiProviderChainTest extends TestCase
             $slot = $request->hasHeader('x-goog-api-key')
                 ? $request->header('x-goog-api-key')[0] : $request->header('Authorization')[0];
             $requests[] = $slot;
-            if (count($requests) < 4) {
+            if (count($requests) === 1) {
                 return Http::response(['error' => ['message' => 'quota exceeded']], 429);
             }
 
@@ -32,7 +32,7 @@ class AiProviderChainTest extends TestCase
         $result = app(ProviderChain::class)->generate('Responde en español.',
             [['role' => 'user', 'parts' => [['text' => 'Hola']]]]);
 
-        $this->assertSame(['gemini-one', 'gemini-two', 'Bearer groq-three', 'Bearer groq-four'], $requests);
+        $this->assertSame(['gemini-one', 'Bearer groq-three'], $requests);
         $this->assertSame('groq', $result['provider']);
         $this->assertSame('Respuesta de Groq.', $result['content']['parts'][0]['text']);
         $this->assertSame(12, $result['tokens']);

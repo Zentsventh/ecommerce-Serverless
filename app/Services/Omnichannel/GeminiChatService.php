@@ -25,26 +25,13 @@ class GeminiChatService
         if (! $hasAnyKey) {
             return [
                 'type' => 'error',
-                'data' => 'Gemini API key no está configurada. Configure la variable de entorno GEMINI_API_KEY.',
+                'data' => 'No hay una clave de IA configurada. Configure GEMINI_API_KEY o GROQ_API_KEY.',
                 'tokens' => 0,
                 'duration_ms' => 0,
                 'provider' => 'gemini',
             ];
         }
 
-        // If Gemini keys are present, ensure a usable Gemini API key exists
-        if (!empty($geminiPrimary) || !empty($geminiSecondary)) {
-            $apiKey = $geminiPrimary ?: $geminiSecondary ?: env('GEMINI_API_KEY');
-            if (empty($apiKey)) {
-                return [
-                    'type' => 'error',
-                    'data' => 'Gemini API key no está configurada. Configure la variable de entorno GEMINI_API_KEY.',
-                    'tokens' => 0,
-                    'duration_ms' => 0,
-                    'provider' => 'gemini',
-                ];
-            }
-        }
         $contents = [];
         foreach ($history as $message) {
             $contents[] = ['role' => $message['is_ai'] ? 'model' : 'user',
