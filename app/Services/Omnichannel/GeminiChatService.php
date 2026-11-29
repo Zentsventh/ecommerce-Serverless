@@ -82,7 +82,8 @@ class GeminiChatService
         $tokens = 0;
         $provider = 'gemini';
 
-        for ($round = 0; $round < 4; $round++) {
+        // Una consulta normal con herramienta requiere dos rondas; limita ciclos extra.
+        for ($round = 0; $round < 3; $round++) {
             $result = $this->providers->generate($systemPrompt, $contents, $tools, $temperature, 1600,
                 config('omnichannel.gemini.model'));
             if ($result === null) {

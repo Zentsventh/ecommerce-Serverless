@@ -20,11 +20,25 @@ class ProviderChain
      */
     public function generate(string $systemPrompt, array $contents, array $tools = [], float $temperature = 0.7, int $maxTokens = 1600, ?string $geminiModel = null): ?array
     {
-        foreach ($this->providers() as $provider) {
+        $providers = $this->providers();
+        $preferredProvider = Cache::get('ai:preferred_provider');
+        if (is_string($preferredProvider)) {
+            usort($providers, fn (array $a, array $b) =>
+                ($b['name'] === $preferredProvider ? 1 : 0) <=> ($a['name'] === $preferredProvider ? 1 : 0)
+            );
+        }
+
+        // Limita intentos duplicados: como máximo una clave por proveedor y consulta.
+        $attemptedProviders = [];
+        foreach ($providers as $provider) {
+            if (isset($attemptedProviders[$provider['name']])) {
+                continue;
+            }
             $cooldown = 'ai:quota:'.hash('sha256', $provider['name'].':'.$provider['key']);
             if (Cache::has($cooldown)) {
                 continue;
             }
+            $attemptedProviders[$provider['name']] = true;
 
             try {
                 if ($provider['name'] === 'gemini') {
@@ -41,11 +55,12 @@ class ProviderChain
                     }
                     $model = $geminiModel ?: config('chatbot.model');
                     $response = Http::withOptions(['verify' => config('services.gemini.ca_bundle') ?: config('http.ca_bundle') ?: true])
-                        ->withHeaders(['x-goog-api-key' => $provider['key']])->connectTimeout(5)->timeout(25)
+                        ->withHeaders(['x-goog-api-key' => $provider['key']])->connectTimeout(2)->timeout(8)
                         ->post(rtrim(config('omnichannel.gemini.base_url'), '/').'/'.$model.':generateContent', $payload);
                     if ($response->successful()) {
                         $content = $response->json('candidates.0.content');
                         if (is_array($content) && ! empty($content['parts'])) {
+                            Cache::put('ai:preferred_provider', $provider['name'], now()->addMinutes(10));
                             return ['content' => $content, 'tokens' => (int) $response->json('usageMetadata.totalTokenCount', 0), 'provider' => 'gemini'];
                         }
                     }
@@ -63,7 +78,7 @@ class ProviderChain
                         ]], $tools);
                         $payload['tool_choice'] = 'auto';
                     }
-                    $response = Http::withToken($provider['key'])->connectTimeout(5)->timeout(25)
+                    $response = Http::withToken($provider['key'])->connectTimeout(2)->timeout(8)
                         ->post('https://api.groq.com/openai/v1/chat/completions', $payload);
                     if ($response->successful()) {
                         $message = $response->json('choices.0.message', []);
@@ -79,6 +94,7 @@ class ProviderChain
                             ]];
                         }
                         if ($parts !== []) {
+                            Cache::put('ai:preferred_provider', $provider['name'], now()->addMinutes(10));
                             return ['content' => ['role' => 'model', 'parts' => $parts],
                                 'tokens' => (int) $response->json('usage.total_tokens', 0), 'provider' => 'groq'];
                         }

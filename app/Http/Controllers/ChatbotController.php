@@ -84,12 +84,12 @@ class ChatbotController extends Controller
 
             // Si el bot no está pausado, procesar en segundo plano usando Jobs
             if (! $conversation->is_bot_paused) {
-                // AI requests run on a dedicated worker rather than blocking storefront requests.
-                ProcessWebChatbotMessageJob::dispatch(
+                // Procesa la respuesta tras enviar el ACK HTTP; el chat web no espera al cron.
+                ProcessWebChatbotMessageJob::dispatchAfterResponse(
                     $conversation->id,
                     $contact->id,
                     $messages
-                )->onConnection('chatbot')->onQueue('chatbot');
+                );
             }
 
             return response()->json([

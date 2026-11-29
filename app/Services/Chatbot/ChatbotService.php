@@ -117,7 +117,7 @@ class ChatbotService
 
         // 4. Crear el Estado Inicial (formateando los mensajes de entrada)
         $initialMessages = $this->formatMessages($userMessages);
-        $state = new EngineState($initialMessages, maxIterations: 6);
+        $state = new EngineState($initialMessages, maxIterations: 3);
 
         // 5. Orquestar todo en el Motor de Flujos (Workflow)
         $workflow = new ChatbotWorkflow($agentNode, $actionNode);

@@ -7,6 +7,7 @@ export default function ChatBot({ user }) {
     const [message, setMessage] = useState('');
     const [messages, setMessages] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [waitingNote, setWaitingNote] = useState(false);
     const [historyLoaded, setHistoryLoaded] = useState(false);
     const [showEndConfirm, setShowEndConfirm] = useState(false);
     const [agentName, setAgentName] = useState('Asistente KIMORA');
@@ -115,6 +116,10 @@ export default function ChatBot({ user }) {
                         }
 
                         if (data.messages && data.messages.length > 0) {
+                            if (data.messages.some(msg => msg.role === 'bot')) {
+                                setIsLoading(false);
+                                setWaitingNote(false);
+                            }
                             setMessages(prev => {
                                 const newMessages = [...prev];
                                 data.messages.forEach(msg => {
@@ -138,10 +143,19 @@ export default function ChatBot({ user }) {
                 } catch (e) {
                     console.error('Error polling messages:', e);
                 } finally { pollInFlight.current = false; }
-            }, 3000);
+            }, 2000);
         }
         return () => clearInterval(interval);
     }, [isOpen, messages]);
+
+    useEffect(() => {
+        if (!isLoading) {
+            setWaitingNote(false);
+            return;
+        }
+        const timer = setTimeout(() => setWaitingNote(true), 7000);
+        return () => clearTimeout(timer);
+    }, [isLoading]);
 
     // Enviar mensaje a Laravel / Gemini
     const sendMessage = async (text) => {
@@ -173,13 +187,15 @@ export default function ChatBot({ user }) {
                 if (!data.is_bot_paused) {
                      setMessages(prev => [...prev, { role: 'bot', text: data.reply }]);
                 }
-            } else if (!data.success) {
+            } else if (data.success) {
+                if (data.is_bot_paused) setIsLoading(false);
+            } else {
+                setIsLoading(false);
                 setMessages(prev => [...prev, { role: 'bot', text: 'Lo siento, hubo un error al procesar tu solicitud.' }]);
             }
         } catch (e) {
-            setMessages(prev => [...prev, { role: 'bot', text: 'Error de conexión. Intenta de nuevo más tarde.' }]);
-        } finally {
             setIsLoading(false);
+            setMessages(prev => [...prev, { role: 'bot', text: 'Error de conexión. Intenta de nuevo más tarde.' }]);
         }
     };
 
@@ -420,9 +436,13 @@ export default function ChatBot({ user }) {
                             ))}
                             {isLoading && (
                                 <div className="efe-chat-typing">
-                                    <div className="efe-chat-typing-dot"></div>
-                                    <div className="efe-chat-typing-dot"></div>
-                                    <div className="efe-chat-typing-dot"></div>
+                                    {waitingNote ? (
+                                        <span>Estoy revisando esa información para responderte con precisión.</span>
+                                    ) : <>
+                                        <div className="efe-chat-typing-dot"></div>
+                                        <div className="efe-chat-typing-dot"></div>
+                                        <div className="efe-chat-typing-dot"></div>
+                                    </>}
                                 </div>
                             )}
                             <div ref={messagesEndRef} />

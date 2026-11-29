@@ -25,6 +25,7 @@ class ProcessWhatsAppMessageJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
+    public int $timeout = 90;
 
     public function __construct(
         protected int $messageId

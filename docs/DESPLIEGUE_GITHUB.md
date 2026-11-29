@@ -46,19 +46,17 @@ Después de enviar cambios a `main` y ver `Checks` completado correctamente:
 
 El despliegue copia el código sin sobrescribir `.env` ni `storage`, instala dependencias de producción, compila los recursos frontend y genera las cachés de Laravel. No ejecuta migraciones ni seeders. Revisa el resultado y el registro de despliegue de cPanel si alguna tarea falla.
 
-## Activar las respuestas del chatbot en cPanel
+## Procesamiento del chatbot en cPanel
 
-El chatbot web usa una cola de base de datos independiente llamada `chatbot`. Desplegar el código no inicia por sí solo un trabajador de cola; sin este paso, los mensajes entrantes quedan pendientes y la IA no responde.
+El chat web ejecuta la generación de respuesta después de enviar el acuse HTTP. Así el visitante no queda esperando a que corra el cron de cada minuto. El servidor sigue procesando la respuesta y el widget muestra que la está revisando si tarda más de unos segundos.
 
-En **cPanel â†’ Cron Jobs**, crea una tarea que se ejecute cada minuto y pega este comando:
+Las respuestas automáticas de WhatsApp sí usan la cola. En **cPanel → Cron Jobs**, configura una tarea cada minuto con el comando siguiente, ajustando la ruta de PHP y la carpeta según tu cuenta:
 
 ```text
-/opt/cpanel/ea-php83/root/usr/bin/php /home/zentdev/ferreteria-kimora-app/artisan queue:work chatbot --queue=chatbot --once --tries=1 --timeout=120 >> /home/zentdev/ferreteria-kimora-app/storage/logs/chatbot-worker.log 2>&1
+/opt/cpanel/ea-php83/root/usr/bin/php /home/zentdev/ferreteria-kimora-app/artisan queue:work database --queue=default,chatbot --stop-when-empty --max-time=50 --tries=1 --timeout=100 >> /home/zentdev/ferreteria-kimora-app/storage/logs/chatbot-worker.log 2>&1
 ```
 
-El comando procesa como máximo un mensaje por ejecución y sale; cPanel vuelve a iniciarlo en el siguiente minuto. Comprueba que la ruta PHP coincida con la versión asignada al dominio y que el archivo `.env` del servidor tenga las claves actuales del proveedor de IA. Para probar localmente, deja abierto `npm run chatbot:worker` en una terminal mientras usas el chat. No uses el trabajador general para esta comprobación, porque también puede ejecutar otras colas.
-
-Si una llamada al proveedor de IA falla, el chatbot guardará un mensaje breve para el cliente y dejará el detalle técnico sin credenciales en `storage/logs/laravel.log`. Los errores al guardar la respuesta quedan registrados por Laravel en `storage/logs/chatbot-worker.log`.
+El cron puede añadir hasta un minuto de espera a WhatsApp. Para una respuesta casi inmediata por ese canal hace falta un trabajador persistente administrado por el hosting. En local, deja abierto `npm run chatbot:worker` mientras pruebas.
 
 ## Base de datos y seguridad
 
