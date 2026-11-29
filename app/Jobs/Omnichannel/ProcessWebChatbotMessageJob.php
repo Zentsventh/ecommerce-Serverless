@@ -14,6 +14,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ProcessWebChatbotMessageJob implements ShouldQueue
 {
@@ -35,47 +36,68 @@ class ProcessWebChatbotMessageJob implements ShouldQueue
             return; // If bot was paused in the meantime, abort.
         }
 
+        $history = OmnichannelMessage::where('conversation_id', $this->conversationId)
+            ->where('is_internal_note', false)
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->reverse()
+            ->map(fn ($message) => [
+                'role' => $message->direction === 'inbound' ? 'user' : 'bot',
+                'text' => $message->content,
+            ])
+            ->values()
+            ->all();
+
         try {
-            $history = OmnichannelMessage::where('conversation_id', $this->conversationId)->where('is_internal_note', false)
-                ->orderByDesc('id')->limit(20)->get()->reverse()->map(fn ($message) => [
-                    'role' => $message->direction === 'inbound' ? 'user' : 'bot', 'text' => $message->content,
-                ])->values()->all();
-            $reply = $chatbotService->getReply($history, $this->conversationId, $this->contactId);
+            $reply = trim($chatbotService->getReply($history, $this->conversationId, $this->contactId));
+            $isAiGenerated = true;
+        } catch (Throwable $exception) {
+            // Keep provider credentials and raw errors out of logs and customer messages.
+            Log::error('No se pudo generar la respuesta del chatbot.', [
+                'conversation_id' => $this->conversationId,
+                'exception' => $exception::class,
+            ]);
 
-            DB::beginTransaction();
+            $reply = 'Disculpa, ahora mismo no puedo consultar esa información. Inténtalo nuevamente en unos minutos o solicita ayuda a un asesor.';
+            $isAiGenerated = false;
+        }
 
-            if ($reply) {
-                $outboundMessage = OmnichannelMessage::create([
-                    'conversation_id' => $this->conversationId,
-                    'contact_id' => $this->contactId,
-                    'channel' => 'web',
-                    'direction' => 'outbound',
-                    'message_type' => 'text',
-                    'content' => $reply,
-                    'status' => 'sent',
-                    'is_ai_generated' => true,
-                ]);
+        if ($reply === '') {
+            $reply = 'Disculpa, no pude preparar una respuesta. Inténtalo nuevamente o solicita ayuda a un asesor.';
+            $isAiGenerated = false;
+        }
 
-                $conversation->update([
-                    'last_message_preview' => mb_substr($reply, 0, 50),
-                    'last_message_at' => now(),
-                    'message_count' => DB::raw('message_count + 1'),
-                ]);
+        $outboundMessage = DB::transaction(function () use ($conversation, $reply, $isAiGenerated) {
+            $message = OmnichannelMessage::create([
+                'conversation_id' => $this->conversationId,
+                'contact_id' => $this->contactId,
+                'channel' => 'web',
+                'direction' => 'outbound',
+                'message_type' => 'text',
+                'content' => $reply,
+                'status' => 'sent',
+                'is_ai_generated' => $isAiGenerated,
+            ]);
 
-                DB::commit();
+            $conversation->update([
+                'last_message_preview' => mb_substr($reply, 0, 50),
+                'last_message_at' => now(),
+                'message_count' => DB::raw('message_count + 1'),
+            ]);
 
-                // Transmitir al frontend
-                broadcast(new NewMessageReceived($outboundMessage))->toOthers();
-                broadcast(new ConversationUpdated($conversation->refresh()))->toOthers();
-            } else {
-                DB::rollBack();
-            }
+            return $message;
+        });
 
-        } catch (\Exception $e) {
-            if (DB::transactionLevel() > 0) {
-                DB::rollBack();
-            }
-            Log::error('Error en ProcessWebChatbotMessageJob: '.$e->getMessage()."\n".$e->getTraceAsString());
+        // Polling is the fallback, so a realtime transport failure must not lose the reply.
+        try {
+            broadcast(new NewMessageReceived($outboundMessage))->toOthers();
+            broadcast(new ConversationUpdated($conversation->refresh()))->toOthers();
+        } catch (Throwable $exception) {
+            Log::warning('Respuesta del chatbot guardada; no se pudo emitir el evento en tiempo real.', [
+                'conversation_id' => $this->conversationId,
+                'exception' => $exception::class,
+            ]);
         }
     }
 }

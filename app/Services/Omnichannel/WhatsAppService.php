@@ -128,6 +128,11 @@ class WhatsAppService
         if ($this->token === '' || $this->phoneNumberId === '') {
             return ['success' => false, 'data' => ['error' => 'Faltan credenciales de WhatsApp'], 'status_code' => 503];
         }
+
+        if (isset($payload['to']) && is_string($payload['to'])) {
+            $payload['to'] = $this->normalizePhone($payload['to']);
+        }
+
         $url = "{$this->baseUrl}/{$this->phoneNumberId}/messages";
         try {
             $response = Http::withOptions([])->withToken($this->token)->timeout(30)->post($url, $payload);
@@ -149,5 +154,16 @@ class WhatsAppService
 
             return ['success' => false, 'data' => ['error' => $e->getMessage()], 'status_code' => 500];
         }
+    }
+
+    public function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+
+        if (strlen($digits) === 9 && str_starts_with($digits, '9')) {
+            return '51'.$digits;
+        }
+
+        return $digits !== '' ? $digits : $phone;
     }
 }

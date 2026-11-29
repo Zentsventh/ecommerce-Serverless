@@ -23,7 +23,15 @@ class BestSellingProductsTool implements ToolInterface
 
     public function getParametersSchema(): array
     {
-        return ['type' => 'OBJECT', 'properties' => []];
+        return [
+            'type' => 'OBJECT',
+            'properties' => [
+                'limit' => [
+                    'type' => 'INTEGER',
+                    'description' => 'Cantidad máxima de productos más vendidos a consultar (opcional, entre 1 y 10).',
+                ],
+            ],
+        ];
     }
 
     public function execute(array $args): array

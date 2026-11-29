@@ -46,6 +46,20 @@ Después de enviar cambios a `main` y ver `Checks` completado correctamente:
 
 El despliegue copia el código sin sobrescribir `.env` ni `storage`, instala dependencias de producción, compila los recursos frontend y genera las cachés de Laravel. No ejecuta migraciones ni seeders. Revisa el resultado y el registro de despliegue de cPanel si alguna tarea falla.
 
+## Activar las respuestas del chatbot en cPanel
+
+El chatbot web usa una cola de base de datos independiente llamada `chatbot`. Desplegar el código no inicia por sí solo un trabajador de cola; sin este paso, los mensajes entrantes quedan pendientes y la IA no responde.
+
+En **cPanel â†’ Cron Jobs**, crea una tarea que se ejecute cada minuto y pega este comando:
+
+```text
+/opt/cpanel/ea-php83/root/usr/bin/php /home/zentdev/ferreteria-kimora-app/artisan queue:work chatbot --queue=chatbot --once --tries=1 --timeout=120 >> /home/zentdev/ferreteria-kimora-app/storage/logs/chatbot-worker.log 2>&1
+```
+
+El comando procesa como máximo un mensaje por ejecución y sale; cPanel vuelve a iniciarlo en el siguiente minuto. Comprueba que la ruta PHP coincida con la versión asignada al dominio y que el archivo `.env` del servidor tenga las claves actuales del proveedor de IA. Para probar localmente, deja abierto `npm run chatbot:worker` en una terminal mientras usas el chat. No uses el trabajador general para esta comprobación, porque también puede ejecutar otras colas.
+
+Si una llamada al proveedor de IA falla, el chatbot guardará un mensaje breve para el cliente y dejará el detalle técnico sin credenciales en `storage/logs/laravel.log`. Los errores al guardar la respuesta quedan registrados por Laravel en `storage/logs/chatbot-worker.log`.
+
 ## Base de datos y seguridad
 
 Antes de aplicar migraciones en producción, revisa las migraciones y crea un respaldo verificable de la base de datos. Algunas migraciones de limpieza eliminan tablas o columnas antiguas. Aplícalas solo cuando hayas confirmado el respaldo y el esquema destino. No ejecutes seeders de demostración en producción.

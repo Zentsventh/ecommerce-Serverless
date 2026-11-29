@@ -34,7 +34,10 @@ class ProviderChain
                         'generationConfig' => ['temperature' => $temperature, 'maxOutputTokens' => $maxTokens],
                     ];
                     if ($tools !== []) {
-                        $payload['tools'] = [['functionDeclarations' => $tools]];
+                        $payload['tools'] = [['functionDeclarations' => array_map(
+                            fn (array $tool) => $this->geminiTool($tool),
+                            $tools
+                        )]];
                     }
                     $model = $geminiModel ?: config('chatbot.model');
                     $response = Http::withOptions(['verify' => config('services.gemini.ca_bundle') ?: config('http.ca_bundle') ?: true])
@@ -83,14 +86,21 @@ class ProviderChain
                 }
 
                 $status = $response->status();
-                Log::warning('AI provider failed', ['provider' => $provider['name'], 'slot' => $provider['slot'], 'status' => $status]);
+                $providerError = $response->json('error.message');
+                Log::warning('AI provider failed', [
+                    'provider' => $provider['name'],
+                    'slot' => $provider['slot'],
+                    'status' => $status,
+                    'api_error' => is_string($providerError)
+                        ? mb_substr(preg_replace('/(?:AIza[0-9A-Za-z_-]{20,}|gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,})/', '[REDACTED]', strip_tags($providerError)), 0, 300)
+                        : null,
+                ]);
                 if ($status === 429) {
                     $seconds = max(30, min(3600, (int) ($response->header('Retry-After') ?: 60)));
                     Cache::put($cooldown, true, $seconds);
                 }
-                if ($status === 400 || $status === 422) {
-                    return null;
-                }
+                // A bad request from one provider/model should not prevent trying
+                // the remaining configured keys and providers.
             } catch (\Throwable $e) {
                 Log::warning('AI provider connection failed', ['provider' => $provider['name'], 'slot' => $provider['slot'], 'type' => get_class($e)]);
             }
@@ -147,12 +157,28 @@ class ProviderChain
         return $messages;
     }
 
+    private function geminiTool(array $tool): array
+    {
+        if (isset($tool['parameters']['properties']) && $tool['parameters']['properties'] === []) {
+            $tool['parameters']['properties'] = new \stdClass;
+        }
+
+        return $tool;
+    }
+
     private function groqSchema(array $schema): array
     {
         $schema['type'] = strtolower($schema['type'] ?? 'object');
-        foreach ($schema['properties'] ?? [] as &$property) {
+        if (empty($schema['properties'])) {
+            $schema['properties'] = new \stdClass;
+
+            return $schema;
+        }
+
+        foreach ($schema['properties'] as &$property) {
             $property['type'] = strtolower($property['type'] ?? 'string');
         }
+        unset($property);
 
         return $schema;
     }

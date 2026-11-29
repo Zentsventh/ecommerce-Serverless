@@ -6,6 +6,7 @@ namespace App\Services\Omnichannel;
 
 use App\Services\Ai\ProviderChain;
 use App\Services\Chatbot\Tools\BestSellingProductsTool;
+use App\Services\Chatbot\Tools\TransferToHumanTool;
 use App\Services\Chatbot\Tools\ProductSearchTool;
 
 class GeminiChatService
@@ -14,6 +15,36 @@ class GeminiChatService
 
     public function generateResponse(string $systemPrompt, array $history, string $newMessage, float $temperature = 0.7): array
     {
+        // Ensure at least one provider key is configured
+        $geminiPrimary = config('services.gemini.key');
+        $geminiSecondary = config('services.gemini.secondary_key');
+        $groqPrimary = config('services.groq.key');
+        $groqSecondary = config('services.groq.secondary_key');
+
+        $hasAnyKey = !empty($geminiPrimary) || !empty($geminiSecondary) || !empty($groqPrimary) || !empty($groqSecondary);
+        if (! $hasAnyKey) {
+            return [
+                'type' => 'error',
+                'data' => 'Gemini API key no está configurada. Configure la variable de entorno GEMINI_API_KEY.',
+                'tokens' => 0,
+                'duration_ms' => 0,
+                'provider' => 'gemini',
+            ];
+        }
+
+        // If Gemini keys are present, ensure a usable Gemini API key exists
+        if (!empty($geminiPrimary) || !empty($geminiSecondary)) {
+            $apiKey = $geminiPrimary ?: $geminiSecondary ?: env('GEMINI_API_KEY');
+            if (empty($apiKey)) {
+                return [
+                    'type' => 'error',
+                    'data' => 'Gemini API key no está configurada. Configure la variable de entorno GEMINI_API_KEY.',
+                    'tokens' => 0,
+                    'duration_ms' => 0,
+                    'provider' => 'gemini',
+                ];
+            }
+        }
         $contents = [];
         foreach ($history as $message) {
             $contents[] = ['role' => $message['is_ai'] ? 'model' : 'user',
@@ -21,24 +52,28 @@ class GeminiChatService
         }
         $contents[] = ['role' => 'user', 'parts' => [['text' => $newMessage]]];
 
+        $transferTool = new TransferToHumanTool;
         $productSearchTool = new ProductSearchTool;
         $bestSellingProductsTool = new BestSellingProductsTool;
-        $tools = [[
-            'name' => 'transferir_a_humano',
-            'description' => 'Transfiere la conversación a un agente humano solo si el cliente lo solicita o está muy frustrado.',
-            'parameters' => ['type' => 'OBJECT', 'properties' => [
-                'reason' => ['type' => 'STRING', 'description' => 'El motivo de la transferencia.'],
-            ], 'required' => ['reason']],
-        ], [
-            'name' => $productSearchTool->getName(),
-            'description' => $productSearchTool->getDescription(),
-            'parameters' => $productSearchTool->getParametersSchema(),
-        ], [
-            'name' => $bestSellingProductsTool->getName(),
-            'description' => $bestSellingProductsTool->getDescription(),
-            'parameters' => $bestSellingProductsTool->getParametersSchema(),
-        ]];
+        $tools = [
+            [
+                'name' => $transferTool->getName(),
+                'description' => $transferTool->getDescription(),
+                'parameters' => $transferTool->getParametersSchema(),
+            ],
+            [
+                'name' => $productSearchTool->getName(),
+                'description' => $productSearchTool->getDescription(),
+                'parameters' => $productSearchTool->getParametersSchema(),
+            ],
+            [
+                'name' => $bestSellingProductsTool->getName(),
+                'description' => $bestSellingProductsTool->getDescription(),
+                'parameters' => $bestSellingProductsTool->getParametersSchema(),
+            ],
+        ];
         $toolHandlers = [
+            $transferTool->getName() => $transferTool,
             $productSearchTool->getName() => $productSearchTool,
             $bestSellingProductsTool->getName() => $bestSellingProductsTool,
         ];

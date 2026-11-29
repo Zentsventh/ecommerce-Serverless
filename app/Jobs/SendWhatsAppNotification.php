@@ -9,7 +9,9 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use App\Services\WhatsAppService;
+use App\Services\Features\FeatureFlags;
+use App\Services\Omnichannel\WhatsAppService as MetaWhatsAppService;
+use App\Services\WhatsAppService as OpenWaService;
 use Illuminate\Support\Facades\Log;
 
 class SendWhatsAppNotification implements ShouldQueue
@@ -31,13 +33,22 @@ class SendWhatsAppNotification implements ShouldQueue
     /**
      * Execute the job.
      */
-    public function handle(WhatsAppService $whatsAppService): void
+    public function handle(MetaWhatsAppService $metaWhatsApp, OpenWaService $openWaService): void
     {
         if (empty($this->phone)) {
             Log::warning('No se pudo enviar WhatsApp porque el teléfono está vacío.');
+
             return;
         }
 
-        $whatsAppService->sendText($this->phone, $this->message);
+        if (app(FeatureFlags::class)->active('whatsapp_business')
+            && ! empty(config('omnichannel.whatsapp.token'))
+            && ! empty(config('omnichannel.whatsapp.phone_number_id'))) {
+            $metaWhatsApp->sendTextMessage((string) $this->phone, (string) $this->message);
+
+            return;
+        }
+
+        $openWaService->sendText((string) $this->phone, (string) $this->message);
     }
 }
