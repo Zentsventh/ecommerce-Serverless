@@ -1,36 +1,59 @@
-﻿# Publicar en GitHub y desplegar en cPanel
+# Publicar KIMORA en GitHub y desplegar con cPanel
 
-El repositorio del proyecto es `https://github.com/Zentsventh/ferreteria-kimora.git`. La rama de producción será `main`. El workflow `Checks` valida PHP, frontend y pruebas. `Deploy cPanel` prepara el release y se conecta solo cuando se configure `CPANEL_SSH_HOST`; por ahora queda omitido porque cPanel indica que el acceso shell está deshabilitado.
+El repositorio es `https://github.com/Zentsventh/ferreteria-kimora.git` y la rama de trabajo es `main`. El proceso no usa SSH ni una terminal interactiva en cPanel:
 
-## Preparar cPanel
+1. Desde el equipo local, guarda los cambios con Git y envíalos a GitHub.
+2. GitHub Actions ejecuta `Checks` al recibir cada push y valida dependencias, frontend, pruebas y análisis estático.
+3. En cPanel, `Update from Remote` trae los commits de GitHub.
+4. `Deploy HEAD Commit` ejecuta las instrucciones de `.cpanel.yml`.
 
-1. En cPanel, confirma el dominio que alojará KIMORA y su document root. No reutilices `/home/zentdev/public_html/novape.zentdev.store`, que aparece asociado al repositorio anterior.
-2. Pide al proveedor habilitar SSH para el usuario de cPanel. Confirma que estén disponibles PHP 8.3, Composer y las extensiones indicadas en `composer.json`.
-3. Crea una aplicación Laravel en un directorio privado, fuera de `public_html` cuando sea posible. Configura el document root del dominio para que apunte a la carpeta `public` de esa aplicación.
-4. Configura el `.env` de producción en el servidor. Nunca lo subas a GitHub. Genera una `APP_KEY` única y configura base de datos, URL HTTPS, correo, almacenamiento, sesiones, caché y colas.
-5. Configura en GitHub las variables del entorno `production`:
+GitHub Actions no puede ver ni subir archivos locales que aún no se hayan confirmado y enviado con Git. El botón de cPanel tampoco trae cambios sin commit. La documentación de cPanel indica que el despliegue manual requiere un `.cpanel.yml` versionado y un árbol de trabajo limpio.
 
-| Variable | Descripción |
-| --- | --- |
-| `CPANEL_SSH_HOST` | Host SSH confirmado por el proveedor |
-| `CPANEL_SSH_USER` | Usuario de cPanel |
-| `CPANEL_SSH_PORT` | Puerto SSH |
-| `CPANEL_APP_PATH` | Ruta absoluta del proyecto Laravel, no la carpeta pública |
-| `CPANEL_PHP_BIN` | Binario PHP CLI, por ejemplo la ruta `ea-php83` confirmada por el proveedor |
-| `CPANEL_APP_URL` | URL HTTPS del sitio |
+## Crear el repositorio en cPanel
 
-Añade como secretos del mismo entorno `production` `CPANEL_SSH_PRIVATE_KEY` y `CPANEL_SSH_KNOWN_HOSTS`. La clave pública debe autorizarse para ese usuario. Verifica la huella del host con el proveedor antes de guardarla.
+En **Git Version Control → Create**:
 
-## Primer despliegue y base de datos
+1. Activa **Clone a Repository**.
+2. Usa `https://github.com/Zentsventh/ferreteria-kimora.git` como Clone URL.
+3. Usa `repositories/ferreteria-kimora` como Repository Path y `ferreteria-kimora` como nombre.
+4. Clona la rama `main`.
 
-El workflow no copia `.env`, no ejecuta migraciones ni seeders. Conserva los archivos existentes y extrae el código confirmado en `main`, luego genera las cachés de Laravel y reinicia workers de cola. El document root debe apuntar a `CPANEL_APP_PATH/public` y el `.env` debe existir antes de desplegar.
+Mantén el repositorio fuera de `public_html`. No reutilices `/home/zentdev/public_html/novape.zentdev.store`, que pertenece al sitio anterior.
 
-Antes de aplicar migraciones a una base existente, revisa cada migración y realiza un respaldo verificable. Algunas migraciones de limpieza eliminan tablas y columnas antiguas y no se pueden revertir automáticamente. Ejecuta las migraciones de forma manual, con respaldo y una identidad con permisos limitados. Nunca ejecutes `db:seed` en producción para el despliegue.
+## Preparar el primer despliegue
 
-La migración de consolidación solo actualiza el esquema. Los datos de catálogo o demostración se cargan explícitamente con seeders únicamente en entornos nuevos o controlados.
+El `.cpanel.yml` de este proyecto usa esta ruta privada para el código de Laravel:
 
-## Publicación
+`/home/zentdev/ferreteria-kimora-app`
 
-Al integrar los cambios a `main`, GitHub ejecuta `Checks`. `Deploy cPanel` se ejecuta después del push, siempre que estén configuradas las variables y secretos SSH. Mientras falte habilitar shell o confirmar la ruta correcta, el job aparece como omitido; no se publica nada en el servidor.
+Antes del primer despliegue, abre **File Manager** en cPanel, crea esa carpeta si aún no existe y coloca dentro un archivo `.env` con la configuración real de producción. No subas `.env` ni `.env.production` a GitHub. Configura una `APP_KEY` propia, la conexión de base de datos, URL HTTPS, correo y demás valores del servidor.
 
-Los archivos `.env`, `.env.production`, respaldos SQL, `vendor`, `node_modules` y builds locales están excluidos del repositorio. Revisa el panel Actions y los logs del workflow luego de cada publicación.
+Configura el dominio de KIMORA para que su document root sea:
+
+`/home/zentdev/ferreteria-kimora-app/public`
+
+Así, la raíz completa de Laravel queda fuera de la carpeta pública. Confirma en **Domains** que cPanel permite establecer esa ruta para el dominio que usarás. No se ha supuesto ni cambiado un dominio o document root de Novape.
+
+El hosting debe tener PHP 8.3 con las extensiones requeridas por Laravel, y Composer, Node.js/npm y `rsync` disponibles para las tareas de despliegue de cPanel. Si alguno no está disponible, solicita al proveedor habilitarlo para Git Version Control; no necesitas acceso a terminal para pulsar los botones, pero cPanel debe poder ejecutar las tareas del archivo.
+
+## Desplegar una actualización
+
+Después de enviar cambios a `main` y ver `Checks` completado correctamente:
+
+1. En cPanel → **Git Version Control**, abre `ferreteria-kimora` con **Manage**.
+2. En **Pull or Deploy**, pulsa **Update from Remote**.
+3. Cuando termine, pulsa **Deploy HEAD Commit**.
+
+El despliegue copia el código sin sobrescribir `.env` ni `storage`, instala dependencias de producción, compila los recursos frontend y genera las cachés de Laravel. No ejecuta migraciones ni seeders. Revisa el resultado y el registro de despliegue de cPanel si alguna tarea falla.
+
+## Base de datos y seguridad
+
+Antes de aplicar migraciones en producción, revisa las migraciones y crea un respaldo verificable de la base de datos. Algunas migraciones de limpieza eliminan tablas o columnas antiguas. Aplícalas solo cuando hayas confirmado el respaldo y el esquema destino. No ejecutes seeders de demostración en producción.
+
+Los archivos `.env`, `.env.production`, respaldos SQL, `vendor`, `node_modules` y builds locales no deben subirse desde el equipo. cPanel instala `vendor` y genera `public/build` durante el despliegue.
+
+## Referencias de cPanel
+
+- [Git Version Control](https://docs.cpanel.net/cpanel/files/git-version-control/)
+- [Configurar un despliegue con Git](https://docs.cpanel.net/knowledge-base/web-services/guide-to-git-set-up-deployment/)
+- [Despliegue con Git](https://docs.cpanel.net/knowledge-base/web-services/guide-to-git-deployment/)

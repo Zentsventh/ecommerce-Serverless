@@ -1,0 +1,10 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/zentdev/ferreteria-kimora-app
+    - mkdir -p "$DEPLOYPATH"
+    - test -f "$DEPLOYPATH/.env" || (echo "Production .env is missing in $DEPLOYPATH" && exit 1)
+    - rsync -a --exclude='.git/' --exclude='.env' --exclude='storage/' --exclude='vendor/' --exclude='node_modules/' ./ "$DEPLOYPATH/"
+    - cd "$DEPLOYPATH" && composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+    - cd "$DEPLOYPATH" && npm ci --no-audit --no-fund && npm run build
+    - cd "$DEPLOYPATH" && php artisan optimize
