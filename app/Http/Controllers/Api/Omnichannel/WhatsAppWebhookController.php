@@ -44,6 +44,8 @@ class WhatsAppWebhookController extends Controller
         // Verificar firma de Meta (seguridad)
         $appSecret = ConfiguracionSitio::obtener('whatsapp_app_secret', config('omnichannel.whatsapp.app_secret')) ?: config('omnichannel.whatsapp.app_secret');
         if (! $appSecret) {
+            Log::error('OMNICHANNEL_WHATSAPP_APP_SECRET_MISSING');
+
             return response('Webhook no configurado', 503);
         }
 

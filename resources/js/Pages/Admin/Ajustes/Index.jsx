@@ -292,7 +292,7 @@ export default function Index({ configuraciones }) {
                                         </div>
                                         
                                         <div style={{ position: 'relative' }}>
-                                            <label style={labelStyle}>App Secret <span style={{ color: '#94A3B8', fontWeight: 500 }}>(Opcional)</span></label>
+                                            <label style={labelStyle}>App Secret *</label>
                                             <div style={{ position: 'relative' }}>
                                                 <div style={iconWrapperStyle}><Lock size={18} /></div>
                                                 <input
@@ -302,9 +302,12 @@ export default function Index({ configuraciones }) {
                                                     style={inputStyle}
                                                     onFocus={e => Object.assign(e.target.style, inputFocusStyle)}
                                                     onBlur={e => { e.target.style.borderColor = '#E2E8F0'; e.target.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.02)'; e.target.style.backgroundColor = '#F8FAFC'; }}
-                                                    placeholder="Para validación SHA256"
+                                                    placeholder="Secreto de la aplicación de Meta"
                                                 />
                                             </div>
+                                            <small style={{ color: '#64748B', marginTop: '6px', display: 'block', fontSize: '12px' }}>
+                                                Necesario para validar la firma de los webhooks entrantes. Cópialo desde Meta → Configuración de la app → Básica y guárdalo aquí antes de probar la recepción.
+                                            </small>
                                         </div>
                                     </div>
                                 </div>
