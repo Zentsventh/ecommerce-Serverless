@@ -44,7 +44,7 @@ export default function Home({ categoriaProductos = [], mejorSemana = [], banner
     const [isListModalOpen, setIsListModalOpen] = useState(false);
     const [listModalProduct, setListModalProduct] = useState(null);
 
-    const { cart, flash } = usePage().props;
+    const { cart, flash, globalConfig } = usePage().props;
 
     const heroBanners = Array.isArray(banners) && banners.length > 0
         ? banners.filter((b) => b.posicion === 'hero' || !b.posicion)
