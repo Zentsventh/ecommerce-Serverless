@@ -1,4 +1,94 @@
+
 ---
 deployment:
   tasks:
-    - /bin/echo "KIMORA DEPLOY OK"
+    - |
+      set -e
+
+      export REPOPATH="/home/zentdev/repositories/ferreteria-kimora"
+      export DEPLOYPATH="/home/zentdev/ferreteria-kimora-app"
+      export PATH="/opt/cpanel/ea-php83/root/usr/bin:/opt/cpanel/composer/bin:$PATH"
+
+      echo "=== INICIANDO DESPLIEGUE KIMORA ==="
+
+      mkdir -p "$DEPLOYPATH"
+
+      test -f "$DEPLOYPATH/.env" || {
+        echo "ERROR: No existe el .env de produccion"
+        exit 1
+      }
+
+      echo "=== VERIFICANDO REQUISITOS ==="
+
+      command -v php
+      command -v composer
+      command -v node
+      command -v npm
+      command -v rsync
+
+      php -v
+      php -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);'
+      composer --version
+      node --version
+      npm --version
+
+      echo "=== COPIANDO PROYECTO ==="
+
+      rsync -a \
+        --exclude='.git/' \
+        --exclude='.github/' \
+        --exclude='.env' \
+        --exclude='.env.*' \
+        --exclude='storage/' \
+        --exclude='vendor/' \
+        --exclude='node_modules/' \
+        --exclude='public/storage' \
+        --exclude='public/hot' \
+        "$REPOPATH/" "$DEPLOYPATH/"
+
+      cd "$DEPLOYPATH"
+
+      echo "=== PREPARANDO DIRECTORIOS ==="
+
+      mkdir -p storage/app/public
+      mkdir -p storage/app/private
+      mkdir -p storage/framework/cache/data
+      mkdir -p storage/framework/sessions
+      mkdir -p storage/framework/views
+      mkdir -p storage/logs
+      mkdir -p bootstrap/cache
+
+      chmod 600 .env
+      chmod -R u+rwX storage bootstrap/cache
+
+      echo "=== INSTALANDO COMPOSER ==="
+
+      composer install \
+        --no-dev \
+        --optimize-autoloader \
+        --no-interaction \
+        --prefer-dist
+
+      composer check-platform-reqs --no-dev
+
+      echo "=== INSTALANDO DEPENDENCIAS FRONTEND ==="
+
+      npm ci --include=dev --no-audit --no-fund
+
+      echo "=== COMPILANDO VITE ==="
+
+      npm run build
+
+      test -f public/build/manifest.json
+
+      echo "=== CONFIGURANDO LARAVEL ==="
+
+      php artisan config:clear
+      php artisan route:clear
+      php artisan view:clear
+
+      if [ ! -e public/storage ] && [ ! -L public/storage ]; then
+        php artisan storage:link
+      fi
+
+      echo "=== ARCHIVOS DE PRODUCCION PREPARADOS ==="
