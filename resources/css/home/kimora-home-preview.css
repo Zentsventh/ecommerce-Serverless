@@ -1,0 +1,456 @@
+/* ==========================================================================
+   KIMURA — Portada Ejecutiva Compacta (Inspirada en Falabella / Sodimac / Efe)
+   Paleta estricta: #004797 + neutros arquitectónicos (#f4f7fb, #ffffff, #0f172a)
+   ========================================================================== */
+
+.efe-home {
+    background-color: #f4f7fb;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.kimura-home-shell {
+    width: 100%;
+    max-width: 1400px;
+    margin-inline: auto;
+    padding-inline: clamp(14px, 2.5vw, 28px);
+    box-sizing: border-box;
+}
+
+/* Banner principal con la proporción de la referencia. */
+.kimora-preview-hero {
+    position: relative;
+    overflow: hidden;
+}
+
+.kimora-preview-hero .efe-hero-slide {
+    aspect-ratio: 2367 / 728;
+    height: auto;
+}
+
+/* Categorías favoritas debajo del banner. */
+.kimura-home-section {
+    margin-bottom: 28px;
+}
+
+.kimura-sec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.kimura-sec-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #004797;
+    margin-bottom: 3px;
+}
+
+.kimura-sec-title {
+    margin: 0;
+    font-size: clamp(18px, 2vw, 22px);
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.3px;
+}
+
+.kimura-sec-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #004797;
+    text-decoration: none;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: rgba(0, 71, 151, 0.08);
+    transition: all 0.18s ease;
+}
+
+.kimura-sec-link:hover {
+    background: #004797;
+    color: #ffffff;
+}
+
+.kimura-favorite-section {
+    padding-block: 24px 30px;
+    background: #f7f7f8;
+}
+
+.kimura-favorite-title {
+    margin: 0 0 28px;
+    color: #173047;
+    text-align: center;
+    font-size: clamp(20px, 2.1vw, 26px);
+    font-weight: 400;
+}
+
+.kimura-favorite-title strong {
+    font-weight: 800;
+}
+
+.kimura-cat-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(12px, 2vw, 22px);
+    max-width: 1180px;
+    margin-inline: auto;
+}
+
+@media (max-width: 1160px) {
+    .kimura-cat-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .kimura-cat-strip {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        padding-bottom: 6px;
+        scrollbar-width: none;
+    }
+    .kimura-cat-strip::-webkit-scrollbar {
+        display: none;
+    }
+    .kimura-cat-tile {
+        min-width: 112px;
+        flex-shrink: 0;
+        scroll-snap-align: start;
+    }
+}
+
+.kimura-cat-tile {
+    background: linear-gradient(180deg, #717579 0%, #d8dadd 76%, #eef0f2 100%);
+    border-radius: 14px;
+    padding: 16px 10px 0;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    aspect-ratio: 0.77;
+    overflow: hidden;
+    transition: all 0.22s ease;
+}
+
+.kimura-cat-tile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.18);
+}
+
+.kimura-cat-avatar {
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kimura-cat-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+}
+
+.kimura-cat-label {
+    min-height: 2.4em;
+    font-size: clamp(10px, 1vw, 13px);
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.2;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+/* ── 3. BLOQUE ESTRELLA: OFERTAS DE LA SEMANA (Fondo suave #004797) ── */
+.kimura-deals-box {
+    background: linear-gradient(180deg, rgba(0, 71, 151, 0.065) 0%, rgba(0, 71, 151, 0.02) 100%);
+    border: 1px solid rgba(0, 71, 151, 0.14);
+    border-radius: 22px;
+    padding: clamp(16px, 2.2vw, 24px);
+}
+
+.kimura-deals-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #004797;
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+}
+
+/* ── 4. MOSAICO COMERCIAL BENTO (3 Tarjetas Promocionales Cortas) ── */
+.kimura-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 920px) {
+    .kimura-bento-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.kimura-bento-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    min-height: 182px;
+    padding: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-decoration: none;
+    color: #ffffff;
+    transition: transform 0.24s ease, box-shadow 0.24s ease;
+}
+
+.kimura-bento-card.tone-1 {
+    background: linear-gradient(135deg, #002d62 0%, #004797 100%);
+}
+
+.kimura-bento-card.tone-2 {
+    background: linear-gradient(135deg, #0b243e 0%, #004797 100%);
+}
+
+.kimura-bento-card.tone-3 {
+    background: linear-gradient(135deg, #003a7c 0%, #0055b3 100%);
+}
+
+.kimura-bento-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 28px rgba(0, 71, 151, 0.22);
+}
+
+.kimura-bento-copy {
+    position: relative;
+    z-index: 2;
+    max-width: 62%;
+}
+
+.kimura-bento-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    margin-bottom: 8px;
+}
+
+.kimura-bento-copy h3 {
+    margin: 0 0 6px 0;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #ffffff;
+}
+
+.kimura-bento-copy p {
+    margin: 0 0 12px 0;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.84);
+    line-height: 1.38;
+}
+
+.kimura-bento-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
+    padding: 6px 12px;
+    border-radius: 8px;
+}
+
+.kimura-bento-art {
+    width: 118px;
+    height: 118px;
+    border-radius: 16px;
+    background: #ffffff;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+    transition: transform 0.28s ease;
+}
+
+.kimura-bento-card:hover .kimura-bento-art {
+    transform: scale(1.05);
+}
+
+.kimura-bento-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* ── 5. VITRINA INTERACTIVA POR PESTAÑAS (Reemplaza 8 carruseles apilados) ── */
+.kimura-tabs-showcase {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    padding: clamp(18px, 2.5vw, 28px);
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.03);
+}
+
+.kimura-cat-tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #edf2f7;
+    scrollbar-width: none;
+}
+
+.kimura-cat-tabs-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.kimura-cat-tab-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.kimura-cat-tab-btn:hover {
+    border-color: rgba(0, 71, 151, 0.4);
+    color: #004797;
+    background: rgba(0, 71, 151, 0.05);
+}
+
+.kimura-cat-tab-btn.is-active {
+    background: #004797;
+    border-color: #004797;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 71, 151, 0.22);
+}
+
+/* Subcategorías rápidas de la pestaña activa */
+.kimura-subcat-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.kimura-subcat-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.kimura-subcat-chip {
+    font-size: 12px;
+    font-weight: 600;
+    color: #004797;
+    background: rgba(0, 71, 151, 0.07);
+    padding: 5px 12px;
+    border-radius: 999px;
+    text-decoration: none;
+    transition: all 0.18s ease;
+}
+
+.kimura-subcat-chip:hover {
+    background: rgba(0, 71, 151, 0.15);
+}
+
+/* Grilla compacta de 5 columnas x 2 filas (10 productos por pestaña) */
+.kimura-showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 1200px) {
+    .kimura-showcase-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .kimura-showcase-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .kimura-showcase-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+
+.kimura-showcase-footer {
+    margin-top: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+.kimura-view-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 26px;
+    border-radius: 999px;
+    border: 1.5px solid #004797;
+    background: #ffffff;
+    color: #004797;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.kimura-view-more-btn:hover {
+    background: #004797;
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(0, 71, 151, 0.2);
+}
+
+@media (max-width: 767px) {
+    .kimora-preview-hero .efe-hero-slide {
+        height: auto;
+    }
+}
