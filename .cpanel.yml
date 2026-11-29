@@ -9,16 +9,21 @@ deployment:
       export DEPLOYPATH="/home/zentdev/ferreteria-kimora-app"
 
       export PHP_BIN="/opt/cpanel/ea-php83/root/usr/bin/php"
+      export GIT_BIN="/usr/local/cpanel/3rdparty/bin/git"
       export COMPOSER_BIN="$DEPLOYPATH/composer.phar"
 
       export PATH="/opt/cpanel/ea-php83/root/usr/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
-      echo "=== INICIANDO DESPLIEGUE KIMORA ==="
+      echo "========================================"
+      echo " DESPLIEGUE DE FERRETERIA KIMORA"
+      echo "========================================"
+
+      # 1. Verificar configuracion de produccion
 
       mkdir -p "$DEPLOYPATH"
 
       test -f "$DEPLOYPATH/.env" || {
-        echo "ERROR: No existe .env"
+        echo "ERROR: No existe .env de produccion"
         exit 1
       }
 
@@ -27,28 +32,53 @@ deployment:
         exit 1
       }
 
-      echo "=== VERIFICANDO PHP ==="
+      test -x "$GIT_BIN" || {
+        echo "ERROR: Git no disponible"
+        exit 1
+      }
+
+      command -v tar
 
       "$PHP_BIN" -v
 
-      echo "=== COPIANDO PROYECTO ==="
+      # 2. Copiar proyecto sin utilizar rsync
 
-      rsync -a \
-        --exclude='.git/' \
-        --exclude='.github/' \
+      echo "=== COPIANDO CODIGO FUENTE ==="
+
+      ARCHIVE="$(mktemp /home/zentdev/kimora-deploy.XXXXXX)"
+
+      trap 'rm -f "$ARCHIVE"' EXIT
+
+      "$GIT_BIN" -C "$REPOPATH" archive \
+        --format=tar \
+        --output="$ARCHIVE" \
+        HEAD
+
+      tar --anchored \
         --exclude='.env' \
         --exclude='.env.*' \
-        --exclude='/storage/' \
-        --exclude='/vendor/' \
-        --exclude='/node_modules/' \
-        --exclude='/composer.phar' \
-        --exclude='/public/storage' \
-        --exclude='/public/hot' \
-        "$REPOPATH/" "$DEPLOYPATH/"
+        --exclude='.github' \
+        --exclude='storage' \
+        --exclude='vendor' \
+        --exclude='node_modules' \
+        --exclude='composer.phar' \
+        --exclude='public/storage' \
+        --exclude='public/hot' \
+        -xf "$ARCHIVE" \
+        -C "$DEPLOYPATH"
+
+      echo "CODIGO FUENTE COPIADO CORRECTAMENTE"
 
       cd "$DEPLOYPATH"
 
-      echo "=== PREPARANDO DIRECTORIOS ==="
+      test -f artisan
+      test -f composer.json
+      test -f composer.lock
+      test -f public/index.php
+
+      # 3. Preparar directorios de Laravel
+
+      echo "=== PREPARANDO ALMACENAMIENTO ==="
 
       mkdir -p storage/app/public
       mkdir -p storage/app/private
@@ -61,11 +91,11 @@ deployment:
       chmod 600 .env
       chmod -R u+rwX storage bootstrap/cache
 
-      echo "=== VERIFICANDO COMPOSER ==="
+      # 4. Instalar dependencias PHP
+
+      echo "=== INSTALANDO COMPOSER ==="
 
       "$PHP_BIN" "$COMPOSER_BIN" --version
-
-      echo "=== INSTALANDO DEPENDENCIAS PHP ==="
 
       "$PHP_BIN" "$COMPOSER_BIN" install \
         --no-dev \
@@ -73,17 +103,20 @@ deployment:
         --no-interaction \
         --prefer-dist
 
-      "$PHP_BIN" "$COMPOSER_BIN" check-platform-reqs --no-dev
+      "$PHP_BIN" "$COMPOSER_BIN" \
+        check-platform-reqs --no-dev
 
-      echo "=== BUSCANDO NODE.JS ==="
+      echo "DEPENDENCIAS PHP INSTALADAS"
+
+      # 5. Localizar Node.js de CloudLinux
+
+      echo "=== CONFIGURANDO NODE.JS ==="
 
       for NODE_PATH in \
-        /opt/cpanel/ea-nodejs24/bin \
-        /opt/cpanel/ea-nodejs22/bin \
-        /opt/cpanel/ea-nodejs20/bin \
-        /opt/alt/alt-nodejs24/root/usr/bin \
         /opt/alt/alt-nodejs22/root/usr/bin \
-        /opt/alt/alt-nodejs20/root/usr/bin
+        /opt/alt/alt-nodejs20/root/usr/bin \
+        /opt/cpanel/ea-nodejs22/bin \
+        /opt/cpanel/ea-nodejs20/bin
       do
         if [ -x "$NODE_PATH/node" ] && [ -x "$NODE_PATH/npm" ]; then
           export PATH="$NODE_PATH:$PATH"
@@ -91,37 +124,57 @@ deployment:
         fi
       done
 
-      if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
-
-        node --version
-        npm --version
-
-        echo "=== INSTALANDO DEPENDENCIAS FRONTEND ==="
-
-        npm ci --include=dev --no-audit --no-fund
-
-        echo "=== COMPILANDO VITE ==="
-
-        npm run build
-
-      else
-
-        echo "ERROR: Node.js o NPM no disponibles"
-        echo "Se necesita compilar Vite desde el equipo local"
+      if ! command -v node >/dev/null 2>&1; then
+        echo "ERROR: Node.js no disponible"
         exit 1
-
       fi
 
-      test -f public/build/manifest.json
+      if ! command -v npm >/dev/null 2>&1; then
+        echo "ERROR: NPM no disponible"
+        exit 1
+      fi
+
+      node --version
+      npm --version
+
+      # 6. Instalar dependencias JavaScript
+
+      echo "=== INSTALANDO NPM ==="
+
+      npm ci --include=dev --no-audit --no-fund
+
+      # 7. Compilar frontend para produccion
+
+      echo "=== COMPILANDO VITE ==="
+
+      npm run build
+
+      test -f public/build/manifest.json || {
+        echo "ERROR: No se genero manifest.json"
+        exit 1
+      }
+
+      # 8. Limpiar configuraciones anteriores
 
       echo "=== CONFIGURANDO LARAVEL ==="
 
       "$PHP_BIN" artisan config:clear
       "$PHP_BIN" artisan route:clear
       "$PHP_BIN" artisan view:clear
+      "$PHP_BIN" artisan event:clear
+
+      # 9. Crear enlace de almacenamiento
 
       if [ ! -e public/storage ] && [ ! -L public/storage ]; then
         "$PHP_BIN" artisan storage:link
       fi
 
-      echo "=== DESPLIEGUE COMPLETADO ==="
+      # 10. Verificar archivos finales
+
+      test -f vendor/autoload.php
+      test -f public/index.php
+      test -f public/build/manifest.json
+
+      echo "========================================"
+      echo " KIMORA DESPLEGADO CORRECTAMENTE"
+      echo "========================================"
