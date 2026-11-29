@@ -108,12 +108,14 @@ class AnalyticsService
 
     private function buildChartEstados(): array
     {
-        return Pedido::select('estado', DB::raw('count(*) as count'))
-            ->groupBy('estado')->toBase()
+        return Pedido::select(DB::raw('LOWER(estado) as estado_key'), DB::raw('count(*) as count'))
+            ->groupBy(DB::raw('LOWER(estado)'))->toBase()
             ->get()
             ->map(function ($item) {
+                $key = strtolower((string) $item->estado_key);
                 $colores = [
                     'pendiente' => '#F59E0B',
+                    'pagado' => '#0284C7',
                     'procesando' => '#3B82F6',
                     'enviado' => '#8B5CF6',
                     'completado' => '#10B981',
@@ -121,9 +123,9 @@ class AnalyticsService
                 ];
 
                 return [
-                    'name' => ucfirst($item->estado),
-                    'value' => $item->count,
-                    'color' => $colores[$item->estado] ?? '#6B7280',
+                    'name' => ucfirst($key),
+                    'value' => (int) $item->count,
+                    'color' => $colores[$key] ?? '#6B7280',
                 ];
             })->toArray();
     }
@@ -213,10 +215,14 @@ class AnalyticsService
     }
 
     /**
-     * Rentabilidad (ingresos) por producto - top 5.
+     * Rentabilidad (ingresos netos descontando promociones/cupones) por producto - top 5.
      */
     private function getProductProfitability(): array
     {
+        $netTotal = Schema::hasColumn('pedido_item', 'net_total')
+            ? 'COALESCE(pedido_item.net_total, pedido_item.cantidad * pedido_item.precio_unitario)'
+            : 'pedido_item.cantidad * pedido_item.precio_unitario';
+
         return DB::table('pedido_item')
             ->join('pedido', 'pedido.id', '=', 'pedido_item.pedido_id')
             ->join('variante', 'variante.id', '=', 'pedido_item.variante_id')
@@ -225,7 +231,7 @@ class AnalyticsService
             ->select(
                 'producto.id',
                 'producto.nombre',
-                DB::raw('SUM(pedido_item.cantidad * pedido_item.precio_unitario) as profit'),
+                DB::raw('SUM('.$netTotal.') as profit'),
                 DB::raw('SUM(pedido_item.cantidad) as unidades')
             )
             ->groupBy('producto.id', 'producto.nombre')
@@ -241,13 +247,23 @@ class AnalyticsService
     }
 
     /**
-     * Tasa de devoluciones. Usa tabla 'devolucions' si existe, si no 'rma'.
+     * Tasa de devoluciones y reembolsos reales sobre tablas `refund_requests` y `storefront_return_requests`.
      */
     private function getReturnRates(): array
     {
-        $returned = Schema::hasTable('devoluciones')
-            ? DB::table('devoluciones')->distinct()->count('pedido_id')
-            : 0;
+        $orderIds = collect();
+        if (Schema::hasTable('refund_requests')) {
+            $orderIds = $orderIds->merge(
+                DB::table('refund_requests')->where('status', 'confirmed')->pluck('pedido_id')
+            );
+        }
+        if (Schema::hasTable('storefront_return_requests')) {
+            $orderIds = $orderIds->merge(
+                DB::table('storefront_return_requests')->pluck('pedido_id')
+            );
+        }
+
+        $returned = $orderIds->filter()->unique()->count();
         $orders = Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)->count();
 
         return [['nombre' => 'Pedidos con devolución registrada', 'devoluciones' => $returned, 'porcentaje' => $orders ? round($returned / $orders * 100, 2) : 0]];
@@ -326,14 +342,30 @@ class AnalyticsService
     }
 
     /**
-     * Mapa de calor geográfico.
-     * La tabla pedido no tiene columna 'ciudad', usamos dirección de envío o devolvemos vacío.
+     * Mapa de calor geográfico a partir de `direccion_envio_snapshot` de los pedidos pagados/completados.
      */
     private function getGeographicHeatmap(): array
     {
-        // La tabla pedido no tiene columna 'ciudad' directamente
-        // Devolvemos array vacío; el frontend ya maneja este caso
-        return [];
+        $orders = Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)
+            ->get(['direccion_envio_snapshot', 'total']);
+
+        $byZone = [];
+        foreach ($orders as $order) {
+            $snap = is_array($order->direccion_envio_snapshot) ? $order->direccion_envio_snapshot : [];
+            $zone = trim((string) ($snap['distrito'] ?? $snap['departamento'] ?? 'Lima Metropolitana'));
+            if ($zone === '') {
+                $zone = 'Lima Metropolitana';
+            }
+            if (! isset($byZone[$zone])) {
+                $byZone[$zone] = ['ciudad' => $zone, 'pedidos' => 0, 'ingresos' => 0.0];
+            }
+            $byZone[$zone]['pedidos']++;
+            $byZone[$zone]['ingresos'] = round($byZone[$zone]['ingresos'] + (float) $order->total, 2);
+        }
+
+        usort($byZone, fn (array $a, array $b) => $b['ingresos'] <=> $a['ingresos']);
+
+        return array_slice(array_values($byZone), 0, 8);
     }
 
     /**

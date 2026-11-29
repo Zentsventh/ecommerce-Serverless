@@ -4,6 +4,16 @@ import AdminLayout from '../../../Layouts/AdminLayout';
 import { useConfirm } from '@/Contexts/ConfirmContext';
 
 
+const ROLE_LABELS = {
+    admin: 'Responsable empresarial',
+    administracion: 'Administración',
+    cajero: 'Ventas y caja',
+    almacen: 'Almacén',
+    atencion_digital: 'Atención digital',
+};
+
+const SYSTEM_ROLES = ['admin', 'administracion', 'cajero', 'almacen', 'atencion_digital'];
+
 export default function Permisos({ roles, permisos }) {
     const confirmDialog = useConfirm();
 
@@ -37,7 +47,7 @@ export default function Permisos({ roles, permisos }) {
     };
 
     const deleteRole = async (id, nombre) => {
-        if (nombre === 'admin') return;
+        if (SYSTEM_ROLES.includes(nombre)) return;
         if (await confirmDialog(`¿Estás seguro de eliminar el rol "${nombre}"? Los usuarios que lo tengan podrían perder accesos si no se reasignan.`)) {
             router.delete(`/admin/ajustes/roles/${id}`, { 
                 preserveScroll: true,
@@ -160,10 +170,10 @@ export default function Permisos({ roles, permisos }) {
                                         borderLeft: selectedRole === rol.id ? '4px solid #1d4ed8' : '1px solid var(--admin-border)'
                                     }}
                                 >
-                                    <div style={{ textTransform: 'capitalize' }}>{rol.nombre}</div>
+                                    <div style={{ textTransform: 'capitalize' }}>{ROLE_LABELS[rol.nombre] || rol.nombre}</div>
                                     <div style={{ fontSize: '12px', color: 'var(--admin-text-muted)', fontWeight: 'normal' }}>{rol.descripcion || 'Sin descripción'}</div>
                                 </button>
-                                {rol.nombre !== 'admin' && (
+                                {!SYSTEM_ROLES.includes(rol.nombre) && (
                                     <button
                                         onClick={() => deleteRole(rol.id, rol.nombre)}
                                         style={{ background: 'rgba(59,130,246,0.1)', color: '#3b82f6', border: 'none', padding: '8px', borderRadius: '6px', cursor: 'pointer' }}
@@ -181,7 +191,7 @@ export default function Permisos({ roles, permisos }) {
                 <div style={{ background: 'var(--admin-bg-panel)', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--admin-border)', paddingBottom: '15px', marginBottom: '20px' }}>
                         <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>
-                            Asignar Permisos a: <span style={{ color: '#1d4ed8', textTransform: 'capitalize' }}>{activeRole?.nombre}</span>
+                            Asignar Permisos a: <span style={{ color: '#1d4ed8', textTransform: 'capitalize' }}>{ROLE_LABELS[activeRole?.nombre] || activeRole?.nombre}</span>
                         </h2>
                         <button
                             onClick={submit}

@@ -2,7 +2,7 @@
 
 namespace App\Policies;
 
-use App\Domain\Sales\Entities\Cart;
+use App\Models\Carrito;
 use App\Models\Usuario;
 
 /**
@@ -10,9 +10,9 @@ use App\Models\Usuario;
  */
 class CartPolicy
 {
-    public function view(Usuario $user, Cart $cart): bool
+    public function view(Usuario $user, Carrito $cart): bool
     {
-        return $user->estado === 'activo' && ($user->esAdmin() || $cart->user_id == $user->id);
+        return $user->estado === 'activo' && ($user->esAdmin() || (int) $cart->usuario_id === (int) $user->id);
     }
 
     public function create(Usuario $user): bool
@@ -20,12 +20,12 @@ class CartPolicy
         return $user->estado === 'activo';
     }
 
-    public function update(Usuario $user, Cart $cart): bool
+    public function update(Usuario $user, Carrito $cart): bool
     {
-        return $user->estado === 'activo' && ($user->esAdmin() || $cart->user_id == $user->id);
+        return $user->estado === 'activo' && ($user->esAdmin() || (int) $cart->usuario_id === (int) $user->id);
     }
 
-    public function delete(Usuario $user, Cart $cart): bool
+    public function delete(Usuario $user, Carrito $cart): bool
     {
         return $user->estado === 'activo' && $user->esAdmin();
     }

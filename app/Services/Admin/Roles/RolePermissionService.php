@@ -17,8 +17,10 @@ class RolePermissionService
 
         if (! empty($filters['buscar'])) {
             $buscar = $filters['buscar'];
-            $query->where('nombre', 'like', "%{$buscar}%")
-                ->orWhere('descripcion', 'like', "%{$buscar}%");
+            $query->where(function ($q) use ($buscar) {
+                $q->where('nombre', 'like', "%{$buscar}%")
+                    ->orWhere('descripcion', 'like', "%{$buscar}%");
+            });
         }
 
         return $query->paginate(12);

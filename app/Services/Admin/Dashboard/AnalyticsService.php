@@ -10,6 +10,7 @@ use App\Models\Producto;
 use App\Models\Usuario;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AnalyticsService
 {
@@ -184,10 +185,13 @@ class AnalyticsService
                     $q1->where('ventas_pos.created_at', '<', Carbon::parse($endDate)->addDay()->startOfDay());
                 }
 
+                $netTotal = Schema::hasColumn('pedido_item', 'net_total')
+                    ? 'COALESCE(pedido_item.net_total, pedido_item.cantidad * pedido_item.precio_unitario)'
+                    : 'pedido_item.cantidad * pedido_item.precio_unitario';
                 $q2 = DB::table('pedido_item')
                     ->join('pedido', 'pedido.id', '=', 'pedido_item.pedido_id')
-                    ->where('pedido.estado', 'completado')
-                    ->select('variante_id', 'cantidad', DB::raw('pedido_item.cantidad * pedido_item.precio_unitario as ingresos'));
+                    ->whereRaw('LOWER(pedido.estado) IN (?, ?, ?, ?)', \App\Services\Orders\OrderTransitions::REVENUE_STATES)
+                    ->select('variante_id', 'cantidad', DB::raw($netTotal.' as ingresos'));
                 if ($startDate) {
                     $q2->where('pedido.created_at', '>=', Carbon::parse($startDate)->startOfDay());
                 }
@@ -219,8 +223,11 @@ class AnalyticsService
 
         if ($user->tienePermiso('ver_productos')) {
             $productos = Producto::with('variantes')
-                ->where('nombre', 'like', "%$query%")
-                ->orWhere('id', 'like', "$query%")
+                ->where(function ($q) use ($query) {
+                    $q->where('nombre', 'like', "%$query%")
+                        ->orWhere('sku_base', 'like', "%$query%")
+                        ->orWhere('id', 'like', "$query%");
+                })
                 ->limit(5)->get()->map(function ($p) {
                     $stock = 0;
                     foreach ($p->variantes as $v) {
@@ -238,19 +245,25 @@ class AnalyticsService
 
         if ($user->tienePermiso('ver_pedidos')) {
             $pedidosQuery = Pedido::with('usuario:id,nombres,apellidos')
-                ->where('id', 'like', "$query%")
-                ->orWhereHas('usuario', function ($q) use ($query) {
-                    $q->where('nombres', 'like', "%$query%")->orWhere('email', 'like', "%$query%");
+                ->where(function ($q) use ($query) {
+                    $q->where('id', 'like', "$query%")
+                        ->orWhere('codigo', 'like', "%$query%")
+                        ->orWhereHas('usuario', function ($uq) use ($query) {
+                            $uq->where('nombres', 'like', "%$query%")
+                                ->orWhere('apellidos', 'like', "%$query%")
+                                ->orWhere('email', 'like', "%$query%");
+                        });
                 });
-            $pedidos = $pedidosQuery->limit(5)->get(['id', 'estado', 'total', 'usuario_id']);
+            $pedidos = $pedidosQuery->limit(5)->get(['id', 'codigo', 'estado', 'total', 'usuario_id']);
         }
 
         if ($user->tienePermiso('ver_usuarios')) {
-            $usuarios = Usuario::where('nombres', 'like', "%$query%")
-                ->orWhere('apellidos', 'like', "%$query%")
-                ->orWhere('email', 'like', "%$query%")
-                ->orWhere('dni', 'like', "%$query%")
-                ->limit(5)->get(['id', 'nombres', 'apellidos', 'email', 'dni']);
+            $usuarios = Usuario::where(function ($q) use ($query) {
+                $q->where('nombres', 'like', "%$query%")
+                    ->orWhere('apellidos', 'like', "%$query%")
+                    ->orWhere('email', 'like', "%$query%")
+                    ->orWhere('dni', 'like', "%$query%");
+            })->limit(5)->get(['id', 'nombres', 'apellidos', 'email', 'dni']);
         }
 
         return ['productos' => $productos, 'pedidos' => $pedidos, 'usuarios' => $usuarios];
