@@ -35,11 +35,13 @@ class InventarioMovimiento extends Model
         'costo_unitario' => 'decimal:4',
     ];
 
+    /** @return BelongsTo<Variante, $this> */
     public function variante(): BelongsTo
     {
         return $this->belongsTo(Variante::class, 'variante_id');
     }
 
+    /** @return BelongsTo<Usuario, $this> */
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');

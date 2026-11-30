@@ -1386,3 +1386,15 @@
 @keyframes spin {
     to { transform: rotate(360deg); }
 }
+
+.product-description {
+    color: #34445b;
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+.product-description p { margin: 0 0 1em; }
+.product-description p:last-child { margin-bottom: 0; }
+.product-description ul { margin: .4em 0 1.1em; padding-left: 1.35em; }
+.product-description li { padding-left: .25em; margin: .3em 0; }
+.product-description strong { color: #172d49; font-weight: 700; }

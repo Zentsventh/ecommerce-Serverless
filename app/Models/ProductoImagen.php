@@ -75,7 +75,10 @@ class ProductoImagen extends Model
         }
 
         try {
-            return \Illuminate\Support\Facades\Storage::disk(config('filesystems.default', 'public'))->url($value);
+            // Product image paths are public assets; do not build a public URL
+            // from the private default disk used by backups and documents.
+            $disk = config('filesystems.default') === 'azure' ? 'azure' : 'public';
+            return \Illuminate\Support\Facades\Storage::disk($disk)->url($value);
         } catch (\Throwable $e) {
             return '/storage/' . ltrim($value, '/');
         }

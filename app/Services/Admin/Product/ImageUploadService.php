@@ -22,18 +22,67 @@ class ImageUploadService
         $image = $this->manager->read($imageFile->getPathname());
         $encoded = $image->toWebp(80);
         
-        $disk = config('filesystems.default', 'public');
-        Storage::disk($disk)->put('productos/' . $filename, $encoded->toString());
+        // Product photos are public storefront assets, independent from the
+        // private default disk used for sensitive application files.
+        Storage::disk('public')->put('productos/' . $filename, $encoded->toString());
         
         return 'productos/' . $filename;
     }
     
     public function formatExistingImageUrl(string $imageUrl): string
     {
-        if (str_starts_with($imageUrl, 'http://') || str_starts_with($imageUrl, 'https://')) {
-            $parsed = parse_url($imageUrl, PHP_URL_PATH);
-            return ltrim($parsed ?? $imageUrl, '/');
+        $imageUrl = trim($imageUrl);
+
+        // Keep external sources intact; reducing them to a local path breaks their host.
+        if (preg_match('/^https?:\/\//i', $imageUrl)) {
+            return $imageUrl;
         }
-        return str_replace('/storage/', '', $imageUrl);
+
+        // Database storage paths are relative to the configured public disk.
+        if (str_starts_with($imageUrl, '/storage/')) {
+            $path = ltrim(substr($imageUrl, strlen('/storage/')), '/');
+            $this->copyLegacyPrivateImageToPublic($path);
+            return $path;
+        }
+        if (str_starts_with($imageUrl, 'storage/')) {
+            $path = ltrim(substr($imageUrl, strlen('storage/')), '/');
+            $this->copyLegacyPrivateImageToPublic($path);
+            return $path;
+        }
+
+        // Public assets such as the unavailable-image fallback are root-relative.
+        if (str_starts_with($imageUrl, '/')) {
+            return $imageUrl;
+        }
+
+        $path = ltrim($imageUrl, '/');
+        $this->copyLegacyPrivateImageToPublic($path);
+
+        return $path;
+    }
+
+    /** Copies old product uploads from Laravel's private disk into public storage. */
+    public function copyLegacyPrivateImageToPublic(string $path): void
+    {
+        if ($path === '' || str_contains($path, '..')) {
+            return;
+        }
+
+        $public = Storage::disk('public');
+        $private = Storage::disk('local');
+        if ($public->exists($path) || ! $private->exists($path)) {
+            return;
+        }
+
+        $stream = $private->readStream($path);
+        if (! is_resource($stream)) {
+            return;
+        }
+
+        try {
+            $public->writeStream($path, $stream);
+        } finally {
+            fclose($stream);
+        }
     }
 }

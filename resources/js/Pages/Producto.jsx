@@ -14,6 +14,7 @@ import LoginModal from '../Components/Home/LoginModal';
 import AddToListModal from '../Components/Home/AddToListModal';
 import CartDrawer from '../Components/Home/CartDrawer';
 import { DEFAULT_IMAGE } from '../Components/Home/constants';
+import ProductDescription from '../Components/ProductDescription';
 
 /* Estilos */
 import '../../css/home/base.css';
@@ -1107,13 +1108,9 @@ export default function Producto() {
 
                     <div className="kimura-tab-panel">
                         {activeTab === 'desc' && (
-                            <div
-                                className="kimura-rich-desc"
-                                dangerouslySetInnerHTML={{
-                                    __html:
-                                        producto?.descripcion ||
-                                        '<p>Equipo de uso profesional distribuido por Inversiones Kimora con respaldo técnico y repuestos garantizados.</p>',
-                                }}
+                            <ProductDescription
+                                className="kimura-rich-desc product-description"
+                                value={producto?.descripcion || 'Equipo de uso profesional distribuido por Inversiones Kimora con respaldo técnico y repuestos garantizados.'}
                             />
                         )}
 

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use App\Rules\ProductImageInput;
 
 class UpdateProductRequest extends FormRequest
 {
@@ -36,7 +37,7 @@ class UpdateProductRequest extends FormRequest
             'categorias' => 'array',
             'categorias.*' => 'integer|exists:categoria,id',
             'imagenes' => 'array',
-            'imagenes.*' => 'nullable',
+            'imagenes.*' => ['nullable', new ProductImageInput],
             'stock' => 'required|integer|min:0',
             'especificaciones' => 'nullable|array',
             'especificaciones.*.nombre' => 'required|string',
