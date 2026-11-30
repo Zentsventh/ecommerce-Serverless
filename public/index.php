@@ -5,27 +5,25 @@ use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
 
+$cpanelAppPath = '/home/zentdev/ferreteria-kimora-app';
+$basePath = (is_dir($cpanelAppPath) && file_exists($cpanelAppPath.'/vendor/autoload.php'))
+    ? $cpanelAppPath
+    : dirname(__DIR__);
+
 // Determine if the application is in maintenance mode...
-if (file_exists($maintenance = __DIR__.'/../novape/storage/framework/maintenance.php')) {
-    require $maintenance;
-} elseif (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
+if (file_exists($maintenance = $basePath.'/storage/framework/maintenance.php')) {
     require $maintenance;
 }
 
 // Register the Composer autoloader...
-if (file_exists(__DIR__.'/../novape/vendor/autoload.php')) {
-    require __DIR__.'/../novape/vendor/autoload.php'; // cPanel
-} else {
-    require __DIR__.'/../vendor/autoload.php'; // Local
-}
+require $basePath.'/vendor/autoload.php';
 
 // Bootstrap Laravel and handle the request...
 /** @var Application $app */
-if (file_exists(__DIR__.'/../novape/bootstrap/app.php')) {
-    $app = require_once __DIR__.'/../novape/bootstrap/app.php'; // cPanel
-    $app->usePublicPath(__DIR__); // Le decimos a Vite que la carpeta pública ahora es public_html
-} else {
-    $app = require_once __DIR__.'/../bootstrap/app.php'; // Local
+$app = require_once $basePath.'/bootstrap/app.php';
+
+if (realpath(__DIR__) !== realpath($basePath.'/public')) {
+    $app->usePublicPath(__DIR__);
 }
 
 $app->handleRequest(Request::capture());
