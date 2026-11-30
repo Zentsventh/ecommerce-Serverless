@@ -31,6 +31,15 @@ final class OrderNotificationOutbox
                 } catch (\Throwable $e) {
                     report($e);
                 } // The scheduler recovers persisted pending rows.
+                if ($id && ! app()->runningUnitTests() && ! app()->runningInConsole()) {
+                    app()->terminating(function () use ($id) {
+                        try {
+                            (new DeliverOrderNotificationJob((int) $id))->handle();
+                        } catch (\Throwable $e) {
+                            report($e);
+                        }
+                    });
+                }
             });
         }
     }

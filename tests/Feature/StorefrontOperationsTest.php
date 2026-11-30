@@ -191,4 +191,19 @@ class StorefrontOperationsTest extends TestCase
         PickupService::select(999);
     }
 
+    public function test_order_confirmation_email_builds_mime_with_inline_logo_and_pdf(): void
+    {
+        $order = $this->order();
+        $this->app->forgetInstance('mail.manager');
+        Mail::clearResolvedInstances();
+        config(['mail.default' => 'array']);
+
+        (new \App\Jobs\SendOrderConfirmationJob($order->id, 'buyer@example.com'))->handle();
+
+        $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
+        $this->assertCount(1, $messages);
+        $raw = $messages[0]->toString();
+        $this->assertStringContainsString('kimora-logo-mono@kimora.local', $raw);
+        $this->assertStringContainsString('Resumen-'.$order->codigo.'.pdf', $raw);
+    }
 }

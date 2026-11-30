@@ -34,3 +34,8 @@ Schedule::call(function () {
     DB::table('order_notification_outbox')->where('status', 'sending')->where('updated_at', '<', now()->subMinutes(10))
         ->update(['status' => 'failed', 'error' => 'Proceso interrumpido: verifica la entrega antes de reintentar.', 'updated_at' => now()]);
 })->name('recover-order-notifications')->everyMinute()->withoutOverlapping();
+
+Schedule::command('queue:work storefront --queue=storefront --stop-when-empty --max-time=45 --tries=1 --timeout=90')
+    ->name('work-storefront-queue')
+    ->everyMinute()
+    ->withoutOverlapping();

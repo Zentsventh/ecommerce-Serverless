@@ -178,6 +178,11 @@ deployment:
         "$PHP_BIN" artisan storage:link
       fi
 
+      echo "Reintentando correos de confirmacion pendientes..."
+      "$PHP_BIN" -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); Illuminate\Support\Facades\DB::table("storefront_tasks")->where("kind", "confirmation_email")->where("status", "needs_review")->where("error", "like", "%getSymfonyMessage%")->update(["status" => "pending", "error" => null, "available_at" => now(), "updated_at" => now()]); App\Services\Orders\StorefrontTaskService::recover();' || true
+      "$PHP_BIN" artisan queue:work storefront --queue=storefront --stop-when-empty --max-time=35 --tries=1 --timeout=90 || true
+      "$PHP_BIN" -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo "Mailer activo: " . config("mail.default") . " (" . config("mail.mailers.smtp.host") . ":" . config("mail.mailers.smtp.port") . ")" . PHP_EOL; foreach (Illuminate\Support\Facades\DB::table("storefront_tasks")->orderByDesc("id")->limit(5)->get(["id", "kind", "status", "error"]) as $t) { echo "Task #{$t->id} | {$t->kind} | {$t->status}" . ($t->error ? " | {$t->error}" : "") . PHP_EOL; }' || true
+
       echo "[6/7] Sincronizando Document Root publico ($PUBLICPATH)..."
 
       REAL_PUBLIC="$(cd "$PUBLICPATH" && pwd -P)"

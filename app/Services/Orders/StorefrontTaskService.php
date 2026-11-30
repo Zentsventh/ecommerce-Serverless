@@ -22,6 +22,15 @@ final class StorefrontTaskService
             } catch (\Throwable $e) {
                 report($e);
             }
+            if ($id && ! app()->runningUnitTests() && ! app()->runningInConsole()) {
+                app()->terminating(function () use ($id) {
+                    try {
+                        (new DeliverStorefrontTask((int) $id))->handle();
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                });
+            }
         });
     }
 

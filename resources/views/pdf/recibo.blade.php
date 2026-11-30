@@ -38,6 +38,9 @@
 <body>
     @php
         $logoPath = public_path('images/logo-kimura-color.png');
+        if (! is_file($logoPath)) {
+            $logoPath = base_path('public/images/logo-kimura-color.png');
+        }
         $logoData = is_file($logoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath)) : null;
         $address = $pedido->direccion_envio_snapshot ?? [];
         $corporate = \App\Services\Storefront\CommercePolicy::corporateIdentity();
