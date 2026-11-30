@@ -1,4 +1,3 @@
-
 ---
 deployment:
   tasks:
@@ -16,10 +15,10 @@ deployment:
 
       echo "========================================"
       echo " DESPLIEGUE DE FERRETERIA KIMORA"
+      echo " $(date '+%Y-%m-%d %H:%M:%S')"
       echo "========================================"
 
       # 1. Verificar configuracion de produccion
-
       mkdir -p "$DEPLOYPATH"
 
       test -f "$DEPLOYPATH/.env" || {
@@ -37,22 +36,26 @@ deployment:
         exit 1
       }
 
-      command -v tar
+      "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:public/build/manifest.json 2>/dev/null || {
+        echo "ERROR: public/build/manifest.json no esta incluido en el commit. Ejecuta npm run build antes de subir."
+        exit 1
+      }
 
       "$PHP_BIN" -v
 
-      # 2. Copiar proyecto sin utilizar rsync
-
-      echo "=== COPIANDO CODIGO FUENTE ==="
+      # 2. Copiar codigo fuente y assets precompilados sin rsync
+      echo "=== COPIANDO CODIGO FUENTE Y ASSETS ==="
 
       ARCHIVE="$(mktemp /home/zentdev/kimora-deploy.XXXXXX)"
-
       trap 'rm -f "$ARCHIVE"' EXIT
 
       "$GIT_BIN" -C "$REPOPATH" archive \
         --format=tar \
         --output="$ARCHIVE" \
         HEAD
+
+      rm -rf "$DEPLOYPATH/public/build"
+      rm -f "$DEPLOYPATH/public/hot"
 
       tar --anchored \
         --exclude='.env' \
@@ -67,7 +70,7 @@ deployment:
         -xf "$ARCHIVE" \
         -C "$DEPLOYPATH"
 
-      echo "CODIGO FUENTE COPIADO CORRECTAMENTE"
+      echo "CODIGO FUENTE Y ASSETS COPIADOS CORRECTAMENTE"
 
       cd "$DEPLOYPATH"
 
@@ -75,9 +78,9 @@ deployment:
       test -f composer.json
       test -f composer.lock
       test -f public/index.php
+      test -f public/build/manifest.json
 
       # 3. Preparar directorios de Laravel
-
       echo "=== PREPARANDO ALMACENAMIENTO ==="
 
       mkdir -p storage/app/public
@@ -91,90 +94,66 @@ deployment:
       chmod 600 .env
       chmod -R u+rwX storage bootstrap/cache
 
-      # 4. Instalar dependencias PHP
+      # 4. Instalar dependencias PHP solo si cambio composer.lock o falta vendor
+      echo "=== VERIFICANDO DEPENDENCIAS PHP ==="
 
-      echo "=== INSTALANDO COMPOSER ==="
+      LOCK_HASH=""
+      if command -v sha256sum >/dev/null 2>&1; then
+        LOCK_HASH="$(sha256sum composer.lock | awk '{print $1}')"
+      elif command -v md5sum >/dev/null 2>&1; then
+        LOCK_HASH="$(md5sum composer.lock | awk '{print $1}')"
+      fi
 
-      "$PHP_BIN" "$COMPOSER_BIN" --version
+      PREV_HASH=""
+      if [ -f .deploy-composer.hash ]; then
+        PREV_HASH="$(cat .deploy-composer.hash 2>/dev/null || true)"
+      fi
 
-      "$PHP_BIN" "$COMPOSER_BIN" install \
-        --no-dev \
-        --optimize-autoloader \
-        --no-interaction \
-        --prefer-dist
-
-      "$PHP_BIN" "$COMPOSER_BIN" \
-        check-platform-reqs --no-dev
-
-      echo "DEPENDENCIAS PHP INSTALADAS"
-
-      # 5. Localizar Node.js de CloudLinux
-
-      echo "=== CONFIGURANDO NODE.JS ==="
-
-      for NODE_PATH in \
-        /opt/alt/alt-nodejs22/root/usr/bin \
-        /opt/alt/alt-nodejs20/root/usr/bin \
-        /opt/cpanel/ea-nodejs22/bin \
-        /opt/cpanel/ea-nodejs20/bin
-      do
-        if [ -x "$NODE_PATH/node" ] && [ -x "$NODE_PATH/npm" ]; then
-          export PATH="$NODE_PATH:$PATH"
-          break
+      if [ -n "$LOCK_HASH" ] && [ "$LOCK_HASH" = "$PREV_HASH" ] && [ -f vendor/autoload.php ]; then
+        echo "composer.lock sin cambios: omitiendo composer install"
+      else
+        echo "=== INSTALANDO COMPOSER ==="
+        "$PHP_BIN" "$COMPOSER_BIN" --version
+        "$PHP_BIN" "$COMPOSER_BIN" install \
+          --no-dev \
+          --optimize-autoloader \
+          --no-interaction \
+          --prefer-dist
+        "$PHP_BIN" "$COMPOSER_BIN" check-platform-reqs --no-dev
+        if [ -n "$LOCK_HASH" ]; then
+          echo "$LOCK_HASH" > .deploy-composer.hash
         fi
-      done
-
-      if ! command -v node >/dev/null 2>&1; then
-        echo "ERROR: Node.js no disponible"
-        exit 1
+        echo "DEPENDENCIAS PHP INSTALADAS"
       fi
 
-      if ! command -v npm >/dev/null 2>&1; then
-        echo "ERROR: NPM no disponible"
-        exit 1
-      fi
-
-      node --version
-      npm --version
-
-      # 6. Instalar dependencias JavaScript
-
-      echo "=== INSTALANDO NPM ==="
-
-      npm ci --include=dev --no-audit --no-fund
-
-      # 7. Compilar frontend para produccion
-
-      echo "=== COMPILANDO VITE ==="
-
-      npm run build
-
+      # 5. Frontend precompilado (sin npm ci ni vite build en CloudLinux)
+      echo "=== VERIFICANDO ASSETS PRECOMPILADOS ==="
       test -f public/build/manifest.json || {
-        echo "ERROR: No se genero manifest.json"
+        echo "ERROR: No existe public/build/manifest.json"
         exit 1
       }
+      echo "ASSETS FRONTEND LISTOS"
 
-      # 8. Limpiar configuraciones anteriores
-
+      # 6. Limpiar caches de Laravel
       echo "=== CONFIGURANDO LARAVEL ==="
 
+      "$PHP_BIN" artisan package:discover --ansi
       "$PHP_BIN" artisan config:clear
       "$PHP_BIN" artisan route:clear
       "$PHP_BIN" artisan view:clear
       "$PHP_BIN" artisan event:clear
 
-      # 9. Crear enlace de almacenamiento
-
+      # 7. Crear enlace de almacenamiento si no existe
       if [ ! -e public/storage ] && [ ! -L public/storage ]; then
         "$PHP_BIN" artisan storage:link
       fi
 
-      # 10. Verificar archivos finales
-
+      # 8. Verificacion final
       test -f vendor/autoload.php
       test -f public/index.php
       test -f public/build/manifest.json
 
       echo "========================================"
       echo " KIMORA DESPLEGADO CORRECTAMENTE"
+      echo " $(date '+%Y-%m-%d %H:%M:%S')"
       echo "========================================"
