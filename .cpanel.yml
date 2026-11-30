@@ -21,7 +21,6 @@ deployment:
       echo " $(date '+%Y-%m-%d %H:%M:%S')"
       echo "========================================"
 
-      # Limpiar archivos temporales huerfanos de despliegues anteriores
       rm -f /home/zentdev/kimora-deploy.* 2>/dev/null || true
 
       # 1. Verificar configuracion de produccion
@@ -126,7 +125,7 @@ deployment:
       test -f public/index.php
       test -f public/build/manifest.json
 
-      # 3. Preparar directorios de Laravel
+      # 3. Preparar directorios y permisos compatibles con LiteSpeed / suEXEC
       echo "[3/7] Preparando almacenamiento y permisos..."
 
       mkdir -p storage/app/public
@@ -137,8 +136,10 @@ deployment:
       mkdir -p storage/logs
       mkdir -p bootstrap/cache
 
+      chmod 755 "$DEPLOYPATH"
       chmod 600 .env
-      chmod -R u+rwX storage bootstrap/cache
+      chmod -R u+rwX,go+rX storage bootstrap/cache
+      chmod -R u+rwX storage/framework storage/logs bootstrap/cache
 
       # 4. Instalar dependencias PHP solo si cambio composer.lock o falta vendor
       echo "[4/7] Verificando dependencias PHP..."
@@ -170,19 +171,44 @@ deployment:
         echo "Dependencias PHP instaladas."
       fi
 
-      # 5. Sincronizar Document Root publico (/home/zentdev/public_html/kimora)
-      echo "[5/7] Sincronizando Document Root publico ($PUBLICPATH)..."
+      # 5. Limpiar caches de Laravel antes de sincronizar public
+      echo "[5/7] Configurando caches de Laravel..."
+
+      "$PHP_BIN" artisan package:discover --ansi
+      "$PHP_BIN" artisan config:clear
+      "$PHP_BIN" artisan route:clear
+      "$PHP_BIN" artisan view:clear
+      "$PHP_BIN" artisan event:clear
+
+      if [ ! -e public/storage ] && [ ! -L public/storage ]; then
+        "$PHP_BIN" artisan storage:link
+      fi
+
+      # 6. Sincronizar Document Root publico (/home/zentdev/public_html/kimora) preservando handler PHP de cPanel
+      echo "[6/7] Sincronizando Document Root publico ($PUBLICPATH)..."
+
+      if [ -f "$DEPLOYPATH/storage/logs/public_index_backup.php" ]; then
+        echo "--- Contenido previo de public_index_backup.php ---"
+        cat "$DEPLOYPATH/storage/logs/public_index_backup.php" || true
+        echo "---------------------------------------------------"
+      fi
 
       REAL_PUBLIC="$(cd "$PUBLICPATH" && pwd -P)"
       REAL_APP_PUBLIC="$(cd "$DEPLOYPATH/public" && pwd -P)"
 
       if [ "$REAL_PUBLIC" != "$REAL_APP_PUBLIC" ]; then
-        if [ -f "$PUBLICPATH/index.php" ] && [ ! -f "$DEPLOYPATH/storage/logs/public_index_backup.php" ]; then
-          cp -a "$PUBLICPATH/index.php" "$DEPLOYPATH/storage/logs/public_index_backup.php" 2>/dev/null || true
+        CPANEL_PHP_HANDLER=""
+        if [ -f "$PUBLICPATH/.htaccess" ] && grep -q "cPanel-generated handler" "$PUBLICPATH/.htaccess" 2>/dev/null; then
+          CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' "$PUBLICPATH/.htaccess")"
         fi
 
         cp -f "$DEPLOYPATH/public/index.php" "$PUBLICPATH/index.php"
         cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
+
+        if [ -n "$CPANEL_PHP_HANDLER" ]; then
+          printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
+        fi
+
         for PUBFILE in robots.txt favicon.ico favicon.png apple-touch-icon.png; do
           if [ -f "$DEPLOYPATH/public/$PUBFILE" ]; then
             cp -f "$DEPLOYPATH/public/$PUBFILE" "$PUBLICPATH/$PUBFILE"
@@ -204,38 +230,74 @@ deployment:
           mv "$PUBLICPATH/storage" "$PUBLICPATH/storage.bak-$(date '+%Y%m%d%H%M%S')"
         fi
         ln -sfn "$DEPLOYPATH/storage/app/public" "$PUBLICPATH/storage"
-
-        touch "$PUBLICPATH/index.php"
-        echo "Document Root $PUBLICPATH actualizado con build nuevo."
-      else
-        echo "Document Root ya apunta por symlink a $DEPLOYPATH/public."
+        chmod 644 "$PUBLICPATH/index.php" "$PUBLICPATH/.htaccess"
       fi
 
-      # 6. Limpiar caches de Laravel y asegurar symlink interno
-      echo "[6/7] Configurando caches de Laravel..."
+      # 7. Auto-verificacion HTTP en vivo y correccion automatica de handler PHP para LiteSpeed
+      echo "[7/7] Verificando respuesta HTTP de produccion..."
 
-      "$PHP_BIN" artisan package:discover --ansi
-      "$PHP_BIN" artisan config:clear
-      "$PHP_BIN" artisan route:clear
-      "$PHP_BIN" artisan view:clear
-      "$PHP_BIN" artisan event:clear
+      # Verificar primero boot interno de Laravel por CLI
+      "$PHP_BIN" -r '
+        require "'"$DEPLOYPATH"'/vendor/autoload.php";
+        $app = require "'"$DEPLOYPATH"'/bootstrap/app.php";
+        $app->usePublicPath("'"$PUBLICPATH"'");
+        $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+        $response = $kernel->handle($request = Illuminate\Http\Request::create("https://kimora.novape.me/up", "GET"));
+        echo "CLI /up HTTP status: " . $response->getStatusCode() . PHP_EOL;
+        if ($response->getStatusCode() >= 500 && property_exists($response, "exception") && $response->exception) {
+          echo "CLI Exception: " . get_class($response->exception) . ": " . $response->exception->getMessage() . PHP_EOL;
+        }
+      ' || true
 
-      if [ ! -e public/storage ] && [ ! -L public/storage ]; then
-        "$PHP_BIN" artisan storage:link
+      check_web_status() {
+        curl -skI --max-time 10 "https://kimora.novape.me/" 2>/dev/null | head -n 1 | awk '{print $2}'
+      }
+
+      if command -v curl >/dev/null 2>&1; then
+        WEB_STATUS="$(check_web_status)"
+        echo "Estado HTTP inicial en https://kimora.novape.me/: ${WEB_STATUS:-sin-respuesta}"
+
+        if [ "$WEB_STATUS" != "200" ] && [ "$WEB_STATUS" != "302" ]; then
+          for HANDLER_TYPE in \
+            "application/x-httpd-ea-php83___lsphp" \
+            "application/x-httpd-ea-php83"
+          do
+            echo "Probando handler PHP en .htaccess: $HANDLER_TYPE"
+            cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
+            cat >> "$PUBLICPATH/.htaccess" <<EOF
+
+# php -- BEGIN cPanel-generated handler, do not edit
+<IfModule mime_module>
+  AddHandler $HANDLER_TYPE .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit
+EOF
+            sleep 1
+            WEB_STATUS="$(check_web_status)"
+            echo "Resultado con $HANDLER_TYPE: ${WEB_STATUS:-sin-respuesta}"
+            if [ "$WEB_STATUS" = "200" ] || [ "$WEB_STATUS" = "302" ]; then
+              echo "Handler PHP verificado exitosamente: $HANDLER_TYPE"
+              break
+            fi
+          done
+        fi
+
+        if [ "$WEB_STATUS" != "200" ] && [ "$WEB_STATUS" != "302" ]; then
+          echo "=== DIAGNOSTICO DE ERROR WEB ==="
+          if [ -f "$PUBLICPATH/error_log" ]; then
+            echo "--- Ultimas lineas de $PUBLICPATH/error_log ---"
+            tail -n 20 "$PUBLICPATH/error_log" || true
+          fi
+          if [ -f "$DEPLOYPATH/storage/logs/laravel.log" ]; then
+            echo "--- Ultimas lineas de laravel.log ---"
+            tail -n 20 "$DEPLOYPATH/storage/logs/laravel.log" || true
+          fi
+        fi
       fi
 
-      # Resetear OPcache de PHP web si es accesible o invalidar mtime
-      touch "$DEPLOYPATH/bootstrap/app.php" "$DEPLOYPATH/app/Http/Controllers/Admin/ProductController.php" 2>/dev/null || true
-
-      # 7. Verificacion final tanto en DEPLOYPATH como en PUBLICPATH
-      echo "[7/7] Verificando archivos finales..."
       test -f "$DEPLOYPATH/vendor/autoload.php"
-      test -f "$DEPLOYPATH/public/build/manifest.json"
       test -f "$PUBLICPATH/index.php"
       test -f "$PUBLICPATH/build/manifest.json"
-
-      echo "Manifest activo en $PUBLICPATH/build/manifest.json:"
-      grep -E '"file": "assets/(app-|Show-)' "$PUBLICPATH/build/manifest.json" | head -n 8 || true
 
       echo "========================================"
       echo " KIMORA DESPLEGADO CORRECTAMENTE"
