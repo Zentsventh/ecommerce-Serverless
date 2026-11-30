@@ -3,6 +3,8 @@ deployment:
   tasks:
     - |
       set -e
+      set -o pipefail 2>/dev/null || true
+      exec 2>&1
 
       export REPOPATH="/home/zentdev/repositories/ferreteria-kimora"
       export DEPLOYPATH="/home/zentdev/ferreteria-kimora-app"
@@ -18,7 +20,11 @@ deployment:
       echo " $(date '+%Y-%m-%d %H:%M:%S')"
       echo "========================================"
 
+      # Limpiar archivos temporales huerfanos de despliegues anteriores
+      rm -f /home/zentdev/kimora-deploy.* 2>/dev/null || true
+
       # 1. Verificar configuracion de produccion
+      echo "[1/6] Verificando entorno..."
       mkdir -p "$DEPLOYPATH"
 
       test -f "$DEPLOYPATH/.env" || {
@@ -37,40 +43,76 @@ deployment:
       }
 
       "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:public/build/manifest.json 2>/dev/null || {
-        echo "ERROR: public/build/manifest.json no esta incluido en el commit. Ejecuta npm run build antes de subir."
+        echo "ERROR: public/build/manifest.json no esta incluido en HEAD. Ejecuta npm run build antes de subir."
         exit 1
       }
 
-      "$PHP_BIN" -v
+      "$GIT_BIN" --version
+      "$PHP_BIN" -v | head -n 1
 
-      # 2. Copiar codigo fuente y assets precompilados sin rsync
-      echo "=== COPIANDO CODIGO FUENTE Y ASSETS ==="
-
-      ARCHIVE="$(mktemp /home/zentdev/kimora-deploy.XXXXXX)"
-      trap 'rm -f "$ARCHIVE"' EXIT
-
-      "$GIT_BIN" -C "$REPOPATH" archive \
-        --format=tar \
-        --output="$ARCHIVE" \
-        HEAD
+      # 2. Copiar codigo fuente y assets precompilados por streaming directo (sin archivo temporal de 144 MB)
+      echo "[2/6] Copiando codigo y public/build por streaming ligero..."
 
       rm -rf "$DEPLOYPATH/public/build"
       rm -f "$DEPLOYPATH/public/hot"
 
-      tar --anchored \
-        --exclude='.env' \
-        --exclude='.env.*' \
-        --exclude='.github' \
-        --exclude='storage' \
-        --exclude='vendor' \
-        --exclude='node_modules' \
-        --exclude='composer.phar' \
-        --exclude='public/storage' \
-        --exclude='public/hot' \
-        -xf "$ARCHIVE" \
-        -C "$DEPLOYPATH"
+      if ! "$GIT_BIN" -C "$REPOPATH" archive --format=tar HEAD -- . \
+        ':!public/images' \
+        ':!database/seed-data' \
+        ':!tests' \
+        ':!docs' \
+        ':!.github' \
+        ':!storage' \
+        | tar --anchored \
+          --exclude='.env' \
+          --exclude='.env.*' \
+          --exclude='vendor' \
+          --exclude='node_modules' \
+          --exclude='composer.phar' \
+          --exclude='public/storage' \
+          --exclude='public/hot' \
+          -xf - \
+          -C "$DEPLOYPATH"
+      then
+        echo "Aviso: reintentando streaming con tar --exclude..."
+        "$GIT_BIN" -C "$REPOPATH" archive --format=tar HEAD \
+          | tar --anchored \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='.github' \
+            --exclude='storage' \
+            --exclude='vendor' \
+            --exclude='node_modules' \
+            --exclude='composer.phar' \
+            --exclude='public/storage' \
+            --exclude='public/hot' \
+            --exclude='public/images' \
+            --exclude='database/seed-data' \
+            --exclude='tests' \
+            --exclude='docs' \
+            -xf - \
+            -C "$DEPLOYPATH"
+      fi
 
-      echo "CODIGO FUENTE Y ASSETS COPIADOS CORRECTAMENTE"
+      echo "Codigo y assets copiados correctamente."
+
+      # Sincronizar public/images (110 MB) solo si falta o si cambio su arbol en Git
+      IMAGES_TREE="$("$GIT_BIN" -C "$REPOPATH" rev-parse HEAD:public/images 2>/dev/null || true)"
+      PREV_IMAGES_TREE="$(cat "$DEPLOYPATH/.deploy-images.tree" 2>/dev/null || true)"
+
+      if [ -d "$DEPLOYPATH/public/images" ] && [ -z "$PREV_IMAGES_TREE" ] && [ "$IMAGES_TREE" = "9d5f12ea5e62e49bec1fd5a95c378dedafca9957" ]; then
+        echo "$IMAGES_TREE" > "$DEPLOYPATH/.deploy-images.tree"
+        echo "public/images ya sincronizado: omitido (ahorra 110 MB de I/O)."
+      elif [ -n "$IMAGES_TREE" ] && [ "$IMAGES_TREE" = "$PREV_IMAGES_TREE" ] && [ -d "$DEPLOYPATH/public/images" ]; then
+        echo "public/images sin cambios: omitido (ahorra 110 MB de I/O)."
+      else
+        echo "Sincronizando public/images..."
+        "$GIT_BIN" -C "$REPOPATH" archive --format=tar HEAD -- public/images | tar -xf - -C "$DEPLOYPATH"
+        if [ -n "$IMAGES_TREE" ]; then
+          echo "$IMAGES_TREE" > "$DEPLOYPATH/.deploy-images.tree"
+        fi
+        echo "public/images sincronizado."
+      fi
 
       cd "$DEPLOYPATH"
 
@@ -81,7 +123,7 @@ deployment:
       test -f public/build/manifest.json
 
       # 3. Preparar directorios de Laravel
-      echo "=== PREPARANDO ALMACENAMIENTO ==="
+      echo "[3/6] Preparando almacenamiento y permisos..."
 
       mkdir -p storage/app/public
       mkdir -p storage/app/private
@@ -95,7 +137,7 @@ deployment:
       chmod -R u+rwX storage bootstrap/cache
 
       # 4. Instalar dependencias PHP solo si cambio composer.lock o falta vendor
-      echo "=== VERIFICANDO DEPENDENCIAS PHP ==="
+      echo "[4/6] Verificando dependencias PHP..."
 
       LOCK_HASH=""
       if command -v sha256sum >/dev/null 2>&1; then
@@ -110,10 +152,8 @@ deployment:
       fi
 
       if [ -n "$LOCK_HASH" ] && [ "$LOCK_HASH" = "$PREV_HASH" ] && [ -f vendor/autoload.php ]; then
-        echo "composer.lock sin cambios: omitiendo composer install"
+        echo "composer.lock sin cambios: omitiendo composer install."
       else
-        echo "=== INSTALANDO COMPOSER ==="
-        "$PHP_BIN" "$COMPOSER_BIN" --version
         "$PHP_BIN" "$COMPOSER_BIN" install \
           --no-dev \
           --optimize-autoloader \
@@ -123,19 +163,11 @@ deployment:
         if [ -n "$LOCK_HASH" ]; then
           echo "$LOCK_HASH" > .deploy-composer.hash
         fi
-        echo "DEPENDENCIAS PHP INSTALADAS"
+        echo "Dependencias PHP instaladas."
       fi
 
-      # 5. Frontend precompilado (sin npm ci ni vite build en CloudLinux)
-      echo "=== VERIFICANDO ASSETS PRECOMPILADOS ==="
-      test -f public/build/manifest.json || {
-        echo "ERROR: No existe public/build/manifest.json"
-        exit 1
-      }
-      echo "ASSETS FRONTEND LISTOS"
-
-      # 6. Limpiar caches de Laravel
-      echo "=== CONFIGURANDO LARAVEL ==="
+      # 5. Limpiar caches de Laravel y asegurar symlink
+      echo "[5/6] Configurando caches de Laravel..."
 
       "$PHP_BIN" artisan package:discover --ansi
       "$PHP_BIN" artisan config:clear
@@ -143,12 +175,12 @@ deployment:
       "$PHP_BIN" artisan view:clear
       "$PHP_BIN" artisan event:clear
 
-      # 7. Crear enlace de almacenamiento si no existe
       if [ ! -e public/storage ] && [ ! -L public/storage ]; then
         "$PHP_BIN" artisan storage:link
       fi
 
-      # 8. Verificacion final
+      # 6. Verificacion final
+      echo "[6/6] Verificando archivos finales..."
       test -f vendor/autoload.php
       test -f public/index.php
       test -f public/build/manifest.json
