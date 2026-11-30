@@ -183,23 +183,19 @@ deployment:
       REAL_PUBLIC="$(cd "$PUBLICPATH" && pwd -P)"
       REAL_APP_PUBLIC="$(cd "$DEPLOYPATH/public" && pwd -P)"
 
+      CPANEL_PHP_HANDLER=""
       if [ "$REAL_PUBLIC" != "$REAL_APP_PUBLIC" ]; then
-        CPANEL_PHP_HANDLER=""
         if [ -f "$PUBLICPATH/.htaccess" ] && grep -q "cPanel-generated handler" "$PUBLICPATH/.htaccess" 2>/dev/null; then
           CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' "$PUBLICPATH/.htaccess")"
-        elif [ -f "/home/zentdev/public_html/novape.zentdev.store/.htaccess" ] && grep -q "cPanel-generated handler" "/home/zentdev/public_html/novape.zentdev.store/.htaccess" 2>/dev/null; then
-          CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' /home/zentdev/public_html/novape.zentdev.store/.htaccess)"
-        elif [ -f "/home/zentdev/public_html/.htaccess" ] && grep -q "cPanel-generated handler" "/home/zentdev/public_html/.htaccess" 2>/dev/null; then
-          CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' /home/zentdev/public_html/.htaccess)"
+        fi
+
+        if [ -z "$CPANEL_PHP_HANDLER" ]; then
+          CPANEL_PHP_HANDLER="$(printf "# php -- BEGIN cPanel-generated handler, do not edit\n<IfModule mime_module>\n  AddHandler application/x-httpd-ea-php83___lsphp .php .php8 .phtml\n</IfModule>\n# php -- END cPanel-generated handler, do not edit")"
         fi
 
         cp -f "$DEPLOYPATH/public/index.php" "$PUBLICPATH/index.php"
         cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
-
-        if [ -n "$CPANEL_PHP_HANDLER" ]; then
-          echo "Restaurando handler PHP detectado..."
-          printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
-        fi
+        printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
 
         for PUBFILE in robots.txt favicon.ico favicon.png apple-touch-icon.png; do
           if [ -f "$DEPLOYPATH/public/$PUBFILE" ]; then
@@ -225,61 +221,61 @@ deployment:
         chmod 644 "$PUBLICPATH/index.php" "$PUBLICPATH/.htaccess"
       fi
 
-      echo "[7/7] Verificando respuesta HTTP en vivo..."
+      echo "[7/7] Verificando rutas principales e hijas (/ y /admin y /login)..."
 
-      write_php_handler() {
-        cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
-        printf "\n# php -- BEGIN cPanel-generated handler, do not edit\n" >> "$PUBLICPATH/.htaccess"
-        printf "<IfModule mime_module>\n" >> "$PUBLICPATH/.htaccess"
-        printf "  AddHandler %s .php .php8 .phtml\n" "$1" >> "$PUBLICPATH/.htaccess"
-        printf "</IfModule>\n" >> "$PUBLICPATH/.htaccess"
-        printf "# php -- END cPanel-generated handler, do not edit\n" >> "$PUBLICPATH/.htaccess"
+      check_url_status() {
+        curl -skI --max-time 10 "$1" 2>/dev/null | head -n 1 | awk '{print $2}'
       }
 
-      check_web_status() {
-        curl -skI --max-time 10 "https://kimora.novape.me/" 2>/dev/null | head -n 1 | awk '{print $2}'
+      routes_ok() {
+        S_HOME="$(check_url_status 'https://kimora.novape.me/')"
+        S_LOGIN="$(check_url_status 'https://kimora.novape.me/login')"
+        S_ADMIN="$(check_url_status 'https://kimora.novape.me/admin')"
+        echo "  -> / = ${S_HOME:-none} | /login = ${S_LOGIN:-none} | /admin = ${S_ADMIN:-none}"
+        [ "$S_HOME" = "200" ] && [ "$S_LOGIN" = "200" ] && { [ "$S_ADMIN" = "302" ] || [ "$S_ADMIN" = "200" ]; }
+      }
+
+      write_variant_htaccess() {
+        VARIANT="$1"
+        : > "$PUBLICPATH/.htaccess"
+        if [ "$VARIANT" = "v1" ]; then
+          printf "Options +FollowSymLinks -MultiViews -Indexes\n" >> "$PUBLICPATH/.htaccess"
+          cat "$DEPLOYPATH/public/.htaccess" >> "$PUBLICPATH/.htaccess"
+        elif [ "$VARIANT" = "v2" ]; then
+          printf "Options +SymLinksIfOwnerMatch -Indexes\n" >> "$PUBLICPATH/.htaccess"
+          cat "$DEPLOYPATH/public/.htaccess" >> "$PUBLICPATH/.htaccess"
+        elif [ "$VARIANT" = "v3" ] && [ -f "/home/zentdev/public_html/novape.zentdev.store/.htaccess" ]; then
+          sed '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/d' "/home/zentdev/public_html/novape.zentdev.store/.htaccess" >> "$PUBLICPATH/.htaccess"
+        elif [ "$VARIANT" = "v4" ]; then
+          printf "DirectoryIndex index.php\nFallbackResource /index.php\nErrorDocument 404 /index.php\n" >> "$PUBLICPATH/.htaccess"
+          cat "$DEPLOYPATH/public/.htaccess" >> "$PUBLICPATH/.htaccess"
+        fi
+        printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
+        chmod 644 "$PUBLICPATH/.htaccess"
       }
 
       if command -v curl >/dev/null 2>&1; then
-        WEB_STATUS="$(check_web_status)"
-        echo "Estado HTTP inicial en https://kimora.novape.me/: ${WEB_STATUS:-sin-respuesta}"
-
-        if [ "$WEB_STATUS" != "200" ] && [ "$WEB_STATUS" != "302" ]; then
-          for HANDLER_TYPE in \
-            "application/x-httpd-ea-php83___lsphp" \
-            "application/x-httpd-ea-php83" \
-            "application/x-lsphp83"
-          do
-            echo "Probando handler PHP en .htaccess: $HANDLER_TYPE"
-            write_php_handler "$HANDLER_TYPE"
+        echo "Probando configuracion base..."
+        if ! routes_ok; then
+          for V in v1 v2 v3 v4; do
+            echo "Probando variante .htaccess $V..."
+            write_variant_htaccess "$V"
             sleep 1
-            WEB_STATUS="$(check_web_status)"
-            echo "Resultado con $HANDLER_TYPE: ${WEB_STATUS:-sin-respuesta}"
-            if [ "$WEB_STATUS" = "200" ] || [ "$WEB_STATUS" = "302" ]; then
-              echo "Handler PHP verificado exitosamente: $HANDLER_TYPE"
+            if routes_ok; then
+              echo "Rutas verificadas exitosamente con variante $V."
               break
             fi
           done
+        else
+          echo "Todas las rutas (/, /login, /admin) funcionan correctamente."
         fi
 
-        if [ "$WEB_STATUS" != "200" ] && [ "$WEB_STATUS" != "302" ]; then
-          echo "=== DIAGNOSTICO DE ERROR WEB ==="
-          if [ -f "/home/zentdev/public_html/.user.ini" ]; then
-            echo "--- /home/zentdev/public_html/.user.ini ---"
-            cat "/home/zentdev/public_html/.user.ini" || true
-          fi
-          if [ -f "$PUBLICPATH/error_log" ]; then
-            echo "--- Ultimas lineas de $PUBLICPATH/error_log ---"
-            tail -n 20 "$PUBLICPATH/error_log" || true
-          fi
-          if [ -f "/home/zentdev/public_html/error_log" ]; then
-            echo "--- Ultimas lineas de /home/zentdev/public_html/error_log ---"
-            tail -n 20 "/home/zentdev/public_html/error_log" || true
-          fi
-          if [ -f "$DEPLOYPATH/storage/logs/laravel.log" ]; then
-            echo "--- Ultimas lineas de laravel.log ---"
-            tail -n 25 "$DEPLOYPATH/storage/logs/laravel.log" || true
-          fi
+        S_ADMIN_FINAL="$(check_url_status 'https://kimora.novape.me/admin')"
+        if [ "$S_ADMIN_FINAL" != "302" ] && [ "$S_ADMIN_FINAL" != "200" ]; then
+          echo "--- Referencia /home/zentdev/public_html/novape.zentdev.store/.htaccess ---"
+          cat "/home/zentdev/public_html/novape.zentdev.store/.htaccess" 2>/dev/null || true
+          echo "--- Referencia /home/zentdev/public_html/.htaccess ---"
+          cat "/home/zentdev/public_html/.htaccess" 2>/dev/null || true
         fi
       fi
 
