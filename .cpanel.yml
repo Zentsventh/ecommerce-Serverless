@@ -23,7 +23,6 @@ deployment:
 
       rm -f /home/zentdev/kimora-deploy.* 2>/dev/null || true
 
-      # 1. Verificar configuracion de produccion
       echo "[1/7] Verificando entorno..."
       mkdir -p "$DEPLOYPATH"
       mkdir -p "$PUBLICPATH"
@@ -51,7 +50,6 @@ deployment:
       "$GIT_BIN" --version
       "$PHP_BIN" -v | head -n 1
 
-      # 2. Copiar codigo fuente y assets precompilados por streaming directo
       echo "[2/7] Copiando codigo y public/build a $DEPLOYPATH..."
 
       rm -rf "$DEPLOYPATH/public/build"
@@ -97,7 +95,6 @@ deployment:
 
       echo "Codigo y assets copiados correctamente."
 
-      # Sincronizar public/images (110 MB) solo si falta o si cambio su arbol en Git
       IMAGES_TREE="$("$GIT_BIN" -C "$REPOPATH" rev-parse HEAD:public/images 2>/dev/null || true)"
       PREV_IMAGES_TREE="$(cat "$DEPLOYPATH/.deploy-images.tree" 2>/dev/null || true)"
       IMAGES_UPDATED=0
@@ -125,7 +122,6 @@ deployment:
       test -f public/index.php
       test -f public/build/manifest.json
 
-      # 3. Preparar directorios y permisos compatibles con LiteSpeed / suEXEC
       echo "[3/7] Preparando almacenamiento y permisos..."
 
       mkdir -p storage/app/public
@@ -141,7 +137,6 @@ deployment:
       chmod -R u+rwX,go+rX storage bootstrap/cache
       chmod -R u+rwX storage/framework storage/logs bootstrap/cache
 
-      # 4. Instalar dependencias PHP solo si cambio composer.lock o falta vendor
       echo "[4/7] Verificando dependencias PHP..."
 
       LOCK_HASH=""
@@ -171,7 +166,6 @@ deployment:
         echo "Dependencias PHP instaladas."
       fi
 
-      # 5. Limpiar caches de Laravel antes de sincronizar public
       echo "[5/7] Configurando caches de Laravel..."
 
       "$PHP_BIN" artisan package:discover --ansi
@@ -184,14 +178,7 @@ deployment:
         "$PHP_BIN" artisan storage:link
       fi
 
-      # 6. Sincronizar Document Root publico (/home/zentdev/public_html/kimora) preservando handler PHP de cPanel
       echo "[6/7] Sincronizando Document Root publico ($PUBLICPATH)..."
-
-      if [ -f "$DEPLOYPATH/storage/logs/public_index_backup.php" ]; then
-        echo "--- Contenido previo de public_index_backup.php ---"
-        cat "$DEPLOYPATH/storage/logs/public_index_backup.php" || true
-        echo "---------------------------------------------------"
-      fi
 
       REAL_PUBLIC="$(cd "$PUBLICPATH" && pwd -P)"
       REAL_APP_PUBLIC="$(cd "$DEPLOYPATH/public" && pwd -P)"
@@ -200,12 +187,17 @@ deployment:
         CPANEL_PHP_HANDLER=""
         if [ -f "$PUBLICPATH/.htaccess" ] && grep -q "cPanel-generated handler" "$PUBLICPATH/.htaccess" 2>/dev/null; then
           CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' "$PUBLICPATH/.htaccess")"
+        elif [ -f "/home/zentdev/public_html/novape.zentdev.store/.htaccess" ] && grep -q "cPanel-generated handler" "/home/zentdev/public_html/novape.zentdev.store/.htaccess" 2>/dev/null; then
+          CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' /home/zentdev/public_html/novape.zentdev.store/.htaccess)"
+        elif [ -f "/home/zentdev/public_html/.htaccess" ] && grep -q "cPanel-generated handler" "/home/zentdev/public_html/.htaccess" 2>/dev/null; then
+          CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' /home/zentdev/public_html/.htaccess)"
         fi
 
         cp -f "$DEPLOYPATH/public/index.php" "$PUBLICPATH/index.php"
         cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
 
         if [ -n "$CPANEL_PHP_HANDLER" ]; then
+          echo "Restaurando handler PHP detectado..."
           printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
         fi
 
@@ -233,21 +225,16 @@ deployment:
         chmod 644 "$PUBLICPATH/index.php" "$PUBLICPATH/.htaccess"
       fi
 
-      # 7. Auto-verificacion HTTP en vivo y correccion automatica de handler PHP para LiteSpeed
-      echo "[7/7] Verificando respuesta HTTP de produccion..."
+      echo "[7/7] Verificando respuesta HTTP en vivo..."
 
-      # Verificar primero boot interno de Laravel por CLI
-      "$PHP_BIN" -r '
-        require "'"$DEPLOYPATH"'/vendor/autoload.php";
-        $app = require "'"$DEPLOYPATH"'/bootstrap/app.php";
-        $app->usePublicPath("'"$PUBLICPATH"'");
-        $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
-        $response = $kernel->handle($request = Illuminate\Http\Request::create("https://kimora.novape.me/up", "GET"));
-        echo "CLI /up HTTP status: " . $response->getStatusCode() . PHP_EOL;
-        if ($response->getStatusCode() >= 500 && property_exists($response, "exception") && $response->exception) {
-          echo "CLI Exception: " . get_class($response->exception) . ": " . $response->exception->getMessage() . PHP_EOL;
-        }
-      ' || true
+      write_php_handler() {
+        cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
+        printf "\n# php -- BEGIN cPanel-generated handler, do not edit\n" >> "$PUBLICPATH/.htaccess"
+        printf "<IfModule mime_module>\n" >> "$PUBLICPATH/.htaccess"
+        printf "  AddHandler %s .php .php8 .phtml\n" "$1" >> "$PUBLICPATH/.htaccess"
+        printf "</IfModule>\n" >> "$PUBLICPATH/.htaccess"
+        printf "# php -- END cPanel-generated handler, do not edit\n" >> "$PUBLICPATH/.htaccess"
+      }
 
       check_web_status() {
         curl -skI --max-time 10 "https://kimora.novape.me/" 2>/dev/null | head -n 1 | awk '{print $2}'
@@ -260,18 +247,11 @@ deployment:
         if [ "$WEB_STATUS" != "200" ] && [ "$WEB_STATUS" != "302" ]; then
           for HANDLER_TYPE in \
             "application/x-httpd-ea-php83___lsphp" \
-            "application/x-httpd-ea-php83"
+            "application/x-httpd-ea-php83" \
+            "application/x-lsphp83"
           do
             echo "Probando handler PHP en .htaccess: $HANDLER_TYPE"
-            cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
-            cat >> "$PUBLICPATH/.htaccess" <<EOF
-
-# php -- BEGIN cPanel-generated handler, do not edit
-<IfModule mime_module>
-  AddHandler $HANDLER_TYPE .php .php8 .phtml
-</IfModule>
-# php -- END cPanel-generated handler, do not edit
-EOF
+            write_php_handler "$HANDLER_TYPE"
             sleep 1
             WEB_STATUS="$(check_web_status)"
             echo "Resultado con $HANDLER_TYPE: ${WEB_STATUS:-sin-respuesta}"
@@ -284,13 +264,21 @@ EOF
 
         if [ "$WEB_STATUS" != "200" ] && [ "$WEB_STATUS" != "302" ]; then
           echo "=== DIAGNOSTICO DE ERROR WEB ==="
+          if [ -f "/home/zentdev/public_html/.user.ini" ]; then
+            echo "--- /home/zentdev/public_html/.user.ini ---"
+            cat "/home/zentdev/public_html/.user.ini" || true
+          fi
           if [ -f "$PUBLICPATH/error_log" ]; then
             echo "--- Ultimas lineas de $PUBLICPATH/error_log ---"
             tail -n 20 "$PUBLICPATH/error_log" || true
           fi
+          if [ -f "/home/zentdev/public_html/error_log" ]; then
+            echo "--- Ultimas lineas de /home/zentdev/public_html/error_log ---"
+            tail -n 20 "/home/zentdev/public_html/error_log" || true
+          fi
           if [ -f "$DEPLOYPATH/storage/logs/laravel.log" ]; then
             echo "--- Ultimas lineas de laravel.log ---"
-            tail -n 20 "$DEPLOYPATH/storage/logs/laravel.log" || true
+            tail -n 25 "$DEPLOYPATH/storage/logs/laravel.log" || true
           fi
         fi
       fi

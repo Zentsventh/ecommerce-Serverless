@@ -5,24 +5,20 @@ use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
 
-$cpanelAppPath = '/home/zentdev/ferreteria-kimora-app';
-$basePath = (is_dir($cpanelAppPath) && file_exists($cpanelAppPath.'/vendor/autoload.php'))
-    ? $cpanelAppPath
-    : dirname(__DIR__);
+$basePath = file_exists(__DIR__.'/../vendor/autoload.php')
+    ? dirname(__DIR__)
+    : '/home/zentdev/ferreteria-kimora-app';
 
-// Determine if the application is in maintenance mode...
 if (file_exists($maintenance = $basePath.'/storage/framework/maintenance.php')) {
     require $maintenance;
 }
 
-// Register the Composer autoloader...
 require $basePath.'/vendor/autoload.php';
 
-// Bootstrap Laravel and handle the request...
 /** @var Application $app */
 $app = require_once $basePath.'/bootstrap/app.php';
 
-if (realpath(__DIR__) !== realpath($basePath.'/public')) {
+if ($basePath !== dirname(__DIR__)) {
     $app->usePublicPath(__DIR__);
 }
 
