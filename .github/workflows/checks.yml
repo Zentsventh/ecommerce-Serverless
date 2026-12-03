@@ -34,6 +34,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: node scripts/check-build-assets.mjs
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate
       - run: composer validate --strict
