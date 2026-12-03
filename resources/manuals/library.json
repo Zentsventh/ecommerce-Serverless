@@ -1,0 +1,1572 @@
+{
+  "version": "2.1",
+  "reviewed": "02/12/2026",
+  "scope": "Guía visual de la tienda y del panel administrativo. Las capturas muestran componentes reales con datos locales anonimizados o datos de ejemplo, sin ejecutar operaciones comerciales; cada imagen indica su origen. Las opciones visibles dependen de los permisos, las funcionalidades y las integraciones habilitadas.",
+  "books": [
+    {
+      "id": "tienda",
+      "category": "tienda",
+      "volume": "Volumen I",
+      "title": "Tienda · Guía del cliente",
+      "description": "Compra paso a paso y comprende cómo cada acción llega al equipo administrativo.",
+      "color": "forest",
+      "chapters": [
+        {
+          "id": "explorar",
+          "title": "Encontrar el producto adecuado",
+          "tag": "Descubrir",
+          "intro": "El catálogo ayuda al cliente a pasar de una necesidad a una selección concreta.",
+          "location": "Tienda → Catálogo",
+          "before": [
+            "Conexión a internet y acceso a la tienda."
+          ],
+          "sections": [
+            {
+              "title": "Buscar y comparar",
+              "steps": [
+                "Abre el catálogo desde la navegación de la tienda. Busca por nombre o utiliza las categorías disponibles.",
+                "Aplica filtros y revisa el orden de resultados. Si no encuentras un artículo, elimina filtros antes de asumir que no existe.",
+                "Abre una tarjeta para revisar su ficha. El precio final depende de la variante y de las condiciones vigentes."
+              ]
+            },
+            {
+              "title": "Qué observa el administrador",
+              "steps": [
+                "Productos, categorías, marcas e imágenes se mantienen desde el panel. Una ficha incompleta afecta la decisión de compra."
+              ]
+            }
+          ],
+          "note": "No confundas una imagen promocional con las especificaciones del artículo seleccionado.",
+          "screens": [
+            {
+              "src": "/images/manuals/catalogo.png",
+              "title": "Explorar el catálogo",
+              "description": "Vista del catálogo que encuentra el cliente al buscar un producto.",
+              "callouts": [
+                {
+                  "title": "Búsqueda y filtros",
+                  "text": "Acotan el catálogo para encontrar la categoría, marca o rango de precio deseado."
+                },
+                {
+                  "title": "Tarjetas de producto",
+                  "text": "Permiten comparar el nombre, la imagen y el precio antes de abrir una ficha."
+                },
+                {
+                  "title": "Acceso al carrito",
+                  "text": "Reúne los artículos seleccionados; todavía no confirma una compra."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "El cliente abre una ficha que coincide con lo que necesita."
+        },
+        {
+          "id": "producto",
+          "title": "Entender la ficha y elegir",
+          "tag": "Seleccionar",
+          "intro": "La ficha permite revisar información, imágenes y condiciones antes de añadir una unidad al carrito.",
+          "location": "Tienda → Catálogo → Producto",
+          "before": [
+            "Un producto disponible en el catálogo."
+          ],
+          "sections": [
+            {
+              "title": "Revisar antes de añadir",
+              "steps": [
+                "Recorre las imágenes y lee la descripción y las especificaciones disponibles.",
+                "Selecciona la variante cuando existan opciones. Revisa precio, disponibilidad y cantidad.",
+                "Pulsa Añadir al carrito y espera la confirmación. Abre el carrito para comprobar la selección."
+              ]
+            },
+            {
+              "title": "Qué observa el administrador",
+              "steps": [
+                "El artículo y su variante deben tener identificación consistente para que catálogo, pedido e inventario se refieran al mismo producto."
+              ]
+            }
+          ],
+          "note": "Añadir al carrito no confirma el pago ni garantiza por sí solo una entrega.",
+          "screens": [
+            {
+              "src": "/images/manuals/producto.png",
+              "title": "La ficha del producto",
+              "description": "La ficha concentra la información necesaria para elegir una variante y comprar.",
+              "callouts": [
+                {
+                  "title": "Galería",
+                  "text": "Permite reconocer visualmente el artículo; compárala con la descripción."
+                },
+                {
+                  "title": "Precio y disponibilidad",
+                  "text": "Revisa la variante seleccionada y las existencias antes de confirmar cantidades."
+                },
+                {
+                  "title": "Añadir al carrito",
+                  "text": "Agrega el artículo a la selección. El pago se realiza en los pasos posteriores."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "El artículo y la cantidad correctos aparecen en el carrito."
+        },
+        {
+          "id": "carrito",
+          "title": "Revisar productos y cantidades",
+          "tag": "Preparar la compra",
+          "intro": "El carrito es el punto de revisión antes de introducir los datos de entrega.",
+          "location": "Tienda → Carrito",
+          "before": [
+            "Al menos un artículo añadido."
+          ],
+          "sections": [
+            {
+              "title": "Corregir la selección",
+              "steps": [
+                "Revisa el nombre y referencia de cada línea. Modifica cantidades con los controles disponibles.",
+                "Retira los artículos que no necesitas. Espera que termine cada actualización antes de continuar.",
+                "Comprueba el subtotal y pulsa Continuar con la entrega."
+              ]
+            },
+            {
+              "title": "Si algo cambia",
+              "steps": [
+                "Si hay una restricción de stock o cantidad, ajusta la selección. El costo de entrega se confirma en el paso correspondiente."
+              ]
+            }
+          ],
+          "note": "Si el carrito queda vacío, vuelve al catálogo. No existe aún un pedido confirmado.",
+          "screens": [
+            {
+              "src": "/images/manuals/carrito.png",
+              "title": "Revisar el carrito",
+              "description": "El carrito permite corregir la compra antes de completar los datos de entrega.",
+              "callouts": [
+                {
+                  "title": "Cantidad y eliminación",
+                  "text": "Los controles +, − y retirar modifican la selección dentro de los límites permitidos."
+                },
+                {
+                  "title": "Resumen del pedido",
+                  "text": "Muestra el subtotal de productos. La entrega se calcula después."
+                },
+                {
+                  "title": "Continuar con la entrega",
+                  "text": "Abre el checkout; no realiza un cobro por sí solo."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "La selección está lista para completar el checkout."
+        },
+        {
+          "id": "entrega",
+          "title": "Elegir entrega o retiro",
+          "tag": "Entrega",
+          "intro": "La modalidad de entrega define los datos necesarios y cómo atenderá el pedido el equipo.",
+          "location": "Tienda → Checkout → Entrega",
+          "before": [
+            "Carrito revisado y datos del receptor."
+          ],
+          "sections": [
+            {
+              "title": "Entrega a domicilio",
+              "steps": [
+                "Selecciona envío a domicilio. Completa nombres, apellidos, documento y celular.",
+                "Selecciona un distrito disponible, escribe calle, número y departamento e incluye una referencia útil.",
+                "Confirma los datos y espera la validación y el cálculo de envío. Revisa el resumen antes de avanzar."
+              ]
+            },
+            {
+              "title": "Retiro en tienda",
+              "steps": [
+                "Selecciona retiro si está disponible y elige el punto habilitado. Conserva sus indicaciones.",
+                "El retiro sigue un flujo de preparación y recogida; no se despacha como un envío a domicilio."
+              ]
+            }
+          ],
+          "note": "Una dirección escrita no equivale a cobertura confirmada. Corrige los mensajes de validación antes de continuar.",
+          "screens": [
+            {
+              "src": "/images/manuals/entrega.png",
+              "title": "Configurar la entrega",
+              "description": "Primer paso del checkout: receptor, modalidad y dirección.",
+              "callouts": [
+                {
+                  "title": "Forma de entrega",
+                  "text": "Elige domicilio o retiro cuando esté habilitado y tenga un punto disponible."
+                },
+                {
+                  "title": "Datos del receptor",
+                  "text": "Completa nombres, documento y celular para identificar a quien recibe."
+                },
+                {
+                  "title": "Dirección y resumen",
+                  "text": "Selecciona un distrito de la lista y una dirección precisa; revisa el cálculo antes de continuar."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "Modalidad, receptor y costo de entrega están confirmados."
+        },
+        {
+          "id": "pago",
+          "title": "Confirmar datos y realizar el pago",
+          "tag": "Pagar",
+          "intro": "El último paso reúne los datos de contacto, beneficios y total de la compra.",
+          "location": "Tienda → Checkout → Confirmación y pago",
+          "before": [
+            "Entrega validada y correo de contacto correcto."
+          ],
+          "sections": [
+            {
+              "title": "Revisar y pagar",
+              "steps": [
+                "Comprueba el correo y los datos de confirmación. Revisa productos, envío, descuentos y total.",
+                "Si dispones de un cupón o puntos, aplícalos y espera la validación; vuelve a revisar el importe.",
+                "Usa un método habilitado. En tarjeta sigue las instrucciones de la pasarela y espera el resultado sin repetir el envío."
+              ]
+            },
+            {
+              "title": "Resultado pendiente o fallido",
+              "steps": [
+                "Una operación pendiente necesita verificación. Consulta su estado y comunica el código a atención.",
+                "Si se produjo un cargo sin confirmación, conserva la referencia y solicita revisión antes de intentar otro pago."
+              ]
+            }
+          ],
+          "note": "Nunca compartas contraseñas, códigos de seguridad o datos completos de tarjeta con atención al cliente.",
+          "screens": [
+            {
+              "src": "/images/manuals/pago.png",
+              "title": "Confirmación y pago",
+              "description": "Pantalla previa al pago: contacto, resumen y opciones habilitadas.",
+              "callouts": [
+                {
+                  "title": "Datos de confirmación",
+                  "text": "Revisa el correo y los datos solicitados para recibir la confirmación de compra."
+                },
+                {
+                  "title": "Beneficios y total",
+                  "text": "Los cupones y puntos están sujetos a disponibilidad y validación; comprueba el importe final."
+                },
+                {
+                  "title": "Acción de pago",
+                  "text": "Sigue el método disponible y espera el resultado. Evita enviar dos veces la misma operación."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "El cliente recibe un resultado del pago o una indicación de cómo resolverlo."
+        },
+        {
+          "id": "confirmacion",
+          "title": "Guardar la confirmación",
+          "tag": "Confirmación",
+          "intro": "La confirmación reúne la referencia que permite dar continuidad a la compra.",
+          "location": "Tienda → Resultado de compra",
+          "before": [
+            "Proceso de compra finalizado."
+          ],
+          "sections": [
+            {
+              "title": "Verificar el resultado",
+              "steps": [
+                "Lee el mensaje de resultado y comprueba código, importe y estado.",
+                "Conserva el código del pedido y revisa los canales de confirmación disponibles.",
+                "Utiliza Seguir mi pedido o Mis compras si has iniciado sesión."
+              ]
+            },
+            {
+              "title": "Del cliente al administrador",
+              "steps": [
+                "El equipo consulta el pedido en Pedidos web, verifica el pago y prepara los artículos.",
+                "El cliente conserva su código; el administrador usa esa misma referencia para localizar la compra."
+              ]
+            }
+          ],
+          "note": "La imagen muestra un ejemplo. Un pago pendiente o rechazado tiene que revisarse según su resultado real.",
+          "screens": [
+            {
+              "src": "/images/manuals/confirmacion.png",
+              "title": "Compra confirmada",
+              "description": "Resultado de una compra de demostración, con código y accesos al seguimiento.",
+              "callouts": [
+                {
+                  "title": "Código de pedido",
+                  "text": "Identifica la compra y permite comunicarla al equipo de atención."
+                },
+                {
+                  "title": "Estado e importe",
+                  "text": "Corrobora que el resultado y el total corresponden a tu compra."
+                },
+                {
+                  "title": "Seguir mi pedido",
+                  "text": "Abre la consulta de seguimiento; Mis compras aparece cuando hay una cuenta autenticada."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "El comprador dispone de una referencia verificable para su compra."
+        },
+        {
+          "id": "seguimiento",
+          "title": "Seguir la compra y recibirla",
+          "tag": "Posventa",
+          "intro": "El seguimiento conecta lo que ve el cliente con el trabajo de preparación y entrega.",
+          "location": "Tienda → Seguimiento / Cuenta → Mis compras",
+          "before": [
+            "Código de pedido o acceso a la cuenta correspondiente."
+          ],
+          "sections": [
+            {
+              "title": "Consultar y recibir",
+              "steps": [
+                "Abre Seguimiento e introduce el código solicitado. Consulta el resultado y conserva la referencia.",
+                "Para envío, revisa la progresión de preparación a despacho y entrega. Para retiro, espera las indicaciones de recogida.",
+                "Si tienes una duda, proporciona el código y describe el problema sin compartir credenciales."
+              ]
+            },
+            {
+              "title": "Interpretar estados",
+              "steps": [
+                "Pagado indica pago confirmado; procesando corresponde a preparación; enviado a despacho; completado al cierre de entrega.",
+                "En retiro, el panel utiliza las acciones Listo para recoger y Recogido. Las actualizaciones deben corresponder a acciones realmente realizadas."
+              ]
+            }
+          ],
+          "note": "Una devolución o cancelación requiere atención y verificación. No presupongas un reembolso por un cambio de estado.",
+          "screens": [
+            {
+              "src": "/images/manuals/seguimiento.png",
+              "title": "Consultar el seguimiento",
+              "description": "Pantalla de consulta por código de pedido.",
+              "callouts": [
+                {
+                  "title": "Código de pedido",
+                  "text": "Utiliza el código recibido, no un número de transacción bancaria."
+                },
+                {
+                  "title": "Consulta",
+                  "text": "Introduce el código y realiza la búsqueda con los datos requeridos por el sistema."
+                },
+                {
+                  "title": "Resultado",
+                  "text": "Interpreta el estado mostrado; si hay un problema, contacta a atención con el código."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "El cliente identifica el estado de su compra y sabe cómo solicitar ayuda."
+        }
+      ]
+    },
+    {
+      "id": "usuario",
+      "volume": "Volumen II",
+      "title": "Panel administrativo",
+      "description": "Pantalla por pantalla: catálogo, inventario, pedidos, atención y configuración.",
+      "color": "ink",
+      "chapters": [
+        {
+          "title": "Acceder y orientarse en el panel",
+          "tag": "Primeros pasos",
+          "intro": "El panel reúne catálogo, ventas, inventario y atención. Cada persona ve las opciones habilitadas para su cuenta.",
+          "sections": [
+            {
+              "title": "Acceder y orientarse",
+              "steps": [
+                "Abre /admin/login e ingresa con tu cuenta de trabajador activa. El acceso de clientes a la tienda es independiente.",
+                "Utiliza el menú lateral para entrar a cada módulo. Centro de operaciones resume la actividad; Reportes y analíticas permite profundizar según tus permisos.",
+                "Antes de trabajar, confirma que usas tu cuenta y revisa las notificaciones. Cierra la sesión al terminar en un equipo compartido."
+              ]
+            },
+            {
+              "title": "Cómo utilizar esta biblioteca",
+              "steps": [
+                "Selecciona un volumen y un capítulo en el índice. Usa los botones de navegación o las flechas del teclado cuando el lector tenga el foco.",
+                "Busca palabras dentro del libro, activa o silencia el sonido y descarga el volumen completo en PDF para capacitación o consulta sin conexión."
+              ]
+            }
+          ],
+          "note": "Si una opción no aparece, solicita al responsable revisar el rol y las funcionalidades activas. Una URL directa no sustituye la autorización.",
+          "id": "inicio",
+          "location": "Panel → Inicio de sesión y navegación",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/acceso.png",
+              "title": "Acceso al panel",
+              "description": "Ingresa con una cuenta de trabajador activa.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Ingresa con una cuenta de trabajador activa."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Gestionar el catálogo",
+          "tag": "Productos",
+          "intro": "Un catálogo claro permite vender el artículo correcto y reduce errores durante la preparación.",
+          "sections": [
+            {
+              "title": "Crear o actualizar un producto",
+              "steps": [
+                "En Catálogo → Productos, busca primero el artículo para evitar duplicados. Abre su ficha o la opción de creación si tienes permiso.",
+                "Completa los campos requeridos, categoría, marca, descripción, imágenes y variantes disponibles en el formulario. Revisa precios y códigos antes de guardar.",
+                "Guarda y vuelve a abrir la ficha. Comprueba también su presentación en la tienda cuando el producto esté publicado."
+              ]
+            },
+            {
+              "title": "Mantener la información",
+              "steps": [
+                "Administra categorías y marcas desde sus módulos. Usa nombres consistentes para facilitar búsquedas.",
+                "Consulta Reseñas para revisar las opiniones. Antes de eliminar información, verifica si participa en ventas o inventario y atiende las restricciones del sistema."
+              ]
+            }
+          ],
+          "note": "Para corregir existencias utiliza el flujo de inventario y registra el motivo; editar la descripción comercial no documenta un movimiento de stock.",
+          "id": "catalogo",
+          "location": "Panel → Catálogo → Productos",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/productos.png",
+              "title": "Listado de productos",
+              "description": "Localiza, crea o edita artículos según tus permisos.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Localiza, crea o edita artículos según tus permisos."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Controlar stock y Kardex",
+          "tag": "Inventario",
+          "intro": "El inventario debe coincidir con las unidades físicas de cada variante.",
+          "sections": [
+            {
+              "title": "Consultar y registrar",
+              "steps": [
+                "Abre Inventario central. Filtra por producto, categoría, marca o período para localizar las existencias que necesitas revisar.",
+                "En el flujo de movimientos selecciona la variante exacta y el tipo: entrada, salida o ajuste. Introduce una cantidad positiva; en ajustes define suma o resta.",
+                "Escribe un motivo concreto, verifica la operación y confirma una sola vez. Consulta el Kardex para comprobar el registro y su responsable."
+              ]
+            },
+            {
+              "title": "Resolver diferencias",
+              "steps": [
+                "Contrasta el conteo físico con ventas, reservas y movimientos recientes. Documenta la diferencia antes de corregirla.",
+                "Si una operación falla, comprueba el Kardex antes de repetirla para evitar registrar dos movimientos."
+              ]
+            }
+          ],
+          "note": "Un ajuste representa una corrección justificada. No debe usarse para ocultar una venta, devolución o pérdida.",
+          "id": "inventario",
+          "location": "Panel → Inventario central / Kardex",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/inventario.png",
+              "title": "Inventario central",
+              "description": "Revisa los indicadores y filtra la información de existencias.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Revisa los indicadores y filtra la información de existencias."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Interfaz real ? datos de la base local ? 03/12/2026"
+            },
+            {
+              "src": "/images/manuals/kardex.png",
+              "title": "Historial de movimientos",
+              "description": "Consulta movimientos y comprueba el efecto de las operaciones.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta movimientos y comprueba el efecto de las operaciones."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Interfaz real ? datos de la base local ? 03/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Procesar pedidos web",
+          "tag": "Ventas y entrega",
+          "intro": "El estado del pedido y el estado del pago son controles diferentes. Revisa ambos antes de entregar.",
+          "sections": [
+            {
+              "title": "Preparación y despacho",
+              "steps": [
+                "En Pedidos web abre el pedido y revisa artículos, cantidades, datos del cliente, entrega y pago.",
+                "Un pedido pendiente no se marca manualmente como pagado desde el cambio de estado. Revisa los pagos por resolver en Operación de tienda según el método utilizado.",
+                "Con pago confirmado, el flujo de envío es pagado → procesando → enviado → completado. Con editar_pedido, actualiza cada etapa cuando la acción real se haya realizado."
+              ]
+            },
+            {
+              "title": "Retiro y excepciones",
+              "steps": [
+                "En retiro en tienda, prepara el pedido; con editar_pedido confirma Listo para recoger y después Recogido. No uses el estado enviado.",
+                "Para cancelar un pedido con pago completado, utiliza el procedimiento de anulación o reembolso y verifica la confirmación de la pasarela antes de cerrar el caso."
+              ]
+            }
+          ],
+          "note": "El sistema bloquea transiciones incompatibles. No repitas cobros ni fuerces estados para resolver un mensaje de validación.",
+          "id": "pedidos",
+          "location": "Panel → Ventas y pedidos → Pedidos web",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/pedidos.png",
+              "title": "Gestión de pedidos",
+              "description": "Filtra pedidos y abre su detalle para comprobar pago y entrega.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Filtra pedidos y abre su detalle para comprobar pago y entrega."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Realizar una venta en caja",
+          "tag": "Punto de venta",
+          "intro": "El POS permite registrar la venta presencial y consultar su comprobante.",
+          "sections": [
+            {
+              "title": "Registrar la operación",
+              "steps": [
+                "Abre Punto de venta y busca los productos. Confirma variante, cantidad, disponibilidad y precio con el cliente.",
+                "Selecciona o registra los datos del cliente que permita el formulario. Revisa el detalle y el medio de pago antes de confirmar.",
+                "Registra la venta una sola vez y espera el resultado. Abre el ticket disponible para impresión."
+              ]
+            },
+            {
+              "title": "Verificar el cierre",
+              "steps": [
+                "Consulta el historial de POS para localizar la venta y su ticket. Si la pantalla pierde conexión, revisa el historial antes de volver a cobrar.",
+                "Al terminar el turno, contrasta ventas registradas y cobros recibidos. Comunica diferencias al responsable con el identificador de la operación."
+              ]
+            }
+          ],
+          "note": "El ticket del sistema no debe confundirse automáticamente con un comprobante fiscal electrónico. Verifica el procedimiento comercial de la empresa.",
+          "id": "pos",
+          "location": "Panel → Ventas y pedidos → Punto de venta",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/pos.png",
+              "title": "Punto de venta",
+              "description": "Selecciona productos y revisa la venta antes de registrar el cobro.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Selecciona productos y revisa la venta antes de registrar el cobro."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Gestionar clientes y su información",
+          "tag": "Atención",
+          "intro": "La ficha de cliente y la bandeja omnicanal reúnen información para dar continuidad a cada caso.",
+          "sections": [
+            {
+              "title": "Gestionar la atención",
+              "steps": [
+                "En Clientes busca la persona y revisa su ficha. Para modificar datos o registrar notas se requiere editar_usuario; registra solo información pertinente al servicio.",
+                "En Bandeja omnicanal abre la conversación asignada o accesible a tu cuenta. Lee el contexto antes de responder y verifica el canal.",
+                "Utiliza las acciones disponibles para gestionar la conversación y derivarla cuando corresponda. Comprueba el estado de los mensajes antes de asumir que fueron entregados."
+              ]
+            },
+            {
+              "title": "Mantener el conocimiento",
+              "steps": [
+                "En Conocimiento del chatbot administra las fuentes permitidas. Revisa el resultado del procesamiento antes de confiar en una fuente nueva.",
+                "Prueba consultas representativas y corrige información desactualizada. Escala a una persona las solicitudes que requieran confirmar pagos o resolver excepciones."
+              ]
+            }
+          ],
+          "note": "No incluyas contraseñas, datos completos de tarjetas ni credenciales en notas, conversaciones o documentos del chatbot.",
+          "id": "atencion",
+          "location": "Panel → Clientes y atención",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/clientes.png",
+              "title": "Directorio de clientes",
+              "description": "Busca una persona y consulta su ficha antes de modificar información.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Busca una persona y consulta su ficha antes de modificar información."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Publicar y configurar la tienda",
+          "tag": "Administración",
+          "intro": "La configuración comercial influye en lo que el cliente ve y puede comprar.",
+          "sections": [
+            {
+              "title": "Contenido y campañas",
+              "steps": [
+                "Gestiona Promociones y Cupones revisando vigencia, condiciones e importes. Comprueba el resultado en una compra de prueba antes de difundir una campaña.",
+                "Actualiza Banners y, si está habilitado, Páginas (CMS). Revisa imágenes, enlaces y lectura en móvil después de guardar."
+              ]
+            },
+            {
+              "title": "Configuración y seguimiento",
+              "steps": [
+                "En Información comercial y Ajustes de la tienda revisa los campos disponibles y guarda los cambios autorizados.",
+                "Configura Zonas de envío y Métodos de pago; verifica cobertura y opciones visibles en checkout.",
+                "Consulta Registro de auditoría para investigar cambios y Reportes y analíticas para revisar resultados con el período correcto. Solo el responsable con rol admin administra Funcionalidades."
+              ]
+            }
+          ],
+          "note": "Una integración necesita configuración válida además de estar visible. Activar una funcionalidad no demuestra que los pagos, correos o mensajes funcionen.",
+          "id": "configuracion",
+          "location": "Panel → Administración",
+          "before": [
+            "Cuenta activa y permiso correspondiente al módulo."
+          ],
+          "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
+          "screens": [
+            {
+              "src": "/images/manuals/ajustes.png",
+              "title": "Ajustes de la tienda",
+              "description": "Revisa la configuración y guarda únicamente los cambios autorizados.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Revisa la configuración y guarda únicamente los cambios autorizados."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "id": "campanas",
+          "title": "Promociones, cupones y banners",
+          "tag": "Marketing",
+          "intro": "Una campaña necesita coherencia entre condiciones comerciales y lo que el cliente ve.",
+          "location": "Panel → Promociones",
+          "before": [
+            "Permiso gestionar_cupones para campañas; gestionar_ajustes para banners."
+          ],
+          "sections": [
+            {
+              "title": "Preparar la campaña",
+              "steps": [
+                "Revisa las promociones existentes antes de crear una nueva. Define fechas, artículos y condiciones según los campos disponibles.",
+                "En Cupones revisa código, tipo de descuento, importe y restricciones. Guarda y comprueba su aplicación en un caso autorizado.",
+                "En Banners selecciona la posición, imagen y enlace. Revisa el destino y la visualización en móvil."
+              ]
+            },
+            {
+              "title": "Controlar resultados",
+              "steps": [
+                "Comprueba que las condiciones comunicadas coinciden con el descuento aplicado. Retira o actualiza el contenido cuando termine la vigencia."
+              ]
+            }
+          ],
+          "note": "Evita anunciar un beneficio sin probar sus condiciones en checkout.",
+          "screens": [
+            {
+              "src": "/images/manuals/campanas.png",
+              "title": "Promociones",
+              "description": "Administra las campañas y verifica sus condiciones.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Administra las campañas y verifica sus condiciones."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Interfaz real ? datos de la base local ? 03/12/2026"
+            },
+            {
+              "src": "/images/manuals/banners.png",
+              "title": "Banners de la tienda",
+              "description": "Administra los contenidos gráficos de las posiciones disponibles.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Administra los contenidos gráficos de las posiciones disponibles."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "La campaña muestra información consistente y tiene condiciones verificadas."
+        },
+        {
+          "id": "envio-pago",
+          "title": "Zonas de envío y medios de pago",
+          "tag": "Configuración comercial",
+          "intro": "La cobertura y los métodos habilitados condicionan las opciones del checkout.",
+          "location": "Panel → Ventas y pedidos → Zonas de envío / Métodos de pago",
+          "before": [
+            "Permiso gestionar_ajustes y condiciones comerciales aprobadas."
+          ],
+          "sections": [
+            {
+              "title": "Configurar y comprobar",
+              "steps": [
+                "Revisa las zonas existentes y sus campos antes de crear o modificar una cobertura. Verifica ubicación y condiciones de envío.",
+                "En Métodos de pago revisa qué medios están disponibles. Ajusta sus campos y estado solo si la operación comercial está preparada.",
+                "Comprueba un recorrido de compra con la modalidad esperada. Revisa que el cliente vea las opciones y costos correctos."
+              ]
+            }
+          ],
+          "note": "Habilitar un medio no configura por sí solo una integración bancaria o una pasarela.",
+          "screens": [
+            {
+              "src": "/images/manuals/zonas.png",
+              "title": "Zonas de envío",
+              "description": "Revisa la cobertura de entrega y sus condiciones.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Revisa la cobertura de entrega y sus condiciones."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            },
+            {
+              "src": "/images/manuals/metodos.png",
+              "title": "Métodos de pago",
+              "description": "Consulta y configura los medios de pago disponibles.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta y configura los medios de pago disponibles."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "Las opciones del checkout corresponden a la configuración revisada."
+        },
+        {
+          "id": "chatbot",
+          "title": "Fuentes de conocimiento del chatbot",
+          "tag": "Atención digital",
+          "intro": "El conocimiento permite que el asistente consulte información mantenida por el equipo.",
+          "location": "Panel → Clientes y atención → Conocimiento del chatbot",
+          "before": [
+            "Permiso gestionar_ajustes y contenido comercial validado."
+          ],
+          "sections": [
+            {
+              "title": "Cargar y revisar",
+              "steps": [
+                "Consulta las fuentes existentes. Crea o actualiza un documento con información clara, vigente y sin credenciales.",
+                "Guarda la fuente o carga el archivo admitido y revisa el estado de procesamiento.",
+                "Prueba preguntas representativas con las herramientas disponibles. Si una respuesta es incorrecta, revisa el contenido y su disponibilidad."
+              ]
+            }
+          ],
+          "note": "Una fuente guardada puede necesitar procesamiento antes de estar disponible para consultas.",
+          "screens": [
+            {
+              "src": "/images/manuals/conocimiento.png",
+              "title": "Conocimiento del chatbot",
+              "description": "Administra fuentes y verifica su procesamiento.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Administra fuentes y verifica su procesamiento."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "El equipo ha revisado la fuente y probado consultas relevantes."
+        },
+        {
+          "id": "auditoria",
+          "title": "Consultar el registro de auditoría",
+          "tag": "Supervisión",
+          "intro": "Los eventos disponibles ayudan a reconstruir cambios y resolver incidencias.",
+          "location": "Panel → Administración → Registro de auditoría",
+          "before": [
+            "Permiso gestionar_ajustes y referencia del caso a investigar."
+          ],
+          "sections": [
+            {
+              "title": "Investigar una operación",
+              "steps": [
+                "Localiza el período y los eventos relacionados con el caso. Revisa acción, responsable y registro cuando estén disponibles.",
+                "Contrasta el evento con la ficha de la entidad afectada. Anota el identificador para escalar si existe una diferencia.",
+                "Si no encuentras un evento, consulta al responsable técnico; no asumas que todas las acciones quedan registradas aquí."
+              ]
+            }
+          ],
+          "note": "Auditoría no reemplaza una copia de seguridad ni permite asumir que una operación puede deshacerse.",
+          "screens": [
+            {
+              "src": "/images/manuals/auditoria.png",
+              "title": "Registro de auditoría",
+              "description": "Consulta los eventos disponibles para investigar cambios.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta los eventos disponibles para investigar cambios."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ],
+          "outcome": "La incidencia tiene referencias concretas para su revisión."
+        }
+      ],
+      "category": "panel"
+    },
+    {
+      "id": "roles",
+      "volume": "Volumen III",
+      "title": "Roles y permisos",
+      "description": "Responsabilidades claras, accesos controlados y una guía para incorporar a cada integrante del equipo.",
+      "color": "clay",
+      "chapters": [
+        {
+          "title": "Entender el modelo de acceso",
+          "tag": "Gobierno",
+          "intro": "El rol agrupa permisos. El permiso habilita una acción concreta y el servidor verifica la autorización.",
+          "sections": [
+            {
+              "title": "Reglas del sistema",
+              "steps": [
+                "El panel exige una cuenta activa con un rol distinto de cliente. Una cuenta solo de cliente no debe operar el panel.",
+                "El rol admin corresponde al responsable empresarial y tiene acceso global. Reserva su asignación para quien deba administrar toda la operación.",
+                "Otros roles dependen de sus permisos efectivos. La descripción del puesto no concede por sí sola acceso a una función."
+              ]
+            },
+            {
+              "title": "Consultar accesos reales",
+              "steps": [
+                "Abre Administración → Roles y permisos para consultar los roles y su configuración. Revisa también los roles asignados en la ficha del trabajador.",
+                "Los nombres y responsabilidades de este manual orientan el trabajo; revisa la configuración actual después de cada cambio de personal o de funciones."
+              ]
+            }
+          ],
+          "note": "Los roles pueden personalizarse. Este manual no presenta una matriz fija como si fuera la configuración actual de la base de datos.",
+          "id": "modelo",
+          "location": "Panel → Administración → Roles y permisos",
+          "before": [
+            "Acceso al panel; escritura de roles reservada al responsable admin."
+          ],
+          "outcome": "El administrador puede explicar el alcance del rol y verificar los permisos efectivos.",
+          "screens": [
+            {
+              "src": "/images/manuals/roles.png",
+              "title": "Roles del sistema",
+              "description": "Consulta los perfiles disponibles y accede a su configuración.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta los perfiles disponibles y accede a su configuración."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Responsable y administración",
+          "tag": "Dirección",
+          "intro": "Separar la supervisión de la ejecución diaria ayuda a revisar cambios sensibles.",
+          "sections": [
+            {
+              "title": "Responsable empresarial · admin",
+              "steps": [
+                "Define quién accede al panel y aprueba la asignación de permisos. El sistema reserva la creación, modificación y eliminación de roles al admin.",
+                "Supervisa configuración, funcionalidades, auditoría e incidencias. Verifica resultados después de cambios de acceso o de operación."
+              ]
+            },
+            {
+              "title": "Administración · administracion",
+              "steps": [
+                "Coordina catálogo, pedidos, clientes y reportes conforme a sus permisos asignados. Revisa excepciones y escala decisiones fuera de su alcance.",
+                "Como práctica operativa, documenta las autorizaciones de ajustes, campañas y devoluciones. Tener permiso de consulta no implica tener permiso para modificar."
+              ]
+            }
+          ],
+          "note": "La consulta y administración de Roles y permisos requieren el rol admin.",
+          "id": "responsables",
+          "location": "Panel → Administración → Roles y permisos",
+          "before": [
+            "Acceso al panel; escritura de roles reservada al responsable admin."
+          ],
+          "outcome": "El administrador puede explicar el alcance del rol y verificar los permisos efectivos.",
+          "screens": [
+            {
+              "src": "/images/manuals/roles.png",
+              "title": "Roles del sistema",
+              "description": "Consulta los perfiles disponibles y accede a su configuración.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta los perfiles disponibles y accede a su configuración."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Ventas, almacén y atención",
+          "tag": "Equipo operativo",
+          "intro": "Estas responsabilidades recomendadas corresponden a los roles base mostrados en el panel. Confirma sus permisos antes de delegar tareas.",
+          "sections": [
+            {
+              "title": "Responsabilidad de cada puesto",
+              "steps": [
+                "Ventas y caja · cajero: registra ventas POS, verifica cobros y entrega tickets. Comunica diferencias de caja y evita repetir operaciones sin revisar el historial.",
+                "Almacén · almacen: controla variantes y existencias, verifica el Kardex y prepara pedidos. Registra motivos de ajustes y confirma la entrega física con el responsable.",
+                "Atención digital · atencion_digital: atiende conversaciones, verifica información del cliente y deriva excepciones. No confirma un pago solo por recibir una captura."
+              ]
+            },
+            {
+              "title": "Cliente · cliente",
+              "steps": [
+                "Utiliza la tienda, su cuenta y los canales de seguimiento disponibles. Su rol no habilita la administración interna."
+              ]
+            }
+          ],
+          "note": "La responsabilidad de despacho no habilita automáticamente editar pedidos: esa acción requiere editar_pedido.",
+          "id": "puestos",
+          "location": "Panel → Administración → Roles y permisos",
+          "before": [
+            "Acceso al panel; escritura de roles reservada al responsable admin."
+          ],
+          "outcome": "El administrador puede explicar el alcance del rol y verificar los permisos efectivos.",
+          "screens": [
+            {
+              "src": "/images/manuals/roles.png",
+              "title": "Roles del sistema",
+              "description": "Consulta los perfiles disponibles y accede a su configuración.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta los perfiles disponibles y accede a su configuración."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Mapa de permisos por módulo",
+          "tag": "Referencia",
+          "intro": "Estos identificadores corresponden a los controles de las rutas del panel y ayudan a revisar una solicitud de acceso.",
+          "sections": [
+            {
+              "title": "Consulta y operación",
+              "steps": [
+                "Centro de operaciones: ver_dashboard. Reportes y analíticas: ver_analiticas. POS e historial: pos.vender.",
+                "Productos: ver_productos, crear_producto, editar_producto y eliminar_producto según acción. Categorías: gestionar_categorias. Marcas: gestionar_marcas.",
+                "Inventario y Kardex: inventario.gestionar. Pedidos: ver_pedidos para consulta y editar_pedido para cambios, reembolsos y operación de tienda."
+              ]
+            },
+            {
+              "title": "Personas y configuración",
+              "steps": [
+                "Clientes: ver_usuarios para consultar y editar_usuario para modificar. Trabajadores: trabajadores.ver para consultar; administrar cuentas y roles requiere el rol admin.",
+                "Bandeja: gestionar_omnichannel. Promociones y cupones: gestionar_cupones.",
+                "Manuales, ajustes, información comercial, zonas, métodos de pago, banners, CMS, auditoría y conocimiento: gestionar_ajustes. Funcionalidades exige además rol admin."
+              ]
+            }
+          ],
+          "note": "Una funcionalidad desactivada puede impedir el acceso aun con permiso. No habilites funciones solo para resolver una solicitud sin revisar su propósito.",
+          "id": "matriz",
+          "location": "Panel → Administración → Roles y permisos",
+          "before": [
+            "Acceso al panel; escritura de roles reservada al responsable admin."
+          ],
+          "outcome": "El administrador puede explicar el alcance del rol y verificar los permisos efectivos.",
+          "screens": [
+            {
+              "src": "/images/manuals/permisos.png",
+              "title": "Edición de permisos",
+              "description": "Revisa los permisos de un rol antes de guardar los cambios.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Revisa los permisos de un rol antes de guardar los cambios."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Alta, cambios y baja del equipo",
+          "tag": "Ciclo de acceso",
+          "intro": "Mantén una cuenta individual por persona y revisa los accesos cuando cambie su responsabilidad.",
+          "sections": [
+            {
+              "title": "Incorporación y cambios",
+              "steps": [
+                "Define tareas y permisos necesarios. Desde Trabajadores crea la cuenta con datos correctos y asigna el rol autorizado.",
+                "Comprueba con esa persona qué módulos puede consultar y qué acciones puede realizar. Entrega el manual correspondiente y evita compartir cuentas.",
+                "Para modificar permisos entra al rol como admin, revisa las personas afectadas y guarda. Verifica después el acceso de un usuario representativo."
+              ]
+            },
+            {
+              "title": "Salida del equipo",
+              "steps": [
+                "Bloquea la cuenta desde Trabajadores cuando deje de necesitar acceso. Conserva los registros necesarios para la trazabilidad.",
+                "Los roles base no pueden renombrarse ni eliminarse; tampoco se elimina un rol asignado a usuarios. Reasigna responsabilidades antes de retirar un rol personalizado."
+              ]
+            }
+          ],
+          "note": "Recomendación de control: revisar accesos periódicamente y después de cada cambio de puesto. No guardar contraseñas en esta documentación.",
+          "id": "altas",
+          "location": "Panel → Administración → Trabajadores",
+          "before": [
+            "Acceso al panel; escritura de roles reservada al responsable admin."
+          ],
+          "outcome": "El administrador puede explicar el alcance del rol y verificar los permisos efectivos.",
+          "screens": [
+            {
+              "src": "/images/manuals/trabajadores.png",
+              "title": "Trabajadores",
+              "description": "Gestiona cuentas, roles y estado de acceso del equipo.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Gestiona cuentas, roles y estado de acceso del equipo."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        }
+      ],
+      "category": "equipo"
+    },
+    {
+      "id": "operaciones",
+      "volume": "Volumen IV",
+      "title": "Guía de operaciones",
+      "description": "Rutinas, verificaciones y resolución de incidencias para mantener la operación bajo control.",
+      "color": "sand",
+      "chapters": [
+        {
+          "title": "Apertura y cierre del día",
+          "tag": "Lista de control",
+          "intro": "Utiliza esta rutina recomendada para detectar pendientes antes de que afecten al cliente.",
+          "sections": [
+            {
+              "title": "Al comenzar",
+              "steps": [
+                "Revisa notificaciones, pedidos pendientes de atención y pagos por resolver. Prioriza compromisos de entrega.",
+                "Comprueba existencias de los productos de mayor movimiento y conversaciones que esperan respuesta.",
+                "Verifica en la tienda los productos, campañas y opciones de compra que se usarán durante el día."
+              ]
+            },
+            {
+              "title": "Al terminar",
+              "steps": [
+                "Contrasta ventas POS, pedidos y cobros recibidos usando el mismo período. Identifica diferencias sin alterar registros para cuadrar cifras.",
+                "Revisa despachos, retiros pendientes y conversaciones abiertas. Deja notas de continuidad para el siguiente turno.",
+                "Comunica las incidencias con su identificador y cierra la sesión en equipos compartidos."
+              ]
+            }
+          ],
+          "note": "Esta lista es una recomendación organizativa. El manual no ejecuta cierres de caja ni conciliaciones automáticas.",
+          "id": "rutinas",
+          "location": "Panel → Pedidos / Inventario / Atención",
+          "before": [
+            "Referencia de la operación y permisos para consultarla."
+          ],
+          "outcome": "La revisión queda documentada y las excepciones se comunican al responsable.",
+          "screens": [
+            {
+              "src": "/images/manuals/pedidos.png",
+              "title": "Gestión de pedidos",
+              "description": "Filtra pedidos y abre su detalle para comprobar pago y entrega.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Filtra pedidos y abre su detalle para comprobar pago y entrega."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Pagos pendientes y devoluciones",
+          "tag": "Control de ventas",
+          "intro": "Toda resolución debe vincular el pedido con evidencia verificable del pago o devolución.",
+          "sections": [
+            {
+              "title": "Resolver un pago",
+              "steps": [
+                "Localiza el pedido en Pedidos web y consulta su pago. En Operación de tienda revisa los casos que requieren resolución.",
+                "Contrasta importe, referencia y resultado con el medio de pago correspondiente. Utiliza únicamente las acciones habilitadas para ese caso.",
+                "Después de resolver, vuelve a consultar el pedido y comprueba su estado antes de preparar o entregar."
+              ]
+            },
+            {
+              "title": "Gestionar una devolución",
+              "steps": [
+                "Abre el pedido y revisa las opciones de reembolso, los importes y las cantidades elegibles. Confirma la autorización comercial antes de continuar.",
+                "Sigue las indicaciones de confirmación de la pasarela. No consideres el dinero devuelto solo por haber creado una solicitud.",
+                "Verifica pago, pedido y efecto en inventario. Comunica al cliente el resultado confirmado y conserva la referencia."
+              ]
+            }
+          ],
+          "note": "Si la pasarela muestra un resultado incierto, escala el caso. Cancelar el pedido no equivale por sí solo a devolver el dinero.",
+          "id": "pagos",
+          "location": "Panel → Pedidos web / Operación de tienda",
+          "before": [
+            "Referencia de la operación y permisos para consultarla."
+          ],
+          "outcome": "La revisión queda documentada y las excepciones se comunican al responsable.",
+          "screens": [
+            {
+              "src": "/images/manuals/pedidos.png",
+              "title": "Gestión de pedidos",
+              "description": "Filtra pedidos y abre su detalle para comprobar pago y entrega.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Filtra pedidos y abre su detalle para comprobar pago y entrega."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Resolver incidencias frecuentes",
+          "tag": "Soporte",
+          "intro": "Empieza por verificar el resultado de la operación antes de repetir una acción.",
+          "sections": [
+            {
+              "title": "Acceso y disponibilidad",
+              "steps": [
+                "No aparece un módulo: revisa cuenta activa, rol, permiso y funcionalidad. Un rechazo 403 requiere revisar autorización; una función deshabilitada puede responder 404.",
+                "No guarda un formulario: revisa los mensajes de validación y campos requeridos. Si caducó la sesión, vuelve a ingresar y comprueba los datos antes de reenviar.",
+                "No hay stock: verifica la variante, existencias, reservas y movimientos recientes. Solicita revisión física si persiste una diferencia."
+              ]
+            },
+            {
+              "title": "Pagos y comunicaciones",
+              "steps": [
+                "Cobro o venta sin confirmación: revisa pedido, historial y medio de pago antes de repetir. Registra la hora y referencia.",
+                "No llega un mensaje o el chatbot no responde: comprueba canal, estado de entrega y fuentes de conocimiento; solicita soporte para revisar integración y procesamiento."
+              ]
+            }
+          ],
+          "note": "Al escalar incluye módulo, fecha y hora, identificador, resultado esperado y mensaje recibido. Omite credenciales y datos de pago sensibles.",
+          "id": "incidencias",
+          "location": "Módulo donde ocurrió la incidencia",
+          "before": [
+            "Referencia de la operación y permisos para consultarla."
+          ],
+          "outcome": "La revisión queda documentada y las excepciones se comunican al responsable.",
+          "screens": [
+            {
+              "src": "/images/manuals/acceso.png",
+              "title": "Acceso al panel",
+              "description": "Ingresa con una cuenta de trabajador activa.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Ingresa con una cuenta de trabajador activa."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Cambios, auditoría y continuidad",
+          "tag": "Supervisión",
+          "intro": "Un cambio controlado tiene un responsable, una verificación y una forma de resolver resultados inesperados.",
+          "sections": [
+            {
+              "title": "Antes y después de cambiar",
+              "steps": [
+                "Anota qué cambiarás, por qué y a quién afecta. Conserva los valores anteriores cuando sean necesarios para revertir la configuración.",
+                "Aplica cambios acotados y verifica el recorrido afectado: publicación, compra, envío o atención. En Funcionalidades revisa dependencias antes de activar.",
+                "Consulta Registro de auditoría para buscar eventos disponibles. No asumas que registra todas las acciones posibles."
+              ]
+            },
+            {
+              "title": "Continuidad y documentación",
+              "steps": [
+                "Solicita al responsable técnico verificar respaldos y ensayar la restauración en un entorno separado. El panel de manuales no administra copias de seguridad.",
+                "Cuando cambie un proceso, solicita actualizar el contenido del manual y su edición. Descarga el PDF actualizado para reemplazar copias anteriores."
+              ]
+            }
+          ],
+          "note": "Fecha de revisión documental: 02/12/2026. Revisa nuevamente esta guía cuando cambien pantallas, reglas de negocio o integraciones.",
+          "id": "continuidad",
+          "location": "Panel → Registro de auditoría / Ajustes",
+          "before": [
+            "Referencia de la operación y permisos para consultarla."
+          ],
+          "outcome": "La revisión queda documentada y las excepciones se comunican al responsable.",
+          "screens": [
+            {
+              "src": "/images/manuals/auditoria.png",
+              "title": "Registro de auditoría",
+              "description": "Consulta los eventos disponibles para investigar cambios.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta los eventos disponibles para investigar cambios."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        },
+        {
+          "title": "Glosario y formación del equipo",
+          "tag": "Consulta rápida",
+          "intro": "Un vocabulario común facilita la capacitación y reduce confusiones.",
+          "sections": [
+            {
+              "title": "Conceptos esenciales",
+              "steps": [
+                "Variante: presentación específica de un producto. Stock: existencias registradas. Reserva: unidades apartadas temporalmente durante un proceso de compra.",
+                "Kardex: historial de movimientos de inventario. POS: punto de venta presencial. CMS: administración de páginas de contenido.",
+                "Rol: conjunto de responsabilidades y permisos. Permiso: autorización de una acción. Funcionalidad: módulo cuya disponibilidad puede activarse o desactivarse.",
+                "Conciliación: contraste entre registros de la tienda y el medio de pago. Reembolso: devolución de un importe; su solicitud y su confirmación son etapas distintas."
+              ]
+            },
+            {
+              "title": "Ruta de aprendizaje recomendada",
+              "steps": [
+                "Lee Primeros pasos y el capítulo de tu puesto. Practica una tarea con supervisión y verifica su resultado.",
+                "Repasa el procedimiento de incidencias. Antes de operar sin acompañamiento, demuestra que puedes localizar una operación y explicar cuándo escalarla."
+              ]
+            }
+          ],
+          "note": "Responsable documental recomendado: administración, con validación del responsable empresarial y del equipo técnico para los cambios del sistema.",
+          "id": "glosario",
+          "location": "Biblioteca → Manuales",
+          "before": [
+            "Referencia de la operación y permisos para consultarla."
+          ],
+          "outcome": "La revisión queda documentada y las excepciones se comunican al responsable.",
+          "screens": [
+            {
+              "src": "/images/manuals/roles.png",
+              "title": "Roles del sistema",
+              "description": "Consulta los perfiles disponibles y accede a su configuración.",
+              "callouts": [
+                {
+                  "title": "Ubicación",
+                  "text": "El menú y el título identifican el módulo abierto. Comprueba que estás en el área de la tarea."
+                },
+                {
+                  "title": "Controles de trabajo",
+                  "text": "Consulta los perfiles disponibles y accede a su configuración."
+                },
+                {
+                  "title": "Verificación",
+                  "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
+                }
+              ],
+              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+            }
+          ]
+        }
+      ],
+      "category": "control"
+    }
+  ],
+  "logo": "/images/logo-kimura-color.png",
+  "categories": [
+    {
+      "id": "tienda",
+      "title": "Tienda online",
+      "description": "El recorrido del cliente, de la búsqueda a la entrega."
+    },
+    {
+      "id": "panel",
+      "title": "Panel administrativo",
+      "description": "Gestiona el negocio detrás de cada compra."
+    },
+    {
+      "id": "equipo",
+      "title": "Roles y equipo",
+      "description": "Responsabilidades y accesos de cada persona."
+    },
+    {
+      "id": "control",
+      "title": "Control operativo",
+      "description": "Rutinas, excepciones y continuidad del servicio."
+    }
+  ],
+  "journey": [
+    {
+      "label": "Descubrir",
+      "book": "tienda",
+      "chapter": "explorar"
+    },
+    {
+      "label": "Elegir",
+      "book": "tienda",
+      "chapter": "producto"
+    },
+    {
+      "label": "Carrito",
+      "book": "tienda",
+      "chapter": "carrito"
+    },
+    {
+      "label": "Entrega",
+      "book": "tienda",
+      "chapter": "entrega"
+    },
+    {
+      "label": "Pagar",
+      "book": "tienda",
+      "chapter": "pago"
+    },
+    {
+      "label": "Preparar",
+      "book": "usuario",
+      "chapter": "pedidos"
+    },
+    {
+      "label": "Recibir",
+      "book": "tienda",
+      "chapter": "seguimiento"
+    }
+  ]
+}

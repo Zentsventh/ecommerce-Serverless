@@ -174,6 +174,7 @@ export default function Edit({ trabajador, roles }) {
                                         <div style={iconWrapperStyle}><KeyRound size={18} /></div>
                                         <input
                                             type="password"
+                                            minLength={12}
                                             value={data.password}
                                             onChange={e => setData('password', e.target.value)}
                                             style={inputStyle}

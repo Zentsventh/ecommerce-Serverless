@@ -91,6 +91,7 @@ export default function RolesIndex() {
                             <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
                             <input 
                                 type="text" 
+                                aria-label="Buscar roles"
                                 placeholder="Buscar rol por nombre o descripción..." 
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
@@ -169,7 +170,7 @@ export default function RolesIndex() {
                                                 <span style={{ fontWeight: 800, color: '#1E293B', fontSize: '14px' }}>
                                                     {rol.usuarios_count}
                                                 </span>
-                                                <span style={{ color: '#64748B', fontSize: '13px' }}>usuarios</span>
+                                                <span style={{ color: '#64748B', fontSize: '13px' }}>{rol.usuarios_count === 1 ? 'usuario' : 'usuarios'}</span>
                                             </div>
                                         </td>
                                         

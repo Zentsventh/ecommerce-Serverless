@@ -48,14 +48,14 @@ class StaffController extends Controller
     public function edit(int $id)
     {
         return Inertia::render('Admin/Trabajadores/Edit', [
-            'trabajador' => Usuario::with('roles')->findOrFail($id),
+            'trabajador' => Usuario::staff()->with('roles')->findOrFail($id),
             'roles' => Rol::where('nombre', '!=', 'cliente')->orderBy('id')->get(),
         ]);
     }
 
     public function update(UpdateStaffRequest $request, int $id)
     {
-        $this->userService->updateUser(Usuario::findOrFail($id), $request->validated(), true);
+        $this->userService->updateUser(Usuario::staff()->findOrFail($id), $request->validated(), true);
 
         return redirect()->route('admin.trabajadores')->with('success', 'Trabajador actualizado correctamente.');
     }
@@ -63,7 +63,7 @@ class StaffController extends Controller
     public function destroy(int $id)
     {
         try {
-            $this->userService->deleteUser(Usuario::findOrFail($id), auth('admin')->id() ?? 0);
+            $this->userService->deleteUser(Usuario::staff()->findOrFail($id), auth('admin')->id() ?? 0);
 
             return redirect()->route('admin.trabajadores')->with('success', 'Trabajador movido a la papelera.');
         } catch (\Exception $e) {
@@ -74,7 +74,7 @@ class StaffController extends Controller
     public function toggleBloqueo(int $id)
     {
         try {
-            $this->userService->toggleBlockStatus(Usuario::findOrFail($id), auth('admin')->id() ?? 0);
+            $this->userService->toggleBlockStatus(Usuario::staff()->findOrFail($id), auth('admin')->id() ?? 0);
 
             return redirect()->back()->with('success', 'Estado de cuenta actualizado correctamente.');
         } catch (\Exception $e) {
@@ -84,14 +84,14 @@ class StaffController extends Controller
 
     public function resetPassword(int $id)
     {
-        $newPassword = $this->userService->resetPassword(Usuario::findOrFail($id));
+        $newPassword = $this->userService->resetPassword(Usuario::staff()->findOrFail($id));
 
         return redirect()->back()->with('success', "Contraseña restablecida exitosamente. Clave temporal: {$newPassword} (Copia esta clave ahora; no se volverá a mostrar).");
     }
 
     public function show(int $id)
     {
-        $trabajador = Usuario::with('roles.permisos')->findOrFail($id);
+        $trabajador = Usuario::staff()->with('roles.permisos')->findOrFail($id);
 
         return Inertia::render('Admin/Trabajadores/Show', [
             'trabajador' => $trabajador,

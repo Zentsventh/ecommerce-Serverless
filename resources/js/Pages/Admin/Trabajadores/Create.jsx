@@ -172,6 +172,7 @@ export default function Create({ roles }) {
                                         <div style={iconWrapperStyle}><Lock size={18} /></div>
                                         <input
                                             type="password"
+                                            minLength={12}
                                             value={data.password}
                                             onChange={e => setData('password', e.target.value)}
                                             style={inputStyle}

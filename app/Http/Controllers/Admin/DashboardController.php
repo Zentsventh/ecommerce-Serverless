@@ -21,6 +21,10 @@ class DashboardController extends Controller
 
     public function dashboard(Request $request)
     {
+        if (! auth('admin')->user()->tienePermiso('ver_analiticas')) {
+            return Inertia::render('Admin/RestrictedDashboard');
+        }
+
         $request->validate([
             'start_date' => 'sometimes|required|date_format:Y-m-d',
             'end_date' => 'sometimes|required|date_format:Y-m-d|after_or_equal:start_date',

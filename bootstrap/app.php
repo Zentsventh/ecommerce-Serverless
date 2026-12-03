@@ -52,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => CheckRole::class,
             'permiso' => CheckPermission::class,
             'admin.staff' => EnsureAdminStaff::class,
+            'admin.only' => \App\Http\Middleware\EnsureAdministrator::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -17,13 +17,7 @@ class UserManagementService
 {
     public function getCustomers(array $filters): LengthAwarePaginator
     {
-        $query = Usuario::query()->with('roles');
-
-        $query->where(function ($q) {
-            $q->whereHas('roles', function ($q2) {
-                $q2->where('nombre', 'cliente');
-            })->orWhereDoesntHave('roles');
-        });
+        $query = Usuario::customers()->with('roles');
 
         if (! empty($filters['buscar'])) {
             $buscar = $filters['buscar'];
@@ -59,10 +53,7 @@ class UserManagementService
 
     public function getCustomerStats(): array
     {
-        $base = Usuario::query()->where(function ($q) {
-            $q->whereHas('roles', fn ($q2) => $q2->where('nombre', 'cliente'))
-                ->orWhereDoesntHave('roles');
-        });
+        $base = Usuario::customers();
 
         return [
             'total' => (clone $base)->count(),
@@ -91,7 +82,7 @@ class UserManagementService
             $q->where('nombre', '!=', 'cliente');
         });
 
-        return $query->orderBy('id', 'asc')->paginate(12);
+        return $query->orderBy('id', 'asc')->paginate(12)->withQueryString();
     }
 
     public function createUser(array $data, bool $isStaff = false): Usuario

@@ -14,7 +14,9 @@ const ROLE_LABELS = {
 
 export default function Show({ trabajador }) {
     const confirmDialog = useConfirm();
-    const { flash, errors } = usePage().props;
+    const { flash, errors, auth } = usePage().props;
+    const canManage = auth?.user?.roles?.some(role => role.nombre === 'admin');
+    const isAdmin = trabajador.roles?.some(role => role.nombre === 'admin');
 
     const handleDelete = async (id) => {
         if (await confirmDialog('¿Estás seguro de eliminar este trabajador? (Mover a la papelera)')) {
@@ -47,6 +49,7 @@ export default function Show({ trabajador }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
                     <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#1E293B', margin: 0 }}>Ficha del Trabajador</h1>
                     <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        {canManage && <>
                         <Link href={`/admin/trabajadores/${trabajador.id}/edit`} style={{ background: '#F0F9FF', color: '#004797', border: '1px solid #BAE6FD', textDecoration: 'none', padding: '10px 16px', borderRadius: '10px', fontWeight: 600, fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             <Edit2 size={16} /> Editar
                         </Link>
@@ -60,6 +63,7 @@ export default function Show({ trabajador }) {
                         <button onClick={() => handleDelete(trabajador.id)} style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA', cursor: 'pointer', padding: '10px 16px', borderRadius: '10px', fontWeight: 600, fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             <Trash2 size={16} /> Eliminar
                         </button>
+                        </>}
                         <Link href="/admin/trabajadores" style={{ color: '#475569', background: '#ffffff', textDecoration: 'none', padding: '10px 16px', border: '1px solid #E2E8F0', borderRadius: '10px', fontWeight: 600, fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             <ArrowLeft size={16} /> Volver
                         </Link>
@@ -144,6 +148,7 @@ export default function Show({ trabajador }) {
                             )}
                         </div>
 
+                        {isAdmin && <p>El responsable empresarial tiene acceso total, incluidos los permisos nuevos.</p>}
                         <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#1E293B', margin: '0 0 14px 0' }}>
                             Permisos habilitados ({permisos.length})
                         </h3>

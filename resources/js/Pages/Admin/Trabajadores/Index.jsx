@@ -15,7 +15,8 @@ const ROLE_LABELS = {
 export default function TrabajadoresIndex() {
     const confirmDialog = useConfirm();
 
-    const { trabajadores, filtros, flash, errors } = usePage().props;
+    const { trabajadores, filtros, flash, errors, auth } = usePage().props;
+    const canManage = auth?.user?.roles?.some(role => role.nombre === 'admin');
     const data = trabajadores?.data || [];
     
     const [search, setSearch] = useState(filtros?.buscar || '');
@@ -73,7 +74,7 @@ export default function TrabajadoresIndex() {
                     
                     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                         <a 
-                            href="/admin/exportar/trabajadores" 
+                            href="/admin/trabajadores/exportar"
                             target="_blank"
                             onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#E2E8F0'; }}
                             onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; }}
@@ -81,6 +82,7 @@ export default function TrabajadoresIndex() {
                         >
                             <Download size={16} /> Exportar CSV
                         </a>
+                        {canManage && (
                         <Link 
                             href="/admin/trabajadores/create" 
                             onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#003670'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 6px rgba(0, 71, 151, 0.2)'; }}
@@ -89,6 +91,7 @@ export default function TrabajadoresIndex() {
                         >
                             <UserPlus size={16} /> Nuevo Trabajador
                         </Link>
+                        )}
                     </div>
                 </div>
 
@@ -112,6 +115,7 @@ export default function TrabajadoresIndex() {
                             <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
                             <input 
                                 type="text" 
+                                aria-label="Buscar trabajadores"
                                 placeholder="Buscar por nombre, email o DNI..." 
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
@@ -214,6 +218,7 @@ export default function TrabajadoresIndex() {
                                                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', background: 'transparent', color: '#94A3B8', border: '1px solid transparent', borderRadius: '6px', textDecoration: 'none', transition: 'all 0.2s' }} title="Ver Detalle">
                                                     <Eye size={16} />
                                                 </Link>
+                                                {canManage && <>
                                                 <Link href={`/admin/trabajadores/${trabajador.id}/edit`} 
                                                     onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; e.currentTarget.style.color = '#1E293B'; e.currentTarget.style.borderColor = '#CBD5E1'; }}
                                                     onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#94A3B8'; e.currentTarget.style.borderColor = 'transparent'; }}
@@ -238,6 +243,7 @@ export default function TrabajadoresIndex() {
                                                     style={{ border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', background: 'transparent', color: '#94A3B8', borderRadius: '6px', transition: 'all 0.2s' }} title="Eliminar">
                                                     <Trash2 size={16} />
                                                 </button>
+                                                </>}
                                             </div>
                                         </td>
                                     </tr>

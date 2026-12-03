@@ -10,7 +10,7 @@ class GetCustomerProfileService
 {
     public function execute(int $customerId): array
     {
-        $customer = Usuario::query()
+        $customer = Usuario::customers()
             ->withSum('pedidos as lifetime_value', 'total')
             ->withCount('pedidos')
             ->with(['pedidos' => fn ($q) => $q->latest()->take(5)])

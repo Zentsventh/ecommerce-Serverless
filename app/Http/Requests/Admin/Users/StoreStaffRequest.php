@@ -19,9 +19,9 @@ class StoreStaffRequest extends FormRequest
             'nombres' => 'required|string|max:100',
             'apellidos' => 'required|string|max:100',
             'email' => 'required|email|max:100|unique:usuario,email',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:12',
             'roles' => 'required|array|min:1',
-            'roles.*' => 'exists:rol,id',
+            'roles.*' => ['integer', 'distinct', \Illuminate\Validation\Rule::exists('rol', 'id')->where(fn ($query) => $query->where('nombre', '!=', 'cliente'))],
             'dni' => 'nullable|string|max:20|unique:usuario,dni',
             'telefono' => 'nullable|string|max:20',
         ];

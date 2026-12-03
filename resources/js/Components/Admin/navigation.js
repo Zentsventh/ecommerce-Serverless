@@ -175,13 +175,18 @@ export const navigation = [
         href: "/admin/trabajadores",
         label: "Trabajadores",
         icon: UserCog,
-        permission: "ver_usuarios",
+        permission: "trabajadores.ver",
       },
       {
         href: "/admin/roles",
         label: "Roles y permisos",
         icon: Shield,
-        permission: "usuarios.gestionar",
+        adminOnly: true,
+      },
+      {
+        href: "/admin/manuales",
+        label: "Manuales",
+        icon: BookOpen,
       },
       {
         href: "/admin/pages",

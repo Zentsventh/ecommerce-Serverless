@@ -1,0 +1,349 @@
+{
+  "captured": "2026-12-03",
+  "note": "Componentes reales; cada pantalla indica si usa datos de demostración o datos exportados de la base local.",
+  "screens": [
+    {
+      "id": "inicio-tienda",
+      "component": "Home",
+      "route": "/",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "cuenta-cliente",
+      "component": "Auth/Profile",
+      "route": "/perfil",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "login-cliente",
+      "component": "Auth/Login",
+      "route": "/login",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "comparador",
+      "component": "Comparador",
+      "route": "/comparador",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "dashboard",
+      "component": "Admin/Dashboard",
+      "route": "/admin",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "analiticas",
+      "component": "Admin/Analiticas/Index",
+      "route": "/admin/analiticas",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "categorias",
+      "component": "Admin/Categorias/Index",
+      "route": "/admin/categorias",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "marcas",
+      "component": "Admin/Marcas/Index",
+      "route": "/admin/marcas",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "resenas",
+      "component": "Admin/Reviews/Index",
+      "route": "/admin/reviews",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "operacion",
+      "component": "Admin/Tienda/Operations",
+      "route": "/admin/tienda/operaciones",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "cupones",
+      "component": "Admin/Cupones/Index",
+      "route": "/admin/cupones",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "paginas",
+      "component": "Admin/Pages/Index",
+      "route": "/admin/pages",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "informacion",
+      "component": "Admin/Tienda/Settings",
+      "route": "/admin/tienda/configuracion",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "funcionalidades",
+      "component": "Admin/Ajustes/FeatureFlags",
+      "route": "/admin/feature-flags",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "catalogo",
+      "component": "Catalogo",
+      "route": "/catalogo",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "producto",
+      "component": "Producto",
+      "route": "/producto/1",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "carrito",
+      "component": "Cart",
+      "route": "/cart",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "entrega",
+      "component": "Checkout",
+      "route": "/checkout",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "pago",
+      "component": "Checkout",
+      "route": "/checkout",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "confirmacion",
+      "component": "CheckoutSuccess",
+      "route": "/checkout/success",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "seguimiento",
+      "component": "Seguimiento",
+      "route": "/seguimiento",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "acceso",
+      "component": "Admin/Login",
+      "route": "/admin/login",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "productos",
+      "component": "Admin/Products/Index",
+      "route": "/admin/products",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "inventario",
+      "component": "Admin/Inventario/Dashboard",
+      "route": "/admin/inventario",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "kardex",
+      "component": "Admin/Inventario/Movimientos",
+      "route": "/admin/inventario/movimientos",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "pedidos",
+      "component": "Admin/Pedidos/Index",
+      "route": "/admin/pedidos",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "pos",
+      "component": "Admin/Pos/Index",
+      "route": "/admin/pos",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "clientes",
+      "component": "Admin/Clientes/Index",
+      "route": "/admin/clientes",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "inbox",
+      "component": "Admin/Inbox/Index",
+      "route": "/admin/inbox",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "permisos",
+      "component": "Admin/Roles/Edit",
+      "route": "/admin/roles/3/edit",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "ajustes",
+      "component": "Admin/Ajustes/Index",
+      "route": "/admin/ajustes",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "zonas",
+      "component": "Admin/Zonas/Index",
+      "route": "/admin/zonas",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "metodos",
+      "component": "Admin/MetodosPago/Index",
+      "route": "/admin/metodos-pago",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "campanas",
+      "component": "Admin/Promociones/Index",
+      "route": "/admin/promociones",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "banners",
+      "component": "Admin/Banners/Index",
+      "route": "/admin/banners",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "conocimiento",
+      "component": "Admin/AI/Knowledge",
+      "route": "/admin/chatbot/conocimiento",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "auditoria",
+      "component": "Admin/AuditLogs/Index",
+      "route": "/admin/audit-logs",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "panel-rol-admin",
+      "component": "Admin/Dashboard",
+      "route": "/admin",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "panel-rol-administracion",
+      "component": "Admin/Dashboard",
+      "route": "/admin",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "panel-rol-cajero",
+      "component": "Admin/RestrictedDashboard",
+      "route": "/admin",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "panel-rol-almacen",
+      "component": "Admin/RestrictedDashboard",
+      "route": "/admin",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "panel-rol-atencion",
+      "component": "Admin/RestrictedDashboard",
+      "route": "/admin",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "roles",
+      "component": "Admin/Roles/Index",
+      "route": "/admin/roles",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "trabajadores",
+      "component": "Admin/Trabajadores/Index",
+      "route": "/admin/trabajadores",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "pos-cajero",
+      "component": "Admin/Pos/Index",
+      "route": "/admin/pos",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "inventario-almacen",
+      "component": "Admin/Inventario/Dashboard",
+      "route": "/admin/inventario",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "kardex-almacen",
+      "component": "Admin/Inventario/Movimientos",
+      "route": "/admin/inventario/movimientos",
+      "source": "local",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "inbox-atencion",
+      "component": "Admin/Inbox/Index",
+      "route": "/admin/inbox",
+      "source": "example",
+      "captured": "2026-12-03"
+    },
+    {
+      "id": "pedidos-atencion",
+      "component": "Admin/Pedidos/Index",
+      "route": "/admin/pedidos",
+      "source": "anonymized",
+      "captured": "2026-12-03"
+    }
+  ]
+}

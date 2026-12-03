@@ -79,21 +79,15 @@ class PanelAuditRemediationTest extends TestCase
         $this->get('/faq')->assertOk()->assertInertia(fn ($props) => $props->where('title', 'Preguntas frecuentes')->where('sections.0.heading', 'Envios'));
     }
 
-    public function test_staff_editor_can_change_profile_but_cannot_change_privileges(): void
+    public function test_customer_editor_cannot_modify_staff_accounts(): void
     {
         $actor = $this->staff('editor', ['editar_usuario']);
         $target = $this->staff('almacen');
-        $admin = $this->staff();
         $this->actingAs($actor, 'admin');
-        $roles = $target->roles()->pluck('rol.id')->all();
-        $data = ['nombres'=>'Editado', 'apellidos'=>$target->apellidos, 'email'=>$target->email, 'roles'=>$roles];
-        $this->put('/admin/trabajadores/'.$target->id, $data)->assertRedirect('/admin/trabajadores');
-        $this->assertSame('Editado', $target->fresh()->nombres);
-        $this->put('/admin/trabajadores/'.$target->id, array_replace($data, ['roles'=>[$admin->roles()->first()->id]]))->assertForbidden();
-        $this->assertSame($roles, $target->roles()->pluck('rol.id')->all());
-        unset($data['roles']);
-        $this->put('/admin/trabajadores/'.$target->id, $data)->assertRedirect('/admin/trabajadores');
-        $this->put('/admin/trabajadores/'.$admin->id, ['nombres'=>'Ataque', 'apellidos'=>$admin->apellidos, 'email'=>$admin->email])->assertForbidden();
+        $data = ['nombres' => 'Editado', 'apellidos' => $target->apellidos, 'email' => $target->email];
+        $this->put('/admin/trabajadores/'.$target->id, $data)->assertForbidden();
+        $this->put('/admin/clientes/'.$target->id, $data)->assertNotFound();
+        $this->assertNotSame('Editado', $target->fresh()->nombres);
     }
 
     public function test_all_registered_admin_actions_exist(): void

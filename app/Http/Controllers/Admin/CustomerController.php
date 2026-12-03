@@ -75,14 +75,14 @@ class CustomerController extends Controller
     public function edit(int $id)
     {
         return Inertia::render('Admin/Clientes/Edit', [
-            'cliente' => Usuario::with('roles')->findOrFail($id),
+            'cliente' => Usuario::customers()->with('roles')->findOrFail($id),
             'roles' => Rol::all(),
         ]);
     }
 
     public function update(UpdateCustomerRequest $request, int $id)
     {
-        $this->userService->updateUser(Usuario::findOrFail($id), $request->validated(), false);
+        $this->userService->updateUser(Usuario::customers()->findOrFail($id), $request->validated(), false);
 
         return redirect()->route('admin.clientes')->with('success', 'Usuario actualizado correctamente.');
     }
@@ -90,7 +90,7 @@ class CustomerController extends Controller
     public function destroy(int $id)
     {
         try {
-            $this->userService->deleteUser(Usuario::findOrFail($id), auth('admin')->id() ?? 0);
+            $this->userService->deleteUser(Usuario::customers()->findOrFail($id), auth('admin')->id() ?? 0);
 
             return redirect()->route('admin.clientes')->with('success', 'Usuario movido a la papelera.');
         } catch (\Exception $e) {
@@ -108,7 +108,7 @@ class CustomerController extends Controller
         try {
             $count = 0;
             foreach ($ids as $id) {
-                $user = Usuario::find($id);
+                $user = Usuario::customers()->find($id);
                 if ($user) {
                     $this->userService->deleteUser($user, auth('admin')->id() ?? 0);
                     $count++;
@@ -124,7 +124,7 @@ class CustomerController extends Controller
     public function toggleBloqueo(int $id)
     {
         try {
-            $this->userService->toggleBlockStatus(Usuario::findOrFail($id), auth('admin')->id() ?? 0);
+            $this->userService->toggleBlockStatus(Usuario::customers()->findOrFail($id), auth('admin')->id() ?? 0);
 
             return redirect()->back()->with('success', 'Estado de cuenta actualizado correctamente.');
         } catch (\Exception $e) {
@@ -134,14 +134,14 @@ class CustomerController extends Controller
 
     public function resetPassword(int $id)
     {
-        $newPassword = $this->userService->resetPassword(Usuario::findOrFail($id));
+        $newPassword = $this->userService->resetPassword(Usuario::customers()->findOrFail($id));
 
         return redirect()->back()->with('success', "Contraseña restablecida exitosamente. Clave temporal: {$newPassword} (Copia esta clave ahora; no se volverá a mostrar).");
     }
 
     public function show(int $id)
     {
-        $cliente = Usuario::with([
+        $cliente = Usuario::customers()->with([
             'notas' => function ($q) {
                 $q->with('autor')->orderBy('created_at', 'desc');
             },
@@ -166,11 +166,7 @@ class CustomerController extends Controller
 
     public function export()
     {
-        $clientes = Usuario::where(function ($q) {
-            $q->whereHas('roles', function ($q2) {
-                $q2->where('nombre', 'cliente');
-            })->orWhereDoesntHave('roles');
-        })->withCount('pedidos')->lazyById(500);
+        $clientes = Usuario::customers()->withCount('pedidos')->lazyById(500);
 
         $rows = $clientes->map(fn ($c) => [
             $c->id,
@@ -189,6 +185,7 @@ class CustomerController extends Controller
 
     public function storeNota(StoreCustomerNoteRequest $request, int $id)
     {
+        Usuario::customers()->findOrFail($id);
         ClienteNota::create([
             'cliente_id' => $id,
             'autor_id' => auth('admin')->id(),
@@ -201,6 +198,7 @@ class CustomerController extends Controller
 
     public function destroyNota(int $id, int $notaId)
     {
+        Usuario::customers()->findOrFail($id);
         ClienteNota::where('cliente_id', $id)->findOrFail($notaId)->delete();
 
         return redirect()->back()->with('success', 'Nota eliminada correctamente.');

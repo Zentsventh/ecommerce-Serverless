@@ -258,7 +258,7 @@ class AnalyticsService
         }
 
         if ($user->tienePermiso('ver_usuarios')) {
-            $usuarios = Usuario::where(function ($q) use ($query) {
+            $usuarios = Usuario::customers()->where(function ($q) use ($query) {
                 $q->where('nombres', 'like', "%$query%")
                     ->orWhere('apellidos', 'like', "%$query%")
                     ->orWhere('email', 'like', "%$query%")

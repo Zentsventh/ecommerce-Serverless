@@ -10,7 +10,7 @@ export default function Edit({ rol, permisos }) {
         permisos: rol.permisos ? rol.permisos.map(p => p.id) : [],
     });
 
-    const isCoreRole = ['admin', 'cajero', 'almacen'].includes(rol.nombre);
+    const isCoreRole = ['admin', 'administracion', 'cajero', 'almacen', 'atencion_digital', 'cliente'].includes(rol.nombre);
 
     const togglePermiso = (permisoId) => {
         const currentPermisos = data.permisos || [];
@@ -136,11 +136,11 @@ export default function Edit({ rol, permisos }) {
                             
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
                                 {permisos && permisos.map(p => {
-                                    const isSelected = data.permisos.includes(p.id);
+                                    const isSelected = rol.nombre === 'admin' || data.permisos.includes(p.id);
                                     return (
                                         <div 
                                             key={p.id}
-                                            onClick={() => togglePermiso(p.id)}
+                                            onClick={() => rol.nombre !== 'admin' && togglePermiso(p.id)}
                                             style={{
                                                 padding: '16px',
                                                 borderRadius: '12px',

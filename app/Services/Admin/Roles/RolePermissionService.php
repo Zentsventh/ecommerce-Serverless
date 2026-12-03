@@ -23,7 +23,7 @@ class RolePermissionService
             });
         }
 
-        return $query->paginate(12);
+        return $query->paginate(12)->withQueryString();
     }
 
     public function createRole(array $data): Rol
@@ -59,7 +59,9 @@ class RolePermissionService
                 'descripcion' => $data['descripcion'],
             ]);
 
-            $rol->permisos()->sync($data['permisos'] ?? []);
+            if ($rol->nombre !== 'admin') {
+                $rol->permisos()->sync($data['permisos'] ?? []);
+            }
             \App\Services\Operations\OperationEvents::record('role.permissions_changed', 'rol', $rol->id, ['permissions' => array_values($data['permisos'] ?? [])]);
 
             return $rol;

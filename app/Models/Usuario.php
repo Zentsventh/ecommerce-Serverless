@@ -140,6 +140,17 @@ class Usuario extends Authenticatable implements Auditable
         return $this->nombres.' '.$this->apellidos;
     }
 
+    /** Customers must not include accounts with any staff role. */
+    public function scopeCustomers($query)
+    {
+        return $query->whereDoesntHave('roles', fn ($roles) => $roles->where('nombre', '!=', 'cliente'));
+    }
+
+    public function scopeStaff($query)
+    {
+        return $query->whereHas('roles', fn ($roles) => $roles->where('nombre', '!=', 'cliente'));
+    }
+
     public function esAdmin(): bool
     {
         return $this->roles()->where('nombre', 'admin')->exists();

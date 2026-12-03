@@ -192,6 +192,9 @@ Route::controller(AdminAuthController::class)->prefix('admin')->group(function (
 });
 
 Route::prefix('admin')->middleware(['auth:admin', 'admin.staff', 'throttle:60,1'])->group(function () {
+    Route::get('/manuales', [\App\Http\Controllers\Admin\ManualController::class, 'index'])->name('admin.manuales');
+    Route::get('/manuales/imagen/{image}', [\App\Http\Controllers\Admin\ManualController::class, 'image'])->where('image', '[a-zA-Z0-9_-]+\.png')->name('admin.manuales.image');
+    Route::get('/manuales/{manual}/pdf', [\App\Http\Controllers\Admin\ManualController::class, 'download'])->name('admin.manuales.pdf');
     Route::get('/feature-flags', [FeatureFlagController::class, 'index'])->middleware('permiso:gestionar_ajustes')->name('admin.feature_flags');
     Route::put('/feature-flags/{id}', [FeatureFlagController::class, 'update'])->middleware('permiso:gestionar_ajustes')->name('admin.feature_flags.update');
     Route::get('/tienda/operaciones', [StorefrontOperationsController::class, 'index'])->middleware('permiso:editar_pedido');
@@ -206,8 +209,8 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin.staff', 'throttle:60,1'
 
     Route::controller(DashboardController::class)->group(function () {
         Route::get('/', 'dashboard')->name('admin.dashboard')->middleware('permiso:ver_dashboard');
-        Route::get('/pedidos/exportar-pdf', 'exportarPdf')->name('admin.pedidos.exportar_pdf')->middleware('permiso:ver_pedidos');
-        Route::get('/pedidos/exportar-excel', 'exportarExcel')->name('admin.pedidos.exportar_excel')->middleware('permiso:ver_pedidos');
+        Route::get('/pedidos/exportar-pdf', 'exportarPdf')->name('admin.pedidos.exportar_pdf')->middleware('permiso:ver_analiticas');
+        Route::get('/pedidos/exportar-excel', 'exportarExcel')->name('admin.pedidos.exportar_excel')->middleware('permiso:ver_analiticas');
         Route::get('/buscar', 'globalSearch')->name('admin.buscar')->middleware('permiso:ver_dashboard');
     });
 
@@ -340,19 +343,19 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin.staff', 'throttle:60,1'
     });
 
     Route::controller(StaffController::class)->prefix('trabajadores')->group(function () {
-        Route::get('/', 'index')->name('admin.trabajadores')->middleware('permiso:ver_usuarios');
-        Route::get('/exportar', 'export')->name('admin.exportar.trabajadores')->middleware('permiso:ver_usuarios');
-        Route::get('/create', 'create')->name('admin.trabajadores.create')->middleware('permiso:editar_usuario');
-        Route::post('/', 'store')->name('admin.trabajadores.store')->middleware('permiso:editar_usuario');
-        Route::get('/{id}', 'show')->name('admin.trabajadores.show')->middleware('permiso:ver_usuarios');
-        Route::get('/{id}/edit', 'edit')->name('admin.trabajadores.edit')->middleware('permiso:editar_usuario');
-        Route::put('/{id}', 'update')->name('admin.trabajadores.update')->middleware('permiso:editar_usuario');
-        Route::delete('/{id}', 'destroy')->name('admin.trabajadores.destroy')->middleware('permiso:editar_usuario');
-        Route::post('/{id}/bloquear', 'toggleBloqueo')->name('admin.trabajadores.bloquear')->middleware('permiso:editar_usuario');
-        Route::post('/{id}/reset-password', 'resetPassword')->name('admin.trabajadores.reset_password')->middleware('permiso:editar_usuario');
+        Route::get('/', 'index')->name('admin.trabajadores')->middleware('permiso:trabajadores.ver');
+        Route::get('/exportar', 'export')->name('admin.exportar.trabajadores')->middleware('permiso:trabajadores.ver');
+        Route::get('/create', 'create')->name('admin.trabajadores.create')->middleware('admin.only');
+        Route::post('/', 'store')->name('admin.trabajadores.store')->middleware('admin.only');
+        Route::get('/{id}', 'show')->name('admin.trabajadores.show')->middleware('permiso:trabajadores.ver');
+        Route::get('/{id}/edit', 'edit')->name('admin.trabajadores.edit')->middleware('admin.only');
+        Route::put('/{id}', 'update')->name('admin.trabajadores.update')->middleware('admin.only');
+        Route::delete('/{id}', 'destroy')->name('admin.trabajadores.destroy')->middleware('admin.only');
+        Route::post('/{id}/bloquear', 'toggleBloqueo')->name('admin.trabajadores.bloquear')->middleware('admin.only');
+        Route::post('/{id}/reset-password', 'resetPassword')->name('admin.trabajadores.reset_password')->middleware('admin.only');
     });
 
-    Route::controller(RoleController::class)->prefix('roles')->middleware('permiso:usuarios.gestionar')->group(function () {
+    Route::controller(RoleController::class)->prefix('roles')->middleware('admin.only')->group(function () {
         Route::get('/', 'index')->name('admin.roles');
         Route::get('/create', 'create')->name('admin.roles.create');
         Route::post('/', 'store')->name('admin.roles.store');

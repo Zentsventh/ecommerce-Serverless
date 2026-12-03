@@ -209,6 +209,7 @@ export default function Dashboard({
             <p>Gestiona comercio electrónico, inventario, ventas y atención al cliente desde un solo lugar.</p>
           </div>
           <div className="overview-heading-actions">
+            {canAccess(user, "ver_analiticas") && <>
             <a
               className="workspace-button"
               href={`/admin/pedidos/exportar-excel?${reportParams}`}
@@ -223,6 +224,7 @@ export default function Dashboard({
               <ArrowDownToLine size={15} />
               PDF
             </a>
+            </>}
             {canAccess(user, "ver_pedidos") && (
               <Link
                 className="workspace-button is-primary"
