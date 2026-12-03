@@ -1,0 +1,1 @@
+import{j as t}from"./app-CAgm6-Oz.js";import{A as r}from"./AdminLayout-C2z2agm2.js";function c({children:o,title:e,headerActions:n}){return t.jsx(r,{title:e,headerActions:n,section:"workspace",children:t.jsx("div",{className:"twenty-content-area panel-crm-content",children:o})})}export{c as W};

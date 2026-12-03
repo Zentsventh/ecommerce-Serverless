@@ -17,7 +17,7 @@ export default function ManualsView({ library, book, chapter, chapterIndex, sele
           <div>
             <span className="manual-eyebrow">CENTRO DE CONOCIMIENTO</span>
             <h1>Manuales</h1>
-            <p>Aprende a gestionar cada parte de tu negocio con guías interactivas y edición PDF vectorial (LaTeX 11 pt).</p>
+            <p>Aprende a gestionar cada parte de tu negocio con guías interactivas.</p>
           </div>
         </div>
         <div className="manual-header-actions">
@@ -84,7 +84,7 @@ export default function ManualsView({ library, book, chapter, chapterIndex, sele
             onClick={() => download(item.id)}
             disabled={downloading}
             aria-label={`Descargar PDF de ${item.title}`}
-            title={`Descargar ${item.title} en PDF (LaTeX 11 pt)`}
+            title={`Descargar ${item.title} en PDF`}
           >
             <ArrowDownToLine size={13} />
             <span>{downloadingId === item.id ? "PDF..." : "PDF"}</span>
@@ -129,7 +129,7 @@ export default function ManualsView({ library, book, chapter, chapterIndex, sele
           {!matches.length && <p className="manual-empty" role="status">No encontramos resultados.</p>}
         </aside>
         <div className="manual-reading">
-          <div className="manual-toolbar"><span><span className="manual-live-dot" /> GUÍA INTERACTIVA · EDICIÓN VECTORIAL LATEX 11 PT</span><div>
+          <div className="manual-toolbar"><span><span className="manual-live-dot" /> GUÍA INTERACTIVA</span><div>
             <button type="button" onClick={() => { save(progressKey(book.id), chapterIndex); setSaved(true); }} aria-label="Guardar marcador de lectura" title="Guardar marcador" aria-pressed={saved}><Bookmark size={17} fill={saved ? "currentColor" : "none"} /></button>
             <button type="button" onClick={() => { setSound(!sound); save("manuals.sound", !sound); }} aria-label={sound ? "Silenciar sonido de páginas" : "Activar sonido de páginas"} title={sound ? "Silenciar páginas" : "Activar sonido"} aria-pressed={sound}>{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
             {library.fullLibrary && (

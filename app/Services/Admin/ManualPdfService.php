@@ -14,7 +14,7 @@ final class ManualPdfService
     private const FIGURE_MAX_HEIGHT_PT = 196.0;
 
     /**
-     * Build a print-ready, thesis-style 11pt LaTeX Computer Modern vector PDF.
+     * Build a printable PDF for the selected manual.
      *
      * @param  array<string, mixed>  $library
      * @return array{filename: string, content: string}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>{{ $doc['coverTitle'] }}</title>
     <style>
-        /* Geometría sobria para impresión estilo tesis LaTeX (11pt, A4) */
+        /* Márgenes de impresión del manual en formato A4. */
         @page {
             size: a4 portrait;
             margin: 53pt 58pt 48pt 58pt;
