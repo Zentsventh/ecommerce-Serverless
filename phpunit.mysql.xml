@@ -12,11 +12,21 @@
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
         <env name="DB_CONNECTION" value="mysql" force="true"/>
+        <env name="DB_URL" value="" force="true"/>
+        <env name="DB_HOST" value="127.0.0.1" force="true"/>
+        <env name="DB_PORT" value="3306" force="true"/>
         <env name="DB_DATABASE" value="ferreteria_test" force="true"/>
+        <env name="DB_USERNAME" value="root" force="true"/>
+        <env name="DB_PASSWORD" value="testing" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="log" force="true"/>
+        <env name="NIUBIZ_USER" value="test-user" force="true"/>
+        <env name="NIUBIZ_PASSWORD" value="test-password" force="true"/>
+        <env name="NIUBIZ_MERCHANT_ID" value="999999999" force="true"/>
+        <env name="NIUBIZ_ENV" value="sandbox" force="true"/>
         <env name="CHATBOT_SEMANTIC_SEARCH" value="false" force="true"/>
         <env name="GEMINI_API_KEY" value="" force="true"/>
         <env name="GEMINI_API_KEY_SECONDARY" value="" force="true"/>

@@ -53,6 +53,10 @@ class CommerceLogicTest extends TestCase
     {
         [,$variantA,$productA] = $this->fixture();
         [,$variantB,$productB] = $this->fixture();
+        // fixture() updates the configured ecommerce warehouse each time.
+        // Both products must have stock in the warehouse queried by the catalog.
+        $warehouseId = (int) ConfiguracionSitio::obtener('almacen_ecommerce_id');
+        DB::table('stock_almacen')->insert(['almacen_id' => $warehouseId, 'variante_id' => $variantA, 'cantidad' => 3]);
         $category = DB::table('categoria')->insertGetId(['nombre' => 'Prueba', 'slug' => 'prueba', 'activa' => true]);
         foreach ([$productA, $productB] as $id) DB::table('producto_categoria')->insert(['producto_id' => $id, 'categoria_id' => $category]);
         DB::table('reservas_stock')->insert(['session_id' => 'another-session', 'variante_id' => $variantA, 'cantidad' => 3, 'expires_at' => now()->addHour()]);

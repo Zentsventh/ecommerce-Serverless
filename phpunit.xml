@@ -7,11 +7,17 @@
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
         <env name="DB_CONNECTION" value="sqlite" force="true"/>
+        <env name="DB_URL" value="" force="true"/>
         <env name="DB_DATABASE" value=":memory:" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="log" force="true"/>
+        <env name="NIUBIZ_USER" value="test-user" force="true"/>
+        <env name="NIUBIZ_PASSWORD" value="test-password" force="true"/>
+        <env name="NIUBIZ_MERCHANT_ID" value="999999999" force="true"/>
+        <env name="NIUBIZ_ENV" value="sandbox" force="true"/>
         <env name="CHATBOT_SEMANTIC_SEARCH" value="false" force="true"/>
         <env name="GEMINI_API_KEY" value="" force="true"/>
         <env name="GEMINI_API_KEY_SECONDARY" value="" force="true"/>

@@ -56,6 +56,10 @@ class AppServiceProvider extends ServiceProvider
                 $dsnOptions
             ));
 
+            if (! $transport instanceof \Symfony\Component\Mailer\Transport\Smtp\SmtpTransport) {
+                return $transport;
+            }
+
             $stream = $transport->getStream();
             if ($stream instanceof \Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream) {
                 if (isset($config['source_ip'])) {

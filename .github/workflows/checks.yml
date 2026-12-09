@@ -77,7 +77,7 @@ jobs:
         run: npm run build
 
       - name: Run Laravel tests
-        run: php artisan test --compact
+        run: php artisan test
 
       - name: Run PHPStan static analysis
         run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
@@ -136,4 +136,4 @@ jobs:
           php artisan key:generate --force
 
       - name: Run MySQL strict tests
-        run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --compact
+        run: php vendor/bin/phpunit --configuration=phpunit.mysql.xml
