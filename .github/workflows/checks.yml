@@ -1,4 +1,5 @@
-﻿name: Checks
+﻿
+name: Checks
 
 on:
   push:
@@ -9,9 +10,12 @@ permissions:
 
 jobs:
   application:
+    name: Application (${{ matrix.php }})
     runs-on: ubuntu-latest
+
     env:
       APP_ENV: testing
+      APP_DEBUG: 'true'
       DB_CONNECTION: sqlite
       DB_DATABASE: ':memory:'
       SESSION_DRIVER: array
@@ -19,41 +23,69 @@ jobs:
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
       BROADCAST_CONNECTION: log
+
     strategy:
       fail-fast: false
       matrix:
         php: ['8.3']
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '${{ matrix.php }}'
           extensions: curl, dom, fileinfo, gd, mbstring, openssl, pdo_sqlite, sqlite3, xml, zip
           tools: composer:v2
-      - uses: actions/setup-node@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-      - run: node scripts/check-build-assets.mjs
-      - run: php scripts/check-image-assets.php --git-head
-      - run: composer install --no-interaction --prefer-dist --no-progress
-      - run: cp .env.example .env && php artisan key:generate
-      - run: composer validate --strict
-      - run: composer check-platform-reqs
-      - run: npm ci
-      - run: node --test tests/Frontend/*.test.js
-      - run: npm run build
-      - run: php artisan test --compact
-      - run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
-        env:
-          APP_ENV: testing
-          DB_CONNECTION: sqlite
-          DB_DATABASE: ':memory:'
-          CACHE_STORE: array
-          SESSION_DRIVER: array
+
+      - name: Verify build assets
+        run: node scripts/check-build-assets.mjs
+
+      - name: Verify image assets
+        run: php scripts/check-image-assets.php --git-head
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan config:clear
+          php artisan key:generate --force
+
+      - name: Validate Composer configuration
+        run: composer validate --strict
+
+      - name: Check PHP platform requirements
+        run: composer check-platform-reqs
+
+      - name: Install NPM dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: node --test tests/Frontend/*.test.js
+
+      - name: Build production assets
+        run: npm run build
+
+      - name: Run Laravel tests
+        run: php artisan test --compact
+
+      - name: Run PHPStan static analysis
+        run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 
   mysql-strict:
+    name: MySQL Strict
     runs-on: ubuntu-latest
+
     services:
       mysql:
         image: mysql:8.4
@@ -67,8 +99,10 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
+
     env:
       APP_ENV: testing
+      APP_DEBUG: 'true'
       DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
@@ -79,13 +113,27 @@ jobs:
       CACHE_STORE: array
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
+      BROADCAST_CONNECTION: log
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: curl, dom, fileinfo, gd, mbstring, mysqlnd, openssl, pdo_mysql, xml, zip
           tools: composer:v2
-      - run: composer install --no-interaction --prefer-dist --no-progress
-      - run: cp .env.example .env && php artisan key:generate
-      - run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --compact
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan config:clear
+          php artisan key:generate --force
+
+      - name: Run MySQL strict tests
+        run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --compact
