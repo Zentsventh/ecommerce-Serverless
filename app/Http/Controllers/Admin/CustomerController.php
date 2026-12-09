@@ -32,7 +32,7 @@ class CustomerController extends Controller
 
     public function index(Request $request)
     {
-        $filtros = $request->only(['buscar', 'estado', 'segmento']);
+        $filtros = $request->only(['buscar', 'estado', 'segmento', 'per_page']);
         $clientes = $this->userService->getCustomers($filtros);
 
         $clientes->getCollection()->transform(function ($customer) {
@@ -155,7 +155,7 @@ class CustomerController extends Controller
         $pedidos = $cliente->pedidos()->with(['items.producto'])->orderBy('id', 'desc')->get();
         $cliente->setRelation('pedidos', $pedidos);
 
-        $ltv = (float) $pedidos->where('estado', 'completado')->sum('total');
+        $ltv = (float) $pedidos->filter(fn ($pedido) => in_array(strtolower($pedido->estado), \App\Services\Orders\OrderTransitions::REVENUE_STATES, true))->sum('total');
 
         return Inertia::render('Admin/Clientes/Show', [
             'cliente' => $cliente,
@@ -164,9 +164,17 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function export()
+    public function export(Request $request)
     {
-        $clientes = Usuario::customers()->withCount('pedidos')->lazyById(500);
+        $filters = $request->validate([
+            'scope' => 'nullable|in:resultados,todo',
+            'buscar' => 'nullable|string|max:200',
+            'estado' => 'nullable|in:activo,bloqueado',
+            'segmento' => 'nullable|in:vip,activo,prospecto',
+        ]);
+        $clientes = $this->userService
+            ->customerQuery(($filters['scope'] ?? 'todo') === 'resultados' ? $filters : [])
+            ->lazyById(500);
 
         $rows = $clientes->map(fn ($c) => [
             $c->id,

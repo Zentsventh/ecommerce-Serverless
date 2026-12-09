@@ -1,10 +1,11 @@
-import { useForm, Link, usePage } from '@inertiajs/react';
+import { useForm, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import useStoreDialog from '../../Hooks/useStoreDialog';
 import { LOGO_COLOR } from './constants';
+import '../../../css/home/login-modal.css';
 
 export default function LoginModal({ isOpen, onClose, onSuccessCallback }) {
-    const modalLogo = LOGO_COLOR;
     const panel = useStoreDialog(isOpen, onClose);
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
@@ -24,134 +25,167 @@ export default function LoginModal({ isOpen, onClose, onSuccessCallback }) {
                 if (onSuccessCallback) {
                     onSuccessCallback();
                 }
-            }
+            },
         });
     };
 
-    return (
-        <div className="store-modal-overlay" style={{
-            position: 'fixed',
-            top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.6)',
-            zIndex: 10005,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px'
-        }}>
-            <div ref={panel} role="dialog" aria-modal="true" aria-label="Iniciar sesión" tabIndex={-1} className="store-modal-panel" style={{
-                background: 'white',
-                padding: 'clamp(0.75rem, 3vw, 2.5rem)',
-                borderRadius: '12px',
-                boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-                width: '100%',
-                maxWidth: '450px',
-                position: 'relative'
-            }}>
-                <button 
+    const modalNode = (
+        <div className="kimora-login-overlay" onClick={onClose}>
+            <div
+                ref={panel}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Iniciar sesión en KIMORA Ferretería"
+                tabIndex={-1}
+                className="kimora-login-dialog"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <button
+                    type="button"
+                    className="kimora-login-close"
                     onClick={onClose}
-                    style={{ 
-                        position: 'absolute', top: '15px', right: '15px', 
-                        background: 'transparent', border: 'none', 
-                        color: '#666', fontSize: '20px', fontWeight: 'bold', 
-                        cursor: 'pointer' 
-                    }}
+                    aria-label="Cerrar ventana"
                 >
-                    ✕
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
                 </button>
 
-                <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                <div className="kimora-login-head">
                     <img
-                        src={modalLogo}
-                        alt="Logo Kimura"
-                        style={{ height: 'clamp(44px, 6vw, 56px)', width: 'auto', objectFit: 'contain', display: 'block', margin: '0 auto 12px' }}
-                        onError={(e) => { if (!e.currentTarget.src.endsWith(LOGO_COLOR)) e.currentTarget.src = LOGO_COLOR; }}
+                        src={LOGO_COLOR}
+                        alt="KIMORA Ferretería"
+                        className="kimora-login-logo"
+                        onError={(e) => {
+                            if (!e.currentTarget.src.endsWith(LOGO_COLOR)) {
+                                e.currentTarget.src = LOGO_COLOR;
+                            }
+                        }}
                     />
-                    <h1 style={{ fontSize: '22px', fontWeight: 'bold', color: '#111' }}>Bienvenido</h1>
+                    <h2 className="kimora-login-title">Accede a tu cuenta</h2>
+                    <p className="kimora-login-subtitle">
+                        Consulta tus pedidos, direcciones guardadas y listas de compras.
+                    </p>
                 </div>
 
-                <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div style={{ position: 'relative' }}>
-                        <div style={{ position: 'absolute', top: '14px', left: '14px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#888" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                                <polyline points="22,6 12,13 2,6"></polyline>
-                            </svg>
-                        </div>
-                        <input 
-                            type="email" 
-                            name="email" aria-label="Correo electrónico" autoComplete="email" 
-                            value={data.email} 
-                            onChange={e => setData('email', e.target.value)} 
-                            placeholder="Email" 
-                            required 
-                            style={{ width: '100%', padding: '14px 14px 14px 45px', borderRadius: '8px', border: '1px solid #e0e0e0', fontSize: '15px', background: '#fafafa', outline: 'none', color: '#333' }} 
-                        />
-                        {errors.email && <div style={{color: 'red', fontSize: '12px', marginTop: '4px'}}>{errors.email}</div>}
-                    </div>
-
-                    <div style={{ position: 'relative' }}>
-                        <div style={{ position: 'absolute', top: '14px', left: '14px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#888" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                            </svg>
-                        </div>
-                        <input 
-                            type={showPassword ? "text" : "password"} 
-                            name="password" aria-label="Contraseña" autoComplete="current-password" 
-                            value={data.password} 
-                            onChange={e => setData('password', e.target.value)} 
-                            placeholder="********" 
-                            required 
-                            style={{ width: '100%', padding: '14px 45px 14px 45px', borderRadius: '8px', border: '1px solid #e0e0e0', fontSize: '15px', background: '#fafafa', outline: 'none', color: '#333' }} 
-                        />
-                        <span 
-                            onClick={() => setShowPassword(!showPassword)}
-                            style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', color: '#888', cursor: 'pointer' }}
-                        >
-                            {showPassword ? (
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                    <circle cx="12" cy="12" r="3"></circle>
+                <form onSubmit={submit} className="kimora-login-form">
+                    <div className="kimora-login-field">
+                        <label htmlFor="kimora-login-email" className="kimora-login-label">
+                            Correo electrónico
+                        </label>
+                        <div className="kimora-login-input-wrap">
+                            <span className="kimora-login-input-icon" aria-hidden="true">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                                 </svg>
-                            ) : (
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </span>
+                            <input
+                                id="kimora-login-email"
+                                type="email"
+                                name="email"
+                                autoComplete="email"
+                                value={data.email}
+                                onChange={(e) => setData('email', e.target.value)}
+                                placeholder="nombre@empresa.com"
+                                required
+                                className={`kimora-login-input ${errors.email ? 'is-error' : ''}`}
+                            />
+                        </div>
+                        {errors.email && <p className="kimora-login-error">{errors.email}</p>}
+                    </div>
+
+                    <div className="kimora-login-field">
+                        <label htmlFor="kimora-login-password" className="kimora-login-label">
+                            Contraseña
+                        </label>
+                        <div className="kimora-login-input-wrap">
+                            <span className="kimora-login-input-icon" aria-hidden="true">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                                 </svg>
-                            )}
-                        </span>
-                        {errors.password && <div style={{color: 'red', fontSize: '12px', marginTop: '4px'}}>{errors.password}</div>}
+                            </span>
+                            <input
+                                id="kimora-login-password"
+                                type={showPassword ? 'text' : 'password'}
+                                name="password"
+                                autoComplete="current-password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                placeholder="Ingresa tu contraseña"
+                                required
+                                className={`kimora-login-input has-toggle ${errors.password ? 'is-error' : ''}`}
+                            />
+                            <button
+                                type="button"
+                                className="kimora-login-eye"
+                                onClick={() => setShowPassword(!showPassword)}
+                                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                            >
+                                {showPassword ? (
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                        <circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                ) : (
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                        <line x1="1" y1="1" x2="23" y2="23" />
+                                    </svg>
+                                )}
+                            </button>
+                        </div>
+                        {errors.password && <p className="kimora-login-error">{errors.password}</p>}
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', fontSize: '13px' }}>
-                        <a href="/recuperar-contrasena" style={{ color: 'var(--color-primary)', textDecoration: 'none', fontWeight: '500' }}>¿Olvidaste tu contraseña?</a>
+                    <div className="kimora-login-aux">
+                        <label className="kimora-login-remember">
+                            <input
+                                type="checkbox"
+                                checked={Boolean(data.remember)}
+                                onChange={(e) => setData('remember', e.target.checked)}
+                            />
+                            <span>Recordar sesión</span>
+                        </label>
+                        <Link href="/recuperar-contrasena" onClick={onClose} className="kimora-login-forgot">
+                            ¿Olvidaste tu contraseña?
+                        </Link>
                     </div>
 
-                    <button type="submit" disabled={processing} style={{ width: '100%', background: 'var(--color-primary)', color: 'white', border: 'none', padding: '15px', borderRadius: '8px', cursor: processing ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: '16px', marginTop: '5px', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.1)', letterSpacing: '1px' }}>
-                        {processing ? 'INGRESANDO...' : 'INGRESAR'}
+                    <button type="submit" disabled={processing} className="kimora-login-submit">
+                        {processing ? 'Iniciando sesión...' : 'Iniciar sesión'}
                     </button>
 
-                    <div style={{ display: 'flex', alignItems: 'center', margin: '15px 0' }}>
-                        <div style={{ flex: 1, height: '1px', background: '#e0e0e0' }}></div>
-                        <div style={{ margin: '0 10px', color: '#888', fontSize: '12px', fontWeight: '500' }}>O</div>
-                        <div style={{ flex: 1, height: '1px', background: '#e0e0e0' }}></div>
+                    <div className="kimora-login-divider">
+                        <span>o continúa con</span>
                     </div>
 
-                    <div style={{ textAlign: 'center', fontSize: '13px', color: '#555', marginBottom: '5px' }}>
-                        Ingresa con tu red social favorita
-                    </div>
-                    
-                    <a href="/auth/google" style={{ width: '100%', background: 'white', border: '1px solid var(--color-border)', color: 'var(--color-text-title)', padding: '14px', borderRadius: '24px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
-                        Google
+                    <a href="/auth/google" className="kimora-login-google">
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+                            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                        </svg>
+                        <span>Continuar con Google</span>
                     </a>
 
-                    <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '13px', color: '#555' }}>
-                        ¿Todavía no tienes una cuenta? <Link href="/registro" onClick={onClose} style={{ color: 'var(--color-primary)', fontWeight: 'bold', textDecoration: 'none' }}>Regístrate</Link>
+                    <div className="kimora-login-footer">
+                        ¿Aún no tienes cuenta?{' '}
+                        <Link href="/registro" onClick={onClose}>
+                            Crear cuenta
+                        </Link>
                     </div>
                 </form>
             </div>
         </div>
     );
+
+    if (typeof document !== 'undefined') {
+        return createPortal(modalNode, document.body);
+    }
+
+    return modalNode;
 }

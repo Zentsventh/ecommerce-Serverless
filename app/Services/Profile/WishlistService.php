@@ -11,7 +11,14 @@ class WishlistService
 {
     public function getLists(Usuario $usuario): Collection
     {
-        return $usuario->listas()->with('items')->get();
+        return $usuario->listas()
+            ->withCount('items')
+            ->with([
+                'items.producto.imagenes',
+                'items.producto.marca',
+                'items.producto.variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio'),
+            ])
+            ->get();
     }
 
     public function syncWishlists(Usuario $usuario, int $productoId, array $nuevasListasIds): void

@@ -11,9 +11,13 @@ use App\Models\Categoria;
 use App\Models\Marca;
 use App\Models\Producto;
 use App\Services\Admin\Product\ProductManagementService;
+use App\Services\Admin\Warehouse\ProductStockSummary;
 use App\Services\Admin\Product\ImageUploadService;
 use App\Support\Csv;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
 class ProductController extends Controller
@@ -25,12 +29,12 @@ class ProductController extends Controller
 
     public function index(Request $request)
     {
-        $query = Producto::with(['marca', 'imagenes', 'variantes', 'categorias']);
+        $query = ProductStockSummary::attach(Producto::with(['marca', 'imagenes', 'variantes', 'categorias']));
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('nombre', 'like', '%'.$request->search.'%')
-                    ->orWhere('sku_base', 'like', '%'.$request->search.'%');
+                $q->where('producto.nombre', 'like', '%'.$request->search.'%')
+                    ->orWhere('producto.sku_base', 'like', '%'.$request->search.'%');
             });
         }
 
@@ -46,8 +50,32 @@ class ProductController extends Controller
             $query->where('marca_id', $request->marca_id);
         }
 
-        $productos = $query->orderBy($request->input('sort', 'id'), $request->input('direction', 'desc'))
-            ->paginate(20)->withQueryString();
+        $filters = $request->validate([
+            'sort' => 'nullable|in:id,nombre,sku_base,activo,created_at',
+            'direction' => 'nullable|in:asc,desc',
+            'estado' => 'nullable|in:activos,inactivos,stock_bajo,agotados',
+            'per_page' => 'nullable|in:10,20,50',
+        ]);
+
+        // Stock disponible: unidades físicas menos reservas vigentes; umbral configurado.
+        $resumen = [
+            'todos' => (clone $query)->count(),
+            'activos' => (clone $query)->where('producto.activo', true)->count(),
+            'inactivos' => (clone $query)->where('producto.activo', false)->count(),
+            'stock_bajo' => ProductStockSummary::filter(clone $query, 'stock_bajo')->count(),
+            'agotados' => ProductStockSummary::filter(clone $query, 'agotados')->count(),
+        ];
+
+        match ($filters['estado'] ?? null) {
+            'activos' => $query->where('producto.activo', true),
+            'inactivos' => $query->where('producto.activo', false),
+            'stock_bajo' => ProductStockSummary::filter($query, 'stock_bajo'),
+            'agotados' => ProductStockSummary::filter($query, 'agotados'),
+            default => null,
+        };
+
+        $productos = $query->orderBy('producto.'.($filters['sort'] ?? 'id'), $filters['direction'] ?? 'desc')
+            ->paginate((int) ($filters['per_page'] ?? 10))->withQueryString();
 
         $categoriasQuery = Categoria::where('activa', true);
         if ($request->filled('marca_id')) {
@@ -71,7 +99,8 @@ class ProductController extends Controller
             'productos' => $productos,
             'categorias' => $categoriasQuery->orderByRaw('COALESCE(categoria_padre_id, id), categoria_padre_id IS NOT NULL, orden, nombre')->get(),
             'marcas' => $marcasQuery->orderBy('nombre')->get(),
-            'filters' => (object) $request->only(['search', 'categoria_id', 'marca_id', 'sort', 'direction']),
+            'resumen' => $resumen,
+            'filters' => (object) $request->only(['search', 'categoria_id', 'marca_id', 'sort', 'direction', 'estado', 'per_page']),
         ]);
     }
 
@@ -119,6 +148,15 @@ class ProductController extends Controller
     {
         $producto = Producto::with(['categorias', 'imagenes', 'productoEspecificaciones', 'variantes', 'marca'])->findOrFail($id);
         $varianteIds = $producto->variantes->pluck('id')->all();
+        $reservedByVariant = Schema::hasTable('reservas_stock')
+            ? DB::table('reservas_stock')->whereIn('variante_id', $varianteIds)->where('expires_at', '>', now())
+                ->groupBy('variante_id')->selectRaw('variante_id, SUM(cantidad) as reservado')->pluck('reservado', 'variante_id')
+            : collect();
+        foreach ($producto->variantes as $variant) {
+            $reserved = (int) ($reservedByVariant[$variant->id] ?? 0);
+            $variant->setAttribute('stock_reservado', $reserved);
+            $variant->setAttribute('stock_disponible', max(0, (int) $variant->stock - $reserved));
+        }
 
         // Load audit history for the product (most recent first, limited to 50)
         $audits = \App\Models\Audit::query()
@@ -192,6 +230,10 @@ class ProductController extends Controller
             });
 
         $productoData = $producto->toArray();
+        $stockSummary = ProductStockSummary::attach(Producto::query()->whereKey($id))->first();
+        foreach (['stock_fisico', 'stock_reservado', 'stock_disponible', 'stock_minimo', 'stock_seguridad', 'stock_maximo'] as $stockField) {
+            $productoData[$stockField] = (int) ($stockSummary?->getAttribute($stockField) ?? 0);
+        }
         $productoData['audits'] = $audits;
 
         return Inertia::render('Admin/Products/Show', [
@@ -217,20 +259,59 @@ class ProductController extends Controller
         return redirect()->route('admin.products')->with('success', 'Producto eliminado exitosamente.');
     }
 
-    public function export()
+    public function export(Request $request)
     {
-        $productos = Producto::with(['marca', 'variantes', 'categorias'])->lazyById(500);
+        $filters = $request->validate([
+            'scope' => 'nullable|in:resultados,todo',
+            'search' => 'nullable|string|max:200',
+            'categoria_id' => 'nullable|integer|min:1',
+            'marca_id' => 'nullable|integer|min:1',
+            'estado' => 'nullable|in:activos,inactivos,stock_bajo,agotados',
+        ]);
+        $query = ProductStockSummary::attach(Producto::with(['marca', 'variantes', 'categorias']));
+
+        if (($filters['scope'] ?? 'todo') === 'resultados') {
+            $this->applyProductExportFilters($query, $filters);
+        }
+
+        $productos = $query->orderBy('producto.id')->lazyById(500, 'producto.id');
         $rows = $productos->map(fn ($p) => [
             $p->id,
             $p->nombre,
             ($p->marca ? $p->marca->nombre : ''),
             ($p->categorias->first() ? $p->categorias->first()->nombre : ''),
             $p->sku_base,
-            $p->variantes->sum('stock'),
+            $p->getAttribute('stock_fisico'),
+            $p->getAttribute('stock_reservado'),
+            $p->getAttribute('stock_disponible'),
             $p->variantes->first() ? $p->variantes->first()->precio : 0,
             $p->activo ? 'Activo' : 'Inactivo',
         ]);
 
-        return Csv::download(['ID', 'Nombre', 'Marca', 'Categoría', 'SKU', 'Stock', 'Precio', 'Estado'], $rows, 'productos_'.date('Y-m-d').'.csv');
+        return Csv::download(['ID', 'Nombre', 'Marca', 'Categoría', 'SKU', 'Stock físico', 'Reservado', 'Disponible', 'Precio', 'Estado'], $rows, 'productos_'.date('Y-m-d').'.csv');
+    }
+
+    private function applyProductExportFilters(Builder $query, array $filters): void
+    {
+        if (! empty($filters['search'])) {
+            $query->where(fn ($q) => $q->where('producto.nombre', 'like', '%'.$filters['search'].'%')
+                ->orWhere('producto.sku_base', 'like', '%'.$filters['search'].'%'));
+        }
+        if (! empty($filters['categoria_id'])) {
+            $categoryId = (int) $filters['categoria_id'];
+            $query->whereHas('categorias', fn ($q) => $q->where('categoria.id', $categoryId)
+                ->orWhere('categoria.categoria_padre_id', $categoryId));
+        }
+        if (! empty($filters['marca_id'])) {
+            $query->where('producto.marca_id', $filters['marca_id']);
+        }
+
+        match ($filters['estado'] ?? null) {
+            'activos' => $query->where('producto.activo', true),
+            'inactivos' => $query->where('producto.activo', false),
+            'stock_bajo' => ProductStockSummary::filter($query, 'stock_bajo'),
+            'agotados' => ProductStockSummary::filter($query, 'agotados'),
+            default => null,
+        };
     }
 }

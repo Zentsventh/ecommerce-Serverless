@@ -121,8 +121,15 @@ class TransferToAgentTool implements ToolInterface
             'status' => 'sent',
         ]);
 
-        // Emitir evento para el panel Omnicanal
-        broadcast(new ConversationUpdated($conversation->load('assignedUser')))->toOthers();
+        // Emitir evento para el panel Omnicanal sin interrumpir la transferencia si Reverb no está disponible
+        try {
+            broadcast(new ConversationUpdated($conversation->load('assignedUser')))->toOthers();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Omnichannel realtime unavailable during TransferToAgentTool', [
+                'conversation_id' => $conversation->id,
+                'type' => get_class($e),
+            ]);
+        }
 
         return [
             'success' => true, 

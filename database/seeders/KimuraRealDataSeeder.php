@@ -307,7 +307,7 @@ class KimuraRealDataSeeder extends Seeder
             'business_identity' => \App\Services\Storefront\CommercePolicy::composeBusinessIdentity($corporateFields),
             'direccion_tienda' => $fiscalAddress,
             'pickup_address' => $fiscalAddress,
-            'telefono_contacto' => '+51 986 784 384',
+            'telefono_contacto' => '+51 988 262 351',
             'email_contacto' => 'ventas@kimora.pe',
             'horario_atencion' => 'Lun - Sáb: 8:30 AM - 7:00 PM',
             'contact_hours' => 'Lun - Sáb: 8:30 AM - 7:00 PM',
@@ -332,7 +332,7 @@ class KimuraRealDataSeeder extends Seeder
             'store_return_window_days' => '30',
             'facebook_url' => 'https://www.facebook.com/inversioneskimora',
             'instagram_url' => 'https://www.instagram.com/inversioneskimora',
-            'whatsapp_url' => 'https://wa.me/51986784384',
+            'whatsapp_url' => 'https://wa.me/51988262351',
             'seo_title' => 'KIMORA Ferretería | Tu tienda de productos de Ferretería',
             'seo_description' => 'Máquinas de soldar, taladros, rotomartillos, amoladoras, compresoras y herramientas industriales originales con garantía oficial en todo el Perú.',
             'seo_keywords' => 'ferretería industrial, máquinas de soldar, taladros bosch, amoladoras dewalt, herramientas crown, compresoras lima',
@@ -358,8 +358,8 @@ class KimuraRealDataSeeder extends Seeder
         // Actualizar métodos de pago con cuentas corporativas reales (sin 987654321 ni 123-456-789)
         $metodos = [
             1 => ['nombre' => 'Efectivo en Tienda', 'detalles' => 'Pago presencial en ventanilla - Sede Ate', 'tipo' => 'fisico', 'comision_porcentaje' => 0.00, 'activo' => 1],
-            2 => ['nombre' => 'Yape Empresarial', 'detalles' => 'INVERSIONES KIMORA E.I.R.L. · Celular 986 784 384', 'tipo' => 'digital', 'comision_porcentaje' => 0.00, 'activo' => 1],
-            3 => ['nombre' => 'Plin Empresarial', 'detalles' => 'INVERSIONES KIMORA E.I.R.L. · Celular 986 784 384', 'tipo' => 'digital', 'comision_porcentaje' => 0.00, 'activo' => 1],
+            2 => ['nombre' => 'Yape Empresarial', 'detalles' => 'INVERSIONES KIMORA E.I.R.L. · Celular 988 262 351', 'tipo' => 'digital', 'comision_porcentaje' => 0.00, 'activo' => 1],
+            3 => ['nombre' => 'Plin Empresarial', 'detalles' => 'INVERSIONES KIMORA E.I.R.L. · Celular 988 262 351', 'tipo' => 'digital', 'comision_porcentaje' => 0.00, 'activo' => 1],
             4 => ['nombre' => 'Tarjeta Visa / Mastercard', 'detalles' => 'Tarjetas de crédito o débito procesadas en línea', 'tipo' => 'digital', 'comision_porcentaje' => 3.45, 'activo' => 1],
             5 => ['nombre' => 'Transferencia Bancaria BCP', 'detalles' => 'Cta. Cte. Soles BCP 191-2849503-0-42 · CCI 00219100284950304258 (RUC 20547867352)', 'tipo' => 'transferencia', 'comision_porcentaje' => 0.00, 'activo' => 1],
         ];
@@ -430,7 +430,7 @@ class KimuraRealDataSeeder extends Seeder
             'apellidos' => 'Mendoza Quispe',
             'tipo_documento' => 'DNI',
             'dni' => '43892156',
-            'telefono' => '986784384',
+            'telefono' => '988262351',
             'password_hash' => $staffPass,
             'estado' => 'activo',
             'has_set_password' => 1,
@@ -1310,7 +1310,7 @@ class KimuraRealDataSeeder extends Seeder
             DB::table('chatbot_knowledge_sources')->truncate();
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
-            $kbContent = "INVERSIONES KIMORA E.I.R.L. (Nombre comercial: KIMORA Ferretería, RUC 20547867352, Empresa Individual de Responsabilidad Limitada, Estado: Activo, Condición: Habido, Inicio de actividades: 21/10/2026) es especialista en venta de máquinas de soldar, taladros, rotomartillos, demoledores, amoladoras, herramientas inalámbricas 20V, compresoras, generadores e hidrolavadoras de marcas originales como Bosch, DeWALT, Crown, ESAB, RONCH, Makita, Miller, DWT y Neo.\n\nDomicilio fiscal y retiro en tienda: Av. La Industrial N.º 313 Int. 15, Asc. Girasoles de Vitarte (Mz. B Lt. 26), Ate, Lima, Lima, Perú. Horario de atención: Lunes a Sábado de 8:30 AM a 7:00 PM. Teléfono y WhatsApp comercial: +51 986 784 384. Correo de atención: ventas@kimora.pe.\n\nEnvíos y despachos: Envío gratis en Lima Metropolitana por compras a partir de S/ 1,000.00 (plazo de 24 a 48 horas hábiles). Despachos diarios a provincias por Olva Courier, Shalom Empresarial y Marvisur.\n\nMedios de pago y comprobantes: Aceptamos tarjetas Visa y Mastercard, Yape y Plin empresarial (986 784 384), transferencia bancaria BCP Soles y efectivo en tienda. Todos nuestros precios incluyen IGV (18%) y emitimos Boleta y Factura Electrónica.\n\nGarantía: Todos los equipos nuevos cuentan con 12 meses de garantía oficial de fábrica y soporte técnico autorizado.";
+            $kbContent = "INVERSIONES KIMORA E.I.R.L. (Nombre comercial: KIMORA Ferretería, RUC 20547867352, Empresa Individual de Responsabilidad Limitada, Estado: Activo, Condición: Habido, Inicio de actividades: 21/10/2026) es especialista en venta de máquinas de soldar, taladros, rotomartillos, demoledores, amoladoras, herramientas inalámbricas 20V, compresoras, generadores e hidrolavadoras de marcas originales como Bosch, DeWALT, Crown, ESAB, RONCH, Makita, Miller, DWT y Neo.\n\nDomicilio fiscal y retiro en tienda: Av. La Industrial N.º 313 Int. 15, Asc. Girasoles de Vitarte (Mz. B Lt. 26), Ate, Lima, Lima, Perú. Horario de atención: Lunes a Sábado de 8:30 AM a 7:00 PM. Teléfono y WhatsApp comercial: +51 988 262 351. Correo de atención: ventas@kimora.pe.\n\nEnvíos y despachos: Envío gratis en Lima Metropolitana por compras a partir de S/ 1,000.00 (plazo de 24 a 48 horas hábiles). Despachos diarios a provincias por Olva Courier, Shalom Empresarial y Marvisur.\n\nMedios de pago y comprobantes: Aceptamos tarjetas Visa y Mastercard, Yape y Plin empresarial (988 262 351), transferencia bancaria BCP Soles y efectivo en tienda. Todos nuestros precios incluyen IGV (18%) y emitimos Boleta y Factura Electrónica.\n\nGarantía: Todos los equipos nuevos cuentan con 12 meses de garantía oficial de fábrica y soporte técnico autorizado.";
 
             $srcId = (int) DB::table('chatbot_knowledge_sources')->insertGetId([
                 'title' => 'Información Comercial, Envíos, Pagos y Garantías - Inversiones Kimora',

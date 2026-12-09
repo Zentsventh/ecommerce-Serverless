@@ -10,7 +10,6 @@ use App\Http\Requests\Admin\Users\UpdateStaffRequest;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Services\Admin\Users\UserManagementService;
-use App\Support\Csv;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -98,24 +97,4 @@ class StaffController extends Controller
         ]);
     }
 
-    public function export()
-    {
-        $trabajadores = Usuario::with('roles')->whereHas('roles', function ($q) {
-            $q->where('nombre', '!=', 'cliente');
-        })->lazyById(500);
-
-        $rows = $trabajadores->map(fn ($t) => [
-            'TRB-'.str_pad((string) $t->id, 5, '0', STR_PAD_LEFT),
-            $t->nombres,
-            $t->apellidos,
-            $t->email,
-            $t->telefono,
-            $t->dni,
-            $t->roles->pluck('descripcion')->implode(', '),
-            $t->estado,
-            $t->created_at,
-        ]);
-
-        return Csv::download(['Código', 'Nombres', 'Apellidos', 'Email', 'Teléfono', 'DNI', 'Área / Rol', 'Estado', 'Fecha de Alta'], $rows, 'trabajadores_'.date('Y-m-d').'.csv');
-    }
 }

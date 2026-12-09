@@ -20,13 +20,22 @@ final class ProductImageInput implements ValidationRule
 
             if ($validator->fails()) {
                 $fail($validator->errors()->first('image'));
+            } else {
+                try {
+                    app(\App\Services\Media\OptimizedImageService::class)->validateFile($value);
+                } catch (\Illuminate\Validation\ValidationException $exception) {
+                    $fail($exception->validator->errors()->first());
+                }
             }
 
             return;
         }
 
         if (! is_string($value) || mb_strlen($value) > 2048 || preg_match('/[\x00-\x1F]/', $value)
-            || preg_match('#(^|/)\.\.(?:/|$)#', $value) || str_starts_with($value, '//')) {
+            || str_contains($value, '\\') || (str_contains($value, '%') && !preg_match('#^https?://#i', $value))
+            || preg_match('#(^|/)\.\.(?:/|$)#', $value) || str_starts_with($value, '//')
+            || !(preg_match('#^https?://#i', $value) ? filter_var($value, FILTER_VALIDATE_URL)
+                : preg_match('#^(?:/?storage/|/?images/|productos/)[a-zA-Z0-9_./ -]+\.(?:jpe?g|png|webp|svg)$#iD', $value))) {
             $fail('Selecciona una imagen válida. Puedes subir JPG, PNG o WebP de hasta 5 MB.');
         }
     }

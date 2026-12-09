@@ -1,151 +1,158 @@
-/* Estilos del carrusel principal */
+/* Carrusel principal de portada — sobrio y proporcionado */
 
 .efe-hero-carousel {
     position: relative;
     width: 100%;
     overflow: hidden;
+    background: #0b2545;
+    touch-action: pan-y;
 }
 
 .efe-hero-track {
     display: flex;
-    transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .efe-hero-track {
+        transition: none;
+    }
 }
 
 .efe-hero-slide {
     width: 100%;
     flex-shrink: 0;
+    aspect-ratio: 2367 / 728;
 }
 
-.efe-hero-slide > a, .efe-hero-slide picture { display: block; width: 100%; height: 100%; }
-.efe-hero-slide { aspect-ratio: 2367 / 728; }
-.efe-hero-carousel { touch-action: pan-y; }
-.hero-autoplay-toggle { position: absolute; bottom: 12px; right: 16px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ffffff70; color: #fff; background: #10253ca6; cursor: pointer; }
-.efe-hero-carousel button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-@media (max-width: 767px) { .efe-hero-slide { aspect-ratio: 1; } }
-@media (prefers-reduced-motion: reduce) { .efe-hero-track { transition: none; } }
+.efe-hero-slide > a,
+.efe-hero-slide picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
 
 .efe-hero-slide img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
     object-position: center;
     display: block;
 }
 
-/* Flechas del carrusel – Glassmorphism premium */
+.efe-hero-slide > .efe-hero-live { display: flex; align-items: center; justify-content: space-between; gap: 30px; padding: 3% max(8%, calc((100% - 1200px) / 2)); background: linear-gradient(115deg, #003670, #0059a9); color: #fff; text-decoration: none; }
+.efe-hero-live-copy { max-width: 620px; min-width: 0; }
+.efe-hero-live-kicker { display: inline-block; padding: 6px 10px; border-radius: 6px; background: #f59e0b; color: #102a43; font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; }
+.efe-hero-live h2 { margin: 12px 0; font-size: clamp(24px, 3vw, 42px); line-height: 1.1; color: #fff; }
+.efe-hero-live-price { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.efe-hero-live-price strong { font-size: clamp(24px, 2.6vw, 38px); }
+.efe-hero-live-price del { color: #d4e4f4; }
+.efe-hero-live-action { display: inline-block; margin-top: 16px; padding: 10px 16px; border-radius: 8px; background: #fff; color: #004797; font-size: 14px; font-weight: 750; }
+.efe-hero-live-image { width: min(30%, 270px); height: min(78%, 250px); padding: 10px; border-radius: 14px; background: #fff; }
+.efe-hero-live-image img { object-fit: contain; }
+
 .efe-hero-arrow {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 44px;
-    height: 72px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #ffffff;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 5;
-    transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-    background-color: rgba(255, 255, 255, 0.15);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    color: #ffffff;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-}
-
-.efe-hero-arrow svg {
-    width: 20px;
-    height: 20px;
-    stroke: #ffffff;
-    stroke-width: 3;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .efe-hero-arrow:hover {
-    background-color: rgba(255, 255, 255, 0.3);
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-}
-
-.efe-hero-arrow:active {
-    transform: translateY(-50%) scale(0.95);
+    background: #004797;
+    border-color: rgba(255, 255, 255, 0.55);
 }
 
 .efe-hero-arrow--prev {
-    left: 0;
-    border-radius: 0 36px 36px 0;
-    padding-left: 4px;
-    padding-right: 6px;
+    left: 16px;
 }
 
 .efe-hero-arrow--next {
-    right: 0;
-    border-radius: 36px 0 0 36px;
-    padding-right: 4px;
-    padding-left: 6px;
+    right: 16px;
 }
 
-/* Indicadores del carrusel */
-.efe-hero-dots {
+.efe-hero-controls-bar {
     position: absolute;
     bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
-    display: flex;
-    gap: 8px;
     z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.efe-hero-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .efe-hero-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: var(--radius-full);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.45);
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-    background-color: rgba(255, 255, 255, 0.4);
-    backdrop-filter: blur(4px);
+    transition: width 0.22s ease, background-color 0.22s ease;
 }
 
 .efe-hero-dot.is-active {
-    width: 28px;
-    background-color: white;
-    border-color: white;
+    width: 20px;
+    background: #ffffff;
 }
 
-/* ====== RESPONSIVE ====== */
-@media (max-width: 768px) {
+.hero-autoplay-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0;
+    color: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+}
+
+.hero-autoplay-toggle:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.efe-hero-carousel button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+    .efe-hero-slide {
+        aspect-ratio: 4 / 3;
+    }
     .efe-hero-arrow {
-        width: 36px;
-        height: 56px;
+        display: none;
     }
-
-    .efe-hero-arrow svg {
-        width: 16px;
-        height: 16px;
-    }
-
-    .efe-hero-dots {
+    .efe-hero-controls-bar {
         bottom: 8px;
-        gap: 6px;
-    }
-
-    .efe-hero-dot {
-        width: 8px;
-        height: 8px;
-    }
-
-    .efe-hero-dot.is-active {
-        width: 22px;
-    }
-}
-
-/* En touch, los dots deben ser más grandes para el pulgar */
-@media (pointer: coarse) {
-    .efe-hero-dot {
-        width: 12px;
-        height: 12px;
-    }
-
-    .efe-hero-dot.is-active {
-        width: 32px;
     }
 }

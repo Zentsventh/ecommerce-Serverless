@@ -1,89 +1,68 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const LENGTHS = { DNI: 8, RUC: 11 };
 
-/**
- * Consulta automática de DNI (8 dígitos) o RUC (11 dígitos) contra /api/documento/consultar.
- * Se dispara sola al completar el número, sin Enter ni botón "Buscar".
- * No consulta el valor que ya venía cargado al abrir el formulario.
- *
- * @param {Object}   options
- * @param {string}   options.tipo     'DNI' | 'RUC' (otros tipos no se consultan)
- * @param {string}   options.numero   número escrito por el usuario
- * @param {Function} options.onFound  recibe { tipo, data } cuando hay resultado
- * @param {boolean}  [options.enabled=true]
- * @returns {{ loading: boolean, status: ({type: string, text: string}|null) }}
- */
+/** Consulta DNI o RUC únicamente cuando el usuario pulsa Buscar. */
 export default function useDocumentLookup({ tipo, numero, onFound, enabled = true }) {
     const [loading, setLoading] = useState(false);
     const [status, setStatus] = useState(null);
-    const initialRef = useRef(numero);
-    const lastKeyRef = useRef('');
+    const controllerRef = useRef(null);
     const onFoundRef = useRef(onFound);
     onFoundRef.current = onFound;
 
+    const value = String(numero ?? '').trim();
+    const canSearch = Boolean(enabled && LENGTHS[tipo] && new RegExp(`^\\d{${LENGTHS[tipo]}}$`).test(value));
+
     useEffect(() => {
-        const value = String(numero ?? '').trim();
-        const expected = LENGTHS[tipo];
-        const valid = enabled && expected && new RegExp(`^\\d{${expected}}$`).test(value);
-
-        if (!valid) {
-            lastKeyRef.current = '';
-            setStatus(null);
-            setLoading(false);
-            return undefined;
-        }
-
-        const key = `${tipo}:${value}`;
-        if (key === lastKeyRef.current || value === initialRef.current) {
-            return undefined;
-        }
-
-        const controller = new AbortController();
-        const timer = setTimeout(async () => {
-            lastKeyRef.current = key;
-            setLoading(true);
-            setStatus(null);
-            try {
-                const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-                const res = await fetch('/api/documento/consultar', {
-                    method: 'POST',
-                    signal: controller.signal,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': csrf,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: JSON.stringify({ tipo, numero: value }),
-                });
-                const json = await res.json().catch(() => ({}));
-                if (res.ok && json.success) {
-                    onFoundRef.current?.({ tipo, data: json.data });
-                    setStatus({ type: 'success', text: 'Datos encontrados. Verifícalos.' });
-                } else {
-                    lastKeyRef.current = '';
-                    setStatus({ type: 'info', text: 'Sin datos. Complétalos manualmente.' });
-                }
-            } catch (error) {
-                if (error?.name === 'AbortError') return;
-                lastKeyRef.current = '';
-                setStatus({ type: 'info', text: 'Sin conexión. Complétalos manualmente.' });
-            } finally {
-                if (!controller.signal.aborted) setLoading(false);
-            }
-        }, 250);
-
-        return () => {
-            clearTimeout(timer);
-            controller.abort();
-        };
+        controllerRef.current?.abort();
+        setLoading(false);
+        setStatus(null);
     }, [tipo, numero, enabled]);
 
-    return { loading, status };
+    useEffect(() => () => controllerRef.current?.abort(), []);
+
+    const search = async () => {
+        if (!canSearch || loading) return;
+        controllerRef.current?.abort();
+        const controller = new AbortController();
+        controllerRef.current = controller;
+        setLoading(true);
+        setStatus(null);
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const response = await fetch('/api/documento/consultar', {
+                method: 'POST',
+                signal: controller.signal,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ tipo, numero: value }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (controller.signal.aborted) return;
+            if (response.ok && result.success) {
+                onFoundRef.current?.({ tipo, data: result.data });
+                setStatus({ type: 'success', text: 'Datos encontrados. Verifícalos.' });
+            } else {
+                setStatus({ type: 'info', text: result.message || 'No se encontraron datos. Completa los campos manualmente.' });
+            }
+        } catch (error) {
+            if (error?.name !== 'AbortError') {
+                setStatus({ type: 'info', text: 'No se pudo consultar el documento. Completa los campos manualmente.' });
+            }
+        } finally {
+            if (controllerRef.current === controller) {
+                controllerRef.current = null;
+                setLoading(false);
+            }
+        }
+    };
+
+    return { loading, status, canSearch, search };
 }
 
-/** Une apellido paterno y materno devueltos por la API. */
 export const fullLastName = (data) =>
     `${data?.apellido_paterno || ''} ${data?.apellido_materno || ''}`.trim();
-

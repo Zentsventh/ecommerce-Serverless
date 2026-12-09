@@ -88,6 +88,22 @@ class WhatsAppInboxWebhookTest extends TestCase
         $this->assertDatabaseCount('omnichannel_messages', 0);
     }
 
+    public function test_bot_reply_is_queued_even_when_default_connection_is_sync(): void
+    {
+        config(['queue.default' => 'sync']);
+        DB::table('omnichannel_chatbot_config')->update(['is_bot_active' => true]);
+        $body = json_encode(['object' => 'whatsapp_business_account', 'entry' => [['changes' => [['field' => 'messages', 'value' => [
+            'messages' => [['from' => '51999111222', 'id' => 'wamid.async-1', 'type' => 'text', 'text' => ['body' => 'Hola']]],
+        ]]]]]]);
+        $this->call('POST', '/api/webhooks/whatsapp', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'secret-test'),
+        ], $body)->assertOk();
+        $this->assertDatabaseHas('omnichannel_messages', ['external_message_id' => 'wamid.async-1', 'direction' => 'inbound']);
+        $this->assertDatabaseHas('jobs', ['queue' => 'default']);
+        $this->assertDatabaseMissing('omnichannel_messages', ['direction' => 'outbound']);
+    }
+
     public function test_media_message_appears_immediately_and_attachment_is_queued(): void
     {
         config(['queue.default' => 'database']);

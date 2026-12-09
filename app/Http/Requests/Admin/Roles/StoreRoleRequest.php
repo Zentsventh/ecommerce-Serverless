@@ -19,7 +19,7 @@ class StoreRoleRequest extends FormRequest
             'nombre' => 'required|string|max:50|unique:rol,nombre',
             'descripcion' => 'required|string|max:255',
             'permisos' => 'nullable|array',
-            'permisos.*' => 'exists:permiso,id'
+            'permisos.*' => ['integer', \Illuminate\Validation\Rule::exists('permiso', 'id')->whereIn('nombre', \App\Services\Admin\Roles\RolePermissionService::PANEL_PERMISSIONS)]
         ];
     }
 

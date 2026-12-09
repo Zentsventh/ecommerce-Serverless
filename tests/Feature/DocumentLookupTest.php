@@ -80,6 +80,25 @@ class DocumentLookupTest extends TestCase
             && $request['dni'] === '12345678');
     }
 
+    public function test_apiperu_dev_uses_bearer_token_and_returns_ruc_business_data(): void
+    {
+        config(['services.apiperu.document_url' => 'https://api.apiperu.dev']);
+        Http::fake(['api.apiperu.dev/*' => Http::response([
+            'success' => true,
+            'data' => ['nombre_o_razon_social' => 'Ferretería Ejemplo SAC', 'direccion_completa' => 'Av. Lima 123'],
+        ])]);
+
+        $this->postJson('/api/documento/consultar', ['tipo' => 'RUC', 'numero' => '20123456789'])
+            ->assertOk()
+            ->assertJsonPath('data.nombre_o_razon_social', 'Ferretería Ejemplo SAC')
+            ->assertJsonPath('data.direccion', 'Av. Lima 123');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'https://api.apiperu.dev/ruc'
+            && $request['ruc'] === '20123456789'
+            && $request->hasHeader('Authorization', 'Bearer test-token'));
+    }
+
     public function test_registration_rejects_a_malformed_dni(): void
     {
         $this->post('/registro', [

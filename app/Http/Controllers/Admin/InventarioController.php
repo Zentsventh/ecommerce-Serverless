@@ -27,6 +27,8 @@ class InventarioController extends Controller
             'periodo' => 'nullable|in:mes_actual,mes_anterior,30d,90d,todo',
             'orden_top' => 'nullable|in:existencias,entradas,salidas,ajustes,inicial',
             'agrupacion' => 'nullable|in:categoria,producto',
+            'estado' => 'nullable|in:disponible,bajo,agotado',
+            'per_page' => 'nullable|in:12,24,50',
         ]);
         $data = $this->inventoryService->getDashboardData($filters);
         $data['logoUrl'] = ConfiguracionSitio::obtener('logo_url');
@@ -37,7 +39,10 @@ class InventarioController extends Controller
 
     public function movimientos(Request $request)
     {
-        $request->validate(['tipo' => 'nullable|string|max:50']);
+        $filters = $request->validate([
+            'tipo' => 'nullable|string|max:50',
+            'variante_id' => 'nullable|integer|min:1',
+        ]);
 
         $query = \App\Models\InventarioMovimiento::with(['variante.producto', 'usuario'])
             ->orderBy('created_at', 'desc');
@@ -45,12 +50,18 @@ class InventarioController extends Controller
         if ($request->filled('tipo') && $request->tipo !== 'todos') {
             $query->where('tipo', $request->tipo);
         }
+        if (! empty($filters['variante_id'])) {
+            $query->where('variante_id', $filters['variante_id']);
+        }
 
         $movimientos = $query->paginate(20)->withQueryString();
 
         return Inertia::render('Admin/Inventario/Movimientos', [
             'movimientos' => $movimientos,
-            'filters' => $request->only(['tipo']),
+            'filters' => $filters,
+            'selectedVariant' => ! empty($filters['variante_id'])
+                ? \App\Models\Variante::with('producto')->find($filters['variante_id'])
+                : null,
             'logoUrl' => ConfiguracionSitio::obtener('logo_url'),
             'usuario_nombre' => auth()->user()?->nombre_completo ?? auth()->user()?->nombres ?? 'Administrador',
         ]);

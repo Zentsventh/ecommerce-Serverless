@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import axios from 'axios';
@@ -6,9 +7,26 @@ import { useConfirm } from '@/Contexts/ConfirmContext';
 import { canAccess } from '../../../Components/Admin/navigation';
 import useDialog from '../../../Components/Admin/useDialog';
 import { descriptionToPlainText } from '../../../Components/ProductDescription';
+import { productImageProps } from '../../../utils/productImages';
+import {
+    ArrowLeft,
+    ChevronDown,
+    ClipboardList,
+    DollarSign,
+    Image as ImageIcon,
+    Layers,
+    Package,
+    Plus,
+    Save,
+    Tag,
+    Trash2,
+    Truck,
+    Upload,
+    X,
+} from 'lucide-react';
 import '../../../../css/admin/product-form.css';
 
-const MAX_PRODUCT_IMAGES = 8;
+const MAX_PRODUCT_IMAGES = 12;
 
 function imagePreviewUrl(path) {
     if (!path || typeof path !== 'string') return '';
@@ -19,43 +37,70 @@ function imagePreviewUrl(path) {
 
 function ProductImagePreview({ value, index }) {
     const isFile = typeof File !== 'undefined' && value instanceof File;
-    const objectUrl = useMemo(() => isFile ? URL.createObjectURL(value) : '', [isFile, value]);
+    const objectUrl = useMemo(() => (isFile ? URL.createObjectURL(value) : ''), [isFile, value]);
     const src = isFile ? objectUrl : imagePreviewUrl(value);
     const [failed, setFailed] = useState(false);
 
-    useEffect(() => () => {
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-    }, [objectUrl]);
+    useEffect(
+        () => () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        },
+        [objectUrl]
+    );
     useEffect(() => setFailed(false), [src]);
 
     return (
-        <div className="product-image-preview">
+        <div
+            style={{
+                height: 124,
+                borderRadius: 9,
+                background: '#ffffff',
+                border: '1px solid var(--mac-border)',
+                display: 'grid',
+                placeItems: 'center',
+                padding: 8,
+                overflow: 'hidden',
+            }}
+        >
             {src && !failed ? (
-                <img src={src} alt={`Vista previa de imagen ${index + 1}`} onError={() => setFailed(true)} />
+                <img
+                    {...productImageProps(src, 320, '175px')}
+                    alt={`Vista previa de imagen ${index + 1}`}
+                    onError={() => setFailed(true)}
+                    style={{ maxWidth: '100%', maxHeight: 106, objectFit: 'contain' }}
+                />
             ) : (
-                <div className="product-image-preview__empty">
-                    <img src="/images/product-unavailable.svg" alt="" aria-hidden="true" />
-                    <span>{value ? 'No se pudo cargar la vista previa' : 'Aún no hay una imagen'}</span>
+                <div style={{ textAlign: 'center', color: '#94a3b8', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                    <ImageIcon size={22} strokeWidth={1.5} />
+                    <span style={{ fontSize: 11 }}>
+                        {value ? 'Vista previa no disponible' : 'Sin imagen'}
+                    </span>
                 </div>
             )}
         </div>
     );
 }
 
-export default function Form({ producto, marcas, categorias, listaEspecificaciones = [] }) {
+export default function Form({ producto, marcas, categorias }) {
     const confirmDialog = useConfirm();
-    const canCreateCategory = canAccess(usePage().props.auth?.user, 'gestionar_categorias');
+    const user = usePage().props.auth?.user;
+    const canCreateCategory = canAccess(user, 'gestionar_categorias');
+    const canCreateBrand =
+        canAccess(user, 'crear_producto') ||
+        canAccess(user, 'editar_producto') ||
+        canCreateCategory;
 
     const isEditing = !!producto;
-    
+
     const precioActual = producto?.variantes?.[0]?.precio || '';
     const stockActual = producto?.variantes?.[0]?.stock ?? 0;
     const pesoActual = producto?.variantes?.[0]?.peso ?? 1.0;
-    
-    const defaultImages = producto?.imagenes?.map(image => image.storage_path || image.url) || [];
+
+    const defaultImages =
+        producto?.imagenes?.map((image) => image.storage_path || image.url) || [];
     while (defaultImages.length < 3) defaultImages.push('');
 
-    const { data, setData, post, put, processing, errors, transform } = useForm({
+    const { data, setData, post, processing, errors, transform, setError, clearErrors } = useForm({
         nombre: producto?.nombre || '',
         marca_id: producto?.marca_id || '',
         sku_base: producto?.sku_base || '',
@@ -63,6 +108,7 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
         garantias: producto?.garantias || '',
         activo: producto?.activo ?? true,
         precio: precioActual,
+        precio_compra: producto?.variantes?.[0]?.precio_compra ?? '',
         peso_kg: pesoActual,
         shipping_length_cm: producto?.variantes?.[0]?.shipping_length_cm || '',
         shipping_width_cm: producto?.variantes?.[0]?.shipping_width_cm || '',
@@ -70,18 +116,23 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
         retiro_tienda: producto ? Boolean(producto.retiro_tienda) : true,
         envio_domicilio: producto ? Boolean(producto.envio_domicilio) : true,
         stock: stockActual,
-        categorias: producto?.categorias?.map(c => c.id) || [],
+        categorias: producto?.categorias?.map((c) => c.id) || [],
         imagenes: defaultImages,
-        especificaciones: producto?.producto_especificaciones?.map(pe => ({
-            nombre: pe.clave || '',
-            valor: pe.valor
-        })) || [],
+        especificaciones:
+            producto?.producto_especificaciones?.map((pe) => ({
+                nombre: pe.clave || '',
+                valor: pe.valor,
+            })) || [],
     });
 
-    const [localCategorias, setLocalCategorias] = useState(categorias);
-    const [selectedMainCategory, setSelectedMainCategory] = useState('');
-    
-    // Modal state for category creation
+    const [localCategorias, setLocalCategorias] = useState(categorias || []);
+    const [localMarcas, setLocalMarcas] = useState(marcas || []);
+    const [selectedMainCategory, setSelectedMainCategory] = useState(() => {
+        const mainCat = (producto?.categorias || []).find((c) => !c.categoria_padre_id);
+        return mainCat ? String(mainCat.id) : '';
+    });
+
+    // Modal: Nueva Categoría
     const [showCatModal, setShowCatModal] = useState(false);
     const [newCatNombre, setNewCatNombre] = useState('');
     const [newCatPadreId, setNewCatPadreId] = useState('');
@@ -91,31 +142,37 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
     const closeCategory = useCallback(() => setShowCatModal(false), []);
     useDialog(showCatModal, categoryDialog, closeCategory);
 
-    const submit = async (e) => {
-        e.preventDefault();
-        // Filtrar imagenes vacias o nulas
-        const currentImages = data.imagenes.filter(img => img !== null && img !== '');
-        
-        if (isEditing) {
-            // Inertia doesn't support put with filtered object directly on the helper easily without transforming, 
-            // but we can use the `transform` method or just use `post` with `_method: 'put'` or similar.
-            // Inertia's router.put or form.put uses the form data. Let's mutate `data` or use `transform`.
-        }
-    };
-    
-    transform((data) => ({
-        ...data,
+    // Modal: Nueva Marca
+    const [showBrandModal, setShowBrandModal] = useState(false);
+    const [newBrandNombre, setNewBrandNombre] = useState('');
+    const [isSavingBrand, setIsSavingBrand] = useState(false);
+    const [brandError, setBrandError] = useState('');
+    const brandDialog = useRef(null);
+    const closeBrand = useCallback(() => setShowBrandModal(false), []);
+    useDialog(showBrandModal, brandDialog, closeBrand);
+
+    transform((formData) => ({
+        ...formData,
         _method: isEditing ? 'put' : 'post',
-        imagenes: data.imagenes ? data.imagenes.filter(img => img !== null && img !== '') : []
+        imagenes: formData.imagenes
+            ? formData.imagenes.filter((img) => img !== null && img !== '')
+            : [],
     }));
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        
-        if (!await confirmDialog(
-            isEditing ? '¿Estás seguro de que quieres actualizar este producto?' : '¿Estás seguro de que quieres crear este producto?',
-            { confirmText: 'Guardar' }
-        )) {
+
+        if (
+            !(await confirmDialog(
+                isEditing
+                    ? '¿Confirmas la actualización de los datos de este producto?'
+                    : '¿Deseas registrar este nuevo producto en el catálogo?',
+                {
+                    title: isEditing ? 'Actualizar producto' : 'Crear producto',
+                    confirmText: 'Guardar',
+                }
+            ))
+        ) {
             return;
         }
 
@@ -125,7 +182,7 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
                 forceFormData: true,
             });
         } else {
-            post(`/admin/products`, {
+            post('/admin/products', {
                 preserveScroll: true,
                 forceFormData: true,
             });
@@ -133,15 +190,23 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
     };
 
     const handleImageChange = (index, value) => {
-        const newImages = [...data.imagenes];
-        newImages[index] = value;
-        setData('imagenes', newImages);
+        if (value instanceof File && (!['image/jpeg', 'image/png', 'image/webp'].includes(value.type) || value.size > 5 * 1024 * 1024)) {
+            setError(`imagenes.${index}`, 'Selecciona JPG, PNG o WebP de hasta 5 MB.');
+            return;
+        }
+        clearErrors(`imagenes.${index}`, 'imagenes');
+        const next = [...data.imagenes];
+        next[index] = value;
+        setData('imagenes', next);
     };
 
     const handleCategoryToggle = (catId) => {
         const has = data.categorias.includes(catId);
         if (has) {
-            setData('categorias', data.categorias.filter(id => id !== catId));
+            setData(
+                'categorias',
+                data.categorias.filter((id) => id !== catId)
+            );
         } else {
             setData('categorias', [...data.categorias, catId]);
         }
@@ -155,21 +220,60 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
         try {
             const res = await axios.post('/admin/categorias/api', {
                 nombre: newCatNombre,
-                categoria_padre_id: newCatPadreId || null
+                categoria_padre_id: newCatPadreId || null,
             });
             if (res.data.success) {
-                setLocalCategorias([...localCategorias, res.data.categoria]);
+                const created = res.data.categoria;
+                setLocalCategorias((prev) => [...prev, created]);
                 setShowCatModal(false);
                 setNewCatNombre('');
                 setNewCatPadreId('');
-                if (res.data.categoria.categoria_padre_id) {
-                    setData('categorias', [...data.categorias, res.data.categoria.id]);
+                if (!created.categoria_padre_id) {
+                    setSelectedMainCategory(String(created.id));
                 }
+                setData('categorias', [...data.categorias, created.id]);
             }
         } catch (error) {
-            setCategoryError(Object.values(error.response?.data?.errors || {}).flat().join(' ') || error.response?.data?.message || 'No se pudo crear la categoría. Intenta de nuevo.');
+            setCategoryError(
+                Object.values(error.response?.data?.errors || {})
+                    .flat()
+                    .join(' ') ||
+                    error.response?.data?.message ||
+                    'No se pudo crear la categoría.'
+            );
         } finally {
             setIsSavingCat(false);
+        }
+    };
+
+    const handleSaveNewBrand = async (e) => {
+        e.preventDefault();
+        if (isSavingBrand) return;
+        setIsSavingBrand(true);
+        setBrandError('');
+        try {
+            const res = await axios.post('/admin/marcas/api', {
+                nombre: newBrandNombre,
+            });
+            if (res.data.success && res.data.marca) {
+                const created = res.data.marca;
+                setLocalMarcas((prev) =>
+                    [...prev, created].sort((a, b) => a.nombre.localeCompare(b.nombre))
+                );
+                setData('marca_id', created.id);
+                setShowBrandModal(false);
+                setNewBrandNombre('');
+            }
+        } catch (error) {
+            setBrandError(
+                Object.values(error.response?.data?.errors || {})
+                    .flat()
+                    .join(' ') ||
+                    error.response?.data?.message ||
+                    'No se pudo registrar la marca.'
+            );
+        } finally {
+            setIsSavingBrand(false);
         }
     };
 
@@ -178,335 +282,731 @@ export default function Form({ producto, marcas, categorias, listaEspecificacion
     };
 
     const updateEspecificacion = (index, field, val) => {
-        const newSpecs = [...data.especificaciones];
-        newSpecs[index][field] = val;
-        setData('especificaciones', newSpecs);
+        const next = [...data.especificaciones];
+        next[index][field] = val;
+        setData('especificaciones', next);
     };
 
     const removeEspecificacion = (index) => {
-        const newSpecs = [...data.especificaciones];
-        newSpecs.splice(index, 1);
-        setData('especificaciones', newSpecs);
+        const next = [...data.especificaciones];
+        next.splice(index, 1);
+        setData('especificaciones', next);
     };
 
     return (
-        <AdminLayout>
+        <AdminLayout title={isEditing ? 'Editar producto' : 'Nuevo producto'}>
             <Head title={isEditing ? 'Editar Producto' : 'Nuevo Producto'} />
-            
-            <div className="product-editor">
-            <div className="product-editor__header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <div>
-                <p className="product-editor__eyebrow">Catálogo · Gestión de inventario</p>
-                <h1 className="product-editor__title" style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>
-                    {isEditing ? 'Editar Producto' : 'Crear Nuevo Producto'}
-                </h1>
-                </div>
-                <Link className="product-editor__back" href="/admin/products" style={{ color: 'var(--admin-text-muted)', textDecoration: 'none', fontWeight: '500' }}>
-                    &larr; Volver a productos
-                </Link>
-            </div>
 
-            <div className="product-editor__card" style={{ background: 'var(--admin-bg-panel)', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
-                <form className="product-editor__form" onSubmit={handleSubmit} style={{ display: 'grid', gap: '24px' }}>
-                    
-                    {/* Información Básica */}
-                    <div className="product-editor__section product-editor__section--basics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px' }}>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Nombre del Producto</label>
-                            <input 
-                                type="text" 
-                                value={data.nombre} 
-                                onChange={e => setData('nombre', e.target.value)}
-                                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                            />
-                            {errors.nombre && <div style={{ color: '#3b82f6', fontSize: '12px', marginTop: '4px' }}>{errors.nombre}</div>}
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>SKU Base</label>
-                            <input 
-                                type="text" 
-                                value={data.sku_base} 
-                                onChange={e => setData('sku_base', e.target.value)}
-                                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                            />
-                        </div>
-                    </div>
-
-                    {/* Precios, Stock y Marca */}
-                    <div className="product-editor__section product-editor__section--pricing" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Precio Base (S/)</label>
-                            <input 
-                                type="number" step="0.01" 
-                                value={data.precio} 
-                                onChange={e => setData('precio', e.target.value)}
-                                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                            />
-                            {errors.precio && <div style={{ color: '#3b82f6', fontSize: '12px', marginTop: '4px' }}>{errors.precio}</div>}
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Peso (Kg)</label>
-                            <input 
-                                type="number" step="0.01" 
-                                value={data.peso_kg} 
-                                onChange={e => setData('peso_kg', parseFloat(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                            />
-                            {errors.peso_kg && <div style={{ color: '#3b82f6', fontSize: '12px', marginTop: '4px' }}>{errors.peso_kg}</div>}
-                        </div>
-                        {['shipping_length_cm', 'shipping_width_cm', 'shipping_height_cm'].map((key, index) => <label key={key}>
-                            {['Largo de embalaje (cm)', 'Ancho de embalaje (cm)', 'Alto de embalaje (cm)'][index]}
-                            <input type="number" min="0.01" max="1000" step="0.01" value={data[key]} onChange={e => setData(key, e.target.value)} style={{width: '100%', padding: 10}} />
-                            {errors[key] && <span role="alert">{errors[key]}</span>}
-                        </label>)}
-                        <label><input type="checkbox" checked={data.retiro_tienda} onChange={e => setData('retiro_tienda', e.target.checked)} /> Permitir retiro en tienda</label>
-                        <label><input type="checkbox" checked={data.envio_domicilio} onChange={e => setData('envio_domicilio', e.target.checked)} /> Permitir envío a domicilio</label>
-
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Stock disponible</label>
-                            <input 
-                                type="number" 
-                                value={data.stock} 
-                                onChange={e => setData('stock', parseInt(e.target.value) || 0)}
-                                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                            />
-                            {errors.stock && <div style={{ color: '#3b82f6', fontSize: '12px', marginTop: '4px' }}>{errors.stock}</div>}
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Marca *</label>
-                            <select 
-                                value={data.marca_id} 
-                                onChange={e => setData('marca_id', e.target.value)}
-                                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'var(--admin-bg-body)', color: 'var(--admin-text-main)', appearance: 'none' }} 
-                            >
-                                <option value="">Seleccione una marca</option>
-                                {marcas.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-                            </select>
-                            {errors.marca_id && <div style={{ color: '#3b82f6', fontSize: '12px', marginTop: '4px' }}>{errors.marca_id}</div>}
-                        </div>
-                    </div>
-
-                    {/* Descripción */}
-                    <div className="product-editor__section product-editor__section--description">
-                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Descripción</label>
-                        <textarea 
-                            rows="4"
-                            value={data.descripcion} 
-                            onChange={e => setData('descripcion', e.target.value)}
-                            placeholder={'Describe el producto con tus propias palabras.\n\nEjemplo:\nMARCA: Crown\nPOTENCIA: 810 W\n• Incluye accesorios'}
-                            aria-describedby="product-description-hint"
-                            style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                        />
-                        <p id="product-description-hint" className="product-editor__hint">Escribe texto normal. Los párrafos, viñetas y rótulos se mostrarán ordenados en la tienda. No necesitas escribir etiquetas HTML.</p>
-                        {errors.descripcion && <div className="product-editor__error" role="alert">{errors.descripcion}</div>}
-                    </div>
-
-                    {/* Cambios y Devoluciones */}
-                    <div className="product-editor__section">
-                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Cambios y Devoluciones</label>
-                        <textarea 
-                            rows="4"
-                            value={data.garantias} 
-                            onChange={e => setData('garantias', e.target.value)}
-                            style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)' }} 
-                        />
-                    </div>
-
-                    {/* Galería: conserva rutas existentes y permite reemplazar o ampliar imágenes */}
-                    <div className="product-editor__section product-editor__gallery" style={{ background: 'rgba(0, 123, 255, 0.03)', padding: '20px', borderRadius: '12px', border: '1px dashed rgba(0, 123, 255, 0.3)' }}>
-                        <div className="product-editor__gallery-heading">
-                            <div>
-                                <h3 className="product-editor__section-title">Galería de imágenes</h3>
-                                <p className="product-editor__section-caption">Las imágenes actuales se conservan al guardar. Puedes reemplazar una imagen o añadir nuevas.</p>
-                            </div>
-                            {data.imagenes.length < MAX_PRODUCT_IMAGES && (
-                                <button className="product-editor__secondary-button" type="button" onClick={() => setData('imagenes', [...data.imagenes, ''])}>+ Agregar imagen</button>
+            <form onSubmit={handleSubmit} className="mac-products">
+                {/* Header */}
+                <header className="mac-page-header">
+                    <div className="mac-page-heading-stack">
+                        <div className="mac-page-title-group">
+                            <h1 className="mac-page-title">
+                                {isEditing ? 'Editar Producto' : 'Nuevo Producto'}
+                            </h1>
+                            {isEditing && producto?.sku_base && (
+                                <span className="mac-count-badge" style={{ fontFamily: 'var(--mac-mono)' }}>
+                                    {producto.sku_base}
+                                </span>
                             )}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
-                            {data.imagenes.map((image, index) => (
-                                <div className="product-image-card" key={index}>
-                                    <div className="product-image-card__heading">
-                                        <label htmlFor={`product-image-${index}`}>Imagen {index + 1}</label>
-                                        {image && <button className="product-image-card__remove" type="button" onClick={() => handleImageChange(index, '')}>Quitar</button>}
-                                    </div>
-                                    <ProductImagePreview value={image} index={index} />
-                                    <input
-                                        id={`product-image-${index}`}
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp,image/avif"
-                                        onChange={e => handleImageChange(index, e.target.files?.[0] || '')}
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                        {Object.entries(errors).filter(([key]) => /^imagenes\.\d+$/.test(key)).map(([key, message]) => <div className="product-editor__error" role="alert" key={key}>{message}</div>)}
+                        <p className="mac-page-subtitle">
+                            Configura información comercial, precios, galería multimedia, ficha técnica y logística
+                        </p>
                     </div>
 
-                    {/* Especificaciones */}
-                    <div className="product-editor__section product-editor__specs" style={{ background: 'var(--admin-bg-panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--admin-border)' }}>
-                        <div className="product-editor__gallery-heading">
-                            <div>
-                                <h3 className="product-editor__section-title">Ficha técnica</h3>
-                                <p className="product-editor__section-caption">Organiza las características principales para que sean fáciles de consultar.</p>
-                            </div>
-                            <button className="product-editor__secondary-button" type="button" onClick={addEspecificacion}>+ Agregar característica</button>
-                        </div>
-                        
-                        {data.especificaciones.length === 0 ? (
-                            <div className="product-editor__empty-state">Todavía no hay características. Puedes agregarlas cuando quieras.</div>
-                        ) : (
-                            <div className="product-spec-table-wrap">
-                                <table className="product-spec-table">
-                                    <thead><tr><th scope="col">Característica</th><th scope="col">Detalle</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
-                                    <tbody>
-                                        {data.especificaciones.map((spec, index) => (
-                                            <tr key={index}>
-                                                <td data-label="Característica">
-                                                    <input type="text" aria-label={`Característica ${index + 1}`} placeholder="Ej. Potencia" value={spec.nombre} onChange={(e) => updateEspecificacion(index, 'nombre', e.target.value)} required />
-                                                </td>
-                                                <td data-label="Detalle">
-                                                    <input type="text" aria-label={`Detalle ${index + 1}`} placeholder="Ej. 600 W" value={spec.valor} onChange={(e) => updateEspecificacion(index, 'valor', e.target.value)} required />
-                                                </td>
-                                                <td className="product-spec-table__actions">
-                                                    <button className="product-spec-table__remove" type="button" onClick={() => removeEspecificacion(index)} aria-label={`Eliminar característica ${index + 1}`} title="Eliminar característica">×</button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                        {errors.especificaciones && <div style={{ color: '#3b82f6', fontSize: '12px', marginTop: '8px' }}>Verifique los datos de la ficha técnica.</div>}
+                    <div className="mac-toolbar-actions">
+                        <Link href="/admin/products" className="mac-btn">
+                            <ArrowLeft size={14.5} />
+                            <span>Volver</span>
+                        </Link>
+                        <button type="submit" disabled={processing} className="mac-btn mac-btn--primary">
+                            <Save size={14.5} />
+                            <span>
+                                {processing
+                                    ? 'Guardando…'
+                                    : isEditing
+                                      ? 'Actualizar producto'
+                                      : 'Guardar producto'}
+                            </span>
+                        </button>
                     </div>
+                </header>
 
-                    {/* Categorías y Estado */}
-                    <div className="admin-grid-charts product-editor__section product-editor__categories">
-                        <div style={{ background: 'var(--admin-bg-panel)', padding: '20px', borderRadius: '12px', border: '1px solid var(--admin-border)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                                <label style={{ display: 'block', margin: 0, fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Categorías del Producto</label>
-                                {canCreateCategory && <button type="button" onClick={() => setShowCatModal(true)} style={{ background: 'var(--admin-bg-body)', color: '#004797', border: '1px solid #004797', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}>+ Nueva Categoría</button>}
-                            </div>
-                            
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>
+                {/* Two-Column Studio Layout */}
+                <div className="mac-bento-main" style={{ alignItems: 'start' }}>
+                    {/* Left Column: Core Details, Media & Specs */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+                        {/* Basic Info */}
+                        <section className="mac-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            <div className="mac-card-head" style={{ marginBottom: 0 }}>
                                 <div>
-                                    <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: 'var(--admin-text-muted)' }}>1. Categoría Principal</label>
-                                    <select 
-                                        value={selectedMainCategory} 
+                                    <h2 className="mac-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <Package size={15.5} style={{ color: 'var(--mac-accent)' }} />
+                                        Información principal
+                                    </h2>
+                                </div>
+                            </div>
+
+                            <div className="mac-form-grid">
+                                <label className="mac-field" style={{ gridColumn: '1 / -1' }}>
+                                    <span className="mac-label">Nombre comercial del producto *</span>
+                                    <input
+                                        type="text"
+                                        value={data.nombre}
+                                        onChange={(e) => setData('nombre', e.target.value)}
+                                        placeholder="Ej. Taladro percutor industrial 850 W"
+                                        className="mac-input"
+                                        required
+                                    />
+                                    {errors.nombre && <span className="mac-field-error">{errors.nombre}</span>}
+                                </label>
+
+                                <label className="mac-field">
+                                    <span className="mac-label">Código SKU Base</span>
+                                    <input
+                                        type="text"
+                                        value={data.sku_base}
+                                        onChange={(e) => setData('sku_base', e.target.value)}
+                                        placeholder="Autogenerado si se deja vacío"
+                                        className="mac-input"
+                                        style={{ fontFamily: 'var(--mac-mono)' }}
+                                    />
+                                    {errors.sku_base && <span className="mac-field-error">{errors.sku_base}</span>}
+                                </label>
+
+                                <div className="mac-field">
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <span className="mac-label">Marca *</span>
+                                        {canCreateBrand && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowBrandModal(true)}
+                                                style={{
+                                                    border: 0,
+                                                    background: 'transparent',
+                                                    color: 'var(--mac-accent)',
+                                                    fontSize: 11.5,
+                                                    fontWeight: 600,
+                                                    cursor: 'pointer',
+                                                    padding: 0,
+                                                }}
+                                            >
+                                                + Nueva marca
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="mac-select-wrap" style={{ width: '100%' }}>
+                                        <select
+                                            value={data.marca_id}
+                                            onChange={(e) => setData('marca_id', e.target.value)}
+                                            className="mac-select"
+                                            style={{ height: 36 }}
+                                            required
+                                        >
+                                            <option value="">Seleccionar marca…</option>
+                                            {localMarcas.map((m) => (
+                                                <option key={m.id} value={m.id}>
+                                                    {m.nombre}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <span className="mac-select-chevron">
+                                            <ChevronDown size={13.5} />
+                                        </span>
+                                    </div>
+                                    {errors.marca_id && <span className="mac-field-error">{errors.marca_id}</span>}
+                                </div>
+                            </div>
+
+                            <label className="mac-field">
+                                <span className="mac-label">Descripción comercial</span>
+                                <textarea
+                                    rows={4}
+                                    value={data.descripcion}
+                                    onChange={(e) => setData('descripcion', e.target.value)}
+                                    placeholder={'Describe características, usos y accesorios incluidos.\n• Viñetas y párrafos se formatean automáticamente en tienda.'}
+                                    className="mac-textarea"
+                                />
+                                {errors.descripcion && <span className="mac-field-error">{errors.descripcion}</span>}
+                            </label>
+
+                            <label className="mac-field">
+                                <span className="mac-label">Garantía, cambios y devoluciones</span>
+                                <textarea
+                                    rows={3}
+                                    value={data.garantias}
+                                    onChange={(e) => setData('garantias', e.target.value)}
+                                    placeholder="Condiciones de garantía oficial o cambios aplicables…"
+                                    className="mac-textarea"
+                                />
+                            </label>
+                        </section>
+
+                        {/* Gallery */}
+                        <section className="mac-card">
+                            <div className="mac-card-head">
+                                <div>
+                                    <h2 className="mac-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <ImageIcon size={15.5} style={{ color: 'var(--mac-accent)' }} />
+                                        Galería de imágenes
+                                    </h2>
+                                    <p className="mac-card-subtitle">
+                                        La primera imagen actúa como portada principal en tienda y POS (máx. {MAX_PRODUCT_IMAGES}).
+                                        {' '}JPG, PNG o WebP: hasta 5 MB y 16 megapíxeles por imagen.
+                                    </p>
+                                </div>
+                                {data.imagenes.length < MAX_PRODUCT_IMAGES && (
+                                    <button
+                                        type="button"
+                                        className="mac-btn"
+                                        style={{ height: 30, fontSize: 12 }}
+                                        onClick={() => setData('imagenes', [...data.imagenes, ''])}
+                                    >
+                                        <Plus size={13.5} />
+                                        <span>Añadir espacio</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 12 }}>
+                                {data.imagenes.map((image, index) => (
+                                    <div
+                                        key={index}
+                                        className="mac-kv"
+                                        style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--mac-text-secondary)' }}>
+                                                {index === 0 ? 'Portada principal' : `Imagen ${index + 1}`}
+                                            </span>
+                                            {image && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleImageChange(index, '')}
+                                                    style={{
+                                                        border: 0,
+                                                        background: 'transparent',
+                                                        color: 'var(--mac-danger)',
+                                                        fontSize: 11,
+                                                        fontWeight: 600,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Quitar
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <ProductImagePreview value={image} index={index} />
+
+                                        <label
+                                            htmlFor={`product-image-${index}`}
+                                            className="mac-btn"
+                                            style={{ height: 29, fontSize: 11.5, width: '100%' }}
+                                        >
+                                            <Upload size={13} />
+                                            <span>{image ? 'Reemplazar archivo' : 'Subir imagen'}</span>
+                                        </label>
+                                        <input
+                                            id={`product-image-${index}`}
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            onChange={(e) => handleImageChange(index, e.target.files?.[0] || '')}
+                                            style={{ display: 'none' }}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+
+                            {Object.entries(errors)
+                                .filter(([key]) => /^imagenes(?:\.\d+)?$/.test(key))
+                                .map(([key, message]) => (
+                                    <div className="mac-field-error" role="alert" key={key} style={{ marginTop: 8 }}>
+                                        {message}
+                                    </div>
+                                ))}
+                        </section>
+
+                        {/* Technical Specs */}
+                        <section className="mac-card">
+                            <div className="mac-card-head">
+                                <div>
+                                    <h2 className="mac-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <ClipboardList size={15.5} style={{ color: 'var(--mac-accent)' }} />
+                                        Ficha técnica
+                                    </h2>
+                                    <p className="mac-card-subtitle">
+                                        Atributos estructurados visibles en la pestaña técnica del producto.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="mac-btn"
+                                    style={{ height: 30, fontSize: 12 }}
+                                    onClick={addEspecificacion}
+                                >
+                                    <Plus size={13.5} />
+                                    <span>Agregar atributo</span>
+                                </button>
+                            </div>
+
+                            {data.especificaciones.length === 0 ? (
+                                <div className="mac-kv" style={{ textAlign: 'center', padding: '18px 12px', color: 'var(--mac-text-tertiary)', fontSize: 12.5 }}>
+                                    Sin especificaciones técnicas registradas.
+                                </div>
+                            ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                    {data.especificaciones.map((spec, index) => (
+                                        <div key={index} style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr auto', gap: 8, alignItems: 'center' }}>
+                                            <input
+                                                type="text"
+                                                aria-label={`Característica ${index + 1}`}
+                                                placeholder="Ej. Potencia"
+                                                value={spec.nombre}
+                                                onChange={(e) => updateEspecificacion(index, 'nombre', e.target.value)}
+                                                className="mac-input"
+                                                required
+                                            />
+                                            <input
+                                                type="text"
+                                                aria-label={`Detalle ${index + 1}`}
+                                                placeholder="Ej. 850 W"
+                                                value={spec.valor}
+                                                onChange={(e) => updateEspecificacion(index, 'valor', e.target.value)}
+                                                className="mac-input"
+                                                required
+                                            />
+                                            <button
+                                                type="button"
+                                                className="mac-icon-action"
+                                                onClick={() => removeEspecificacion(index)}
+                                                aria-label={`Eliminar característica ${index + 1}`}
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            {errors.especificaciones && (
+                                <div className="mac-field-error" style={{ marginTop: 8 }}>
+                                    Verifica que todas las especificaciones tengan nombre y valor.
+                                </div>
+                            )}
+                        </section>
+                    </div>
+
+                    {/* Right Column: Pricing, Stock, Categories & Shipping */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+                        {/* Pricing & Stock */}
+                        <section className="mac-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <h2 className="mac-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <DollarSign size={15.5} style={{ color: 'var(--mac-accent)' }} />
+                                Precios e inventario
+                            </h2>
+
+                            <div className="mac-form-grid">
+                                <label className="mac-field">
+                                    <span className="mac-label">Precio de venta (S/) *</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        required
+                                        value={data.precio}
+                                        onChange={(e) => setData('precio', e.target.value)}
+                                        className="mac-input"
+                                    />
+                                    {errors.precio && <span className="mac-field-error">{errors.precio}</span>}
+                                </label>
+
+                                <label className="mac-field">
+                                    <span className="mac-label">Costo de compra (S/) *</span>
+                                    <input
+                                        id="precio_compra"
+                                        type="number"
+                                        min="0"
+                                        step="0.0001"
+                                        required
+                                        value={data.precio_compra}
+                                        onChange={(e) => setData('precio_compra', e.target.value)}
+                                        className="mac-input"
+                                    />
+                                    {errors.precio_compra && <span className="mac-field-error">{errors.precio_compra}</span>}
+                                </label>
+                            </div>
+
+                            <label className="mac-field">
+                                <span className="mac-label">Stock físico disponible *</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    required
+                                    value={data.stock}
+                                    onChange={(e) => setData('stock', parseInt(e.target.value, 10) || 0)}
+                                    className="mac-input"
+                                />
+                                <span className="mac-field-hint">
+                                    Toda variación registra automáticamente un movimiento en el Kardex.
+                                </span>
+                                {errors.stock && <span className="mac-field-error">{errors.stock}</span>}
+                            </label>
+
+                            <div style={{ paddingTop: 8, borderTop: '1px solid var(--mac-divider)' }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontSize: 13, fontWeight: 550 }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={data.activo}
+                                        onChange={(e) => setData('activo', e.target.checked)}
+                                        style={{ accentColor: 'var(--mac-accent)', width: 16, height: 16 }}
+                                    />
+                                    <span>Producto visible y activo para venta</span>
+                                </label>
+                            </div>
+                        </section>
+
+                        {/* Categories */}
+                        <section className="mac-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <h2 className="mac-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <Layers size={15.5} style={{ color: 'var(--mac-accent)' }} />
+                                    Categorías
+                                </h2>
+                                {canCreateCategory && (
+                                    <button
+                                        type="button"
+                                        className="mac-btn mac-btn--ghost"
+                                        style={{ height: 26, padding: '0 8px', fontSize: 11.5, color: 'var(--mac-accent)' }}
+                                        onClick={() => setShowCatModal(true)}
+                                    >
+                                        <Plus size={12.5} /> Nueva categoría
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="mac-field">
+                                <span className="mac-label">1. Categoría principal</span>
+                                <div className="mac-select-wrap" style={{ width: '100%' }}>
+                                    <select
+                                        value={selectedMainCategory}
                                         onChange={(e) => {
                                             const val = e.target.value;
                                             setSelectedMainCategory(val);
-                                            if (val && !data.categorias.includes(parseInt(val))) {
-                                                setData('categorias', [...data.categorias, parseInt(val)]);
+                                            if (val && !data.categorias.includes(parseInt(val, 10))) {
+                                                setData('categorias', [...data.categorias, parseInt(val, 10)]);
                                             }
-                                        }} 
-                                        style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent' }}
+                                        }}
+                                        className="mac-select"
+                                        style={{ height: 36 }}
                                     >
-                                        <option value="">-- Seleccionar --</option>
-                                        {localCategorias.filter(c => !c.categoria_padre_id).map(cat => (
-                                            <option key={cat.id} value={cat.id}>{cat.nombre}</option>
-                                        ))}
+                                        <option value="">Seleccionar línea…</option>
+                                        {localCategorias
+                                            .filter((c) => !c.categoria_padre_id)
+                                            .map((cat) => (
+                                                <option key={cat.id} value={cat.id}>
+                                                    {cat.nombre}
+                                                </option>
+                                            ))}
                                     </select>
-                                </div>
-                                
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: 'var(--admin-text-muted)' }}>2. Subcategorías (Opcional)</label>
-                                    {selectedMainCategory ? (
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', maxHeight: '150px', overflowY: 'auto', padding: '5px' }}>
-                                            {localCategorias.filter(c => c.categoria_padre_id == selectedMainCategory).length > 0 ? (
-                                                localCategorias.filter(c => c.categoria_padre_id == selectedMainCategory).map(cat => (
-                                                    <label key={cat.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--admin-bg-body)', padding: '6px 12px', borderRadius: '20px', cursor: 'pointer', border: data.categorias.includes(cat.id) ? '1px solid #004797' : '1px solid var(--admin-border)' }}>
-                                                        <input 
-                                                            type="checkbox" 
-                                                            checked={data.categorias.includes(cat.id)}
-                                                            onChange={() => handleCategoryToggle(cat.id)}
-                                                            style={{ display: 'none' }}
-                                                        />
-                                                        <span style={{ fontSize: '12px', color: data.categorias.includes(cat.id) ? '#004797' : 'var(--admin-text-main)', fontWeight: data.categorias.includes(cat.id) ? 'bold' : 'normal' }}>{cat.nombre}</span>
-                                                    </label>
-                                                ))
-                                            ) : (
-                                                <span style={{ fontSize: '12px', color: 'var(--admin-text-muted)', fontStyle: 'italic' }}>No hay subcategorías</span>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <div style={{ padding: '10px', background: 'var(--admin-bg-body)', borderRadius: '8px', color: 'var(--admin-text-muted)', fontSize: '12px', textAlign: 'center' }}>Selecciona primero una principal</div>
-                                    )}
+                                    <span className="mac-select-chevron">
+                                        <ChevronDown size={13.5} />
+                                    </span>
                                 </div>
                             </div>
-                            
+
+                            <div className="mac-field">
+                                <span className="mac-label">2. Subcategorías</span>
+                                {selectedMainCategory ? (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                        {localCategorias.filter(
+                                            (c) => String(c.categoria_padre_id) === String(selectedMainCategory)
+                                        ).length > 0 ? (
+                                            localCategorias
+                                                .filter((c) => String(c.categoria_padre_id) === String(selectedMainCategory))
+                                                .map((cat) => {
+                                                    const active = data.categorias.includes(cat.id);
+                                                    return (
+                                                        <button
+                                                            key={cat.id}
+                                                            type="button"
+                                                            onClick={() => handleCategoryToggle(cat.id)}
+                                                            className={`mac-pos-cat ${active ? 'is-active' : ''}`}
+                                                            style={{ height: 27, fontSize: 11.5 }}
+                                                        >
+                                                            {cat.nombre}
+                                                        </button>
+                                                    );
+                                                })
+                                        ) : (
+                                            <span className="mac-field-hint">
+                                                Esta categoría no tiene subcategorías asociadas.
+                                            </span>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <span className="mac-field-hint">
+                                        Elige primero una categoría principal para ver sus subcategorías.
+                                    </span>
+                                )}
+                            </div>
+
                             {data.categorias.length > 0 && (
-                                <div style={{ marginTop: '15px', paddingTop: '10px', borderTop: '1px dashed var(--admin-border)' }}>
-                                    <span style={{ fontSize: '12px', color: 'var(--admin-text-muted)', display: 'block', marginBottom: '5px' }}>Seleccionadas:</span>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                                        {data.categorias.map(id => {
-                                            const c = localCategorias.find(cat => cat.id === id);
-                                            return c ? <span key={id} style={{ background: 'rgba(0, 71, 151, 0.1)', color: '#004797', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>{c.nombre} <button type="button" onClick={() => handleCategoryToggle(id)} style={{ background:'none',border:'none',color:'#004797',cursor:'pointer',marginLeft:'5px',padding:0 }}>×</button></span> : null;
+                                <div style={{ paddingTop: 10, borderTop: '1px solid var(--mac-divider)' }}>
+                                    <span className="mac-kv-label" style={{ marginBottom: 6 }}>
+                                        Asignadas actualmente:
+                                    </span>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                                        {data.categorias.map((id) => {
+                                            const c = localCategorias.find((cat) => cat.id === id);
+                                            if (!c) return null;
+                                            return (
+                                                <span
+                                                    key={id}
+                                                    className="mac-count-badge"
+                                                    style={{ gap: 5, paddingRight: 6 }}
+                                                >
+                                                    {c.nombre}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCategoryToggle(id)}
+                                                        style={{
+                                                            border: 0,
+                                                            background: 'transparent',
+                                                            color: 'inherit',
+                                                            cursor: 'pointer',
+                                                            padding: 0,
+                                                            lineHeight: 1,
+                                                        }}
+                                                        aria-label={`Quitar ${c.nombre}`}
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </span>
+                                            );
                                         })}
                                     </div>
                                 </div>
                             )}
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Estado</label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                                <input 
-                                    type="checkbox" 
-                                    checked={data.activo}
-                                    onChange={e => setData('activo', e.target.checked)}
-                                    style={{ width: '18px', height: '18px', accentColor: '#007BFF' }}
-                                />
-                                <span style={{ color: 'var(--admin-text-main)' }}>Producto Activo en Tienda</span>
-                            </label>
-                        </div>
-                    </div>
+                        </section>
 
-                    <div className="product-editor__actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', paddingTop: '20px', borderTop: '1px solid var(--admin-border)' }}>
-                        <Link href="/admin/products" style={{ padding: '10px 20px', borderRadius: '8px', color: 'var(--admin-text-main)', textDecoration: 'none', fontWeight: '500' }}>
-                            Cancelar
-                        </Link>
-                        <button 
-                            type="submit" 
-                            disabled={processing}
-                            style={{ background: '#007BFF', color: 'white', border: 'none', padding: '10px 24px', borderRadius: '8px', fontWeight: 'bold', cursor: processing ? 'not-allowed' : 'pointer', opacity: processing ? 0.7 : 1, boxShadow: '0 4px 10px rgba(0, 123, 255, 0.3)' }}
-                        >
-                            {processing ? 'Guardando...' : (isEditing ? 'Actualizar Producto' : 'Guardar Producto')}
-                        </button>
-                    </div>
-                </form>
-            </div>
-            </div>
+                        {/* Logistics & Dimensions */}
+                        <section className="mac-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <h2 className="mac-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <Truck size={15.5} style={{ color: 'var(--mac-accent)' }} />
+                                Logística y despacho
+                            </h2>
 
-            {/* Modal Nueva Categoria */}
-            {showCatModal && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-                    <div ref={categoryDialog} role="dialog" aria-modal="true" aria-label="Nueva categoría" style={{ background: 'white', padding: '30px', borderRadius: '12px', width: '100%', maxWidth: '400px' }}>
-                        <h2 style={{ margin: '0 0 20px 0', fontSize: '20px', fontWeight: 'bold', color: 'var(--admin-text-main)' }}>Nueva Categoría</h2>
-                        <form onSubmit={handleSaveNewCategory} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            {categoryError && <div className="panel-inline-error" role="alert">{categoryError}</div>}
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '13px' }}>Nombre</label>
-                                <input type="text" value={newCatNombre} onChange={e => setNewCatNombre(e.target.value)} style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #ccc' }} required />
+                            <div className="mac-form-grid">
+                                <label className="mac-field">
+                                    <span className="mac-label">Peso unitario (kg) *</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        required
+                                        value={data.peso_kg}
+                                        onChange={(e) => setData('peso_kg', parseFloat(e.target.value) || 0)}
+                                        className="mac-input"
+                                    />
+                                    {errors.peso_kg && <span className="mac-field-error">{errors.peso_kg}</span>}
+                                </label>
+
+                                <label className="mac-field">
+                                    <span className="mac-label">Largo (cm)</span>
+                                    <input
+                                        type="number"
+                                        min="0.01"
+                                        max="1000"
+                                        step="0.01"
+                                        value={data.shipping_length_cm}
+                                        onChange={(e) => setData('shipping_length_cm', e.target.value)}
+                                        className="mac-input"
+                                    />
+                                </label>
+
+                                <label className="mac-field">
+                                    <span className="mac-label">Ancho (cm)</span>
+                                    <input
+                                        type="number"
+                                        min="0.01"
+                                        max="1000"
+                                        step="0.01"
+                                        value={data.shipping_width_cm}
+                                        onChange={(e) => setData('shipping_width_cm', e.target.value)}
+                                        className="mac-input"
+                                    />
+                                </label>
+
+                                <label className="mac-field">
+                                    <span className="mac-label">Alto (cm)</span>
+                                    <input
+                                        type="number"
+                                        min="0.01"
+                                        max="1000"
+                                        step="0.01"
+                                        value={data.shipping_height_cm}
+                                        onChange={(e) => setData('shipping_height_cm', e.target.value)}
+                                        className="mac-input"
+                                    />
+                                </label>
                             </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '13px' }}>Categoría Padre (Opcional)</label>
-                                <select value={newCatPadreId} onChange={e => setNewCatPadreId(e.target.value)} style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #ccc' }}>
-                                    <option value="">Ninguna (Será Principal)</option>
-                                    {localCategorias.filter(c => !c.categoria_padre_id).map(c => (
-                                        <option key={c.id} value={c.id}>{c.nombre}</option>
-                                    ))}
-                                </select>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid var(--mac-divider)' }}>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={data.retiro_tienda}
+                                        onChange={(e) => setData('retiro_tienda', e.target.checked)}
+                                        style={{ accentColor: 'var(--mac-accent)', width: 15, height: 15 }}
+                                    />
+                                    <span>Permitir retiro en tienda física</span>
+                                </label>
+                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={data.envio_domicilio}
+                                        onChange={(e) => setData('envio_domicilio', e.target.checked)}
+                                        style={{ accentColor: 'var(--mac-accent)', width: 15, height: 15 }}
+                                    />
+                                    <span>Permitir envío a domicilio</span>
+                                </label>
                             </div>
-                            <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-                                <button type="button" onClick={() => setShowCatModal(false)} style={{ flex: 1, padding: '10px', borderRadius: '6px', border: '1px solid #ccc', background: 'transparent', cursor: 'pointer' }}>Cancelar</button>
-                                <button type="submit" disabled={isSavingCat} style={{ flex: 1, padding: '10px', borderRadius: '6px', border: 'none', background: '#004797', color: 'white', fontWeight: 'bold', cursor: 'pointer' }}>
-                                    {isSavingCat ? 'Guardando...' : 'Guardar'}
-                                </button>
-                            </div>
-                        </form>
+                        </section>
                     </div>
                 </div>
-            )}
+            </form>
+
+            {/* Modal Nueva Categoría */}
+            {showCatModal &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="mac-modal-backdrop"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget) setShowCatModal(false);
+                        }}
+                    >
+                        <div
+                            ref={categoryDialog}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Nueva categoría"
+                            className="mac-alert-dialog"
+                            style={{ maxWidth: 380, textAlign: 'left' }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                                <h2 className="mac-alert-title" style={{ margin: 0 }}>
+                                    Nueva categoría
+                                </h2>
+                                <button type="button" className="mac-icon-action" onClick={() => setShowCatModal(false)}>
+                                    <X size={15} />
+                                </button>
+                            </div>
+                            <form onSubmit={handleSaveNewCategory} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                {categoryError && <div className="mac-field-error" role="alert">{categoryError}</div>}
+                                <label className="mac-field">
+                                    <span className="mac-label">Nombre *</span>
+                                    <input
+                                        type="text"
+                                        value={newCatNombre}
+                                        onChange={(e) => setNewCatNombre(e.target.value)}
+                                        className="mac-input"
+                                        placeholder="Ej. Herramientas eléctricas"
+                                        required
+                                    />
+                                </label>
+                                <div className="mac-field">
+                                    <span className="mac-label">Categoría padre (opcional)</span>
+                                    <div className="mac-select-wrap" style={{ width: '100%' }}>
+                                        <select
+                                            value={newCatPadreId}
+                                            onChange={(e) => setNewCatPadreId(e.target.value)}
+                                            className="mac-select"
+                                        >
+                                            <option value="">Ninguna (categoría principal)</option>
+                                            {localCategorias
+                                                .filter((c) => !c.categoria_padre_id)
+                                                .map((c) => (
+                                                    <option key={c.id} value={c.id}>
+                                                        {c.nombre}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                        <span className="mac-select-chevron">
+                                            <ChevronDown size={13.5} />
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="mac-alert-actions" style={{ marginTop: 6 }}>
+                                    <button type="button" onClick={() => setShowCatModal(false)} className="mac-btn">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit" disabled={isSavingCat} className="mac-btn mac-btn--primary">
+                                        {isSavingCat ? 'Guardando…' : 'Crear categoría'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>,
+                    document.body
+                )}
+
+            {/* Modal Nueva Marca */}
+            {showBrandModal &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="mac-modal-backdrop"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget) setShowBrandModal(false);
+                        }}
+                    >
+                        <div
+                            ref={brandDialog}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Nueva marca"
+                            className="mac-alert-dialog"
+                            style={{ maxWidth: 360, textAlign: 'left' }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                                <h2 className="mac-alert-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
+                                    <Tag size={15} style={{ color: 'var(--mac-accent)' }} />
+                                    Registrar nueva marca
+                                </h2>
+                                <button type="button" className="mac-icon-action" onClick={() => setShowBrandModal(false)}>
+                                    <X size={15} />
+                                </button>
+                            </div>
+                            <form onSubmit={handleSaveNewBrand} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                {brandError && <div className="mac-field-error" role="alert">{brandError}</div>}
+                                <label className="mac-field">
+                                    <span className="mac-label">Nombre de la marca *</span>
+                                    <input
+                                        type="text"
+                                        value={newBrandNombre}
+                                        onChange={(e) => setNewBrandNombre(e.target.value)}
+                                        className="mac-input"
+                                        placeholder="Ej. Bosch, Makita, DeWalt…"
+                                        autoFocus
+                                        required
+                                    />
+                                </label>
+                                <div className="mac-alert-actions" style={{ marginTop: 6 }}>
+                                    <button type="button" onClick={() => setShowBrandModal(false)} className="mac-btn">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit" disabled={isSavingBrand} className="mac-btn mac-btn--primary">
+                                        {isSavingBrand ? 'Guardando…' : 'Crear marca'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>,
+                    document.body
+                )}
         </AdminLayout>
     );
 }

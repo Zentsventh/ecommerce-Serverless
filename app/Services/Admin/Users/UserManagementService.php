@@ -12,10 +12,24 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Database\Eloquent\Builder;
 
 class UserManagementService
 {
     public function getCustomers(array $filters): LengthAwarePaginator
+    {
+        $requestedPerPage = (int) ($filters['per_page'] ?? 20);
+        $perPage = in_array($requestedPerPage, [10, 20, 50], true) ? $requestedPerPage : 20;
+
+        return $this->customerQuery($filters)
+            ->withSum(['pedidos as total_gastado' => fn ($q) => $q->whereIn('estado', ['pagado', 'procesando', 'enviado', 'completado'])], 'total')
+            ->orderBy('id', 'desc')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /** @return Builder<Usuario> */
+    public function customerQuery(array $filters): Builder
     {
         $query = Usuario::customers()->with('roles');
 
@@ -43,12 +57,7 @@ class UserManagementService
             };
         }
 
-        return $query
-            ->withCount('pedidos')
-            ->withSum(['pedidos as total_gastado' => fn ($q) => $q->whereIn('estado', ['pagado', 'procesando', 'enviado', 'completado'])], 'total')
-            ->orderBy('id', 'desc')
-            ->paginate(12)
-            ->withQueryString();
+        return $query->withCount('pedidos');
     }
 
     public function getCustomerStats(): array

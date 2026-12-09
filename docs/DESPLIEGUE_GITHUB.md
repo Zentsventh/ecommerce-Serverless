@@ -44,7 +44,7 @@ Después de enviar cambios a `main` y ver `Checks` completado correctamente:
 2. En **Pull or Deploy**, pulsa **Update from Remote**.
 3. Cuando termine, pulsa **Deploy HEAD Commit**.
 
-El despliegue copia el código sin sobrescribir `.env` ni `storage`, instala dependencias de producción, compila los recursos frontend y genera las cachés de Laravel. No ejecuta migraciones ni seeders. Revisa el resultado y el registro de despliegue de cPanel si alguna tarea falla.
+El despliegue copia el código y los recursos frontend incluidos en el commit sin sobrescribir `.env` ni `storage`, instala dependencias de producción y genera las cachés de Laravel. No compila el frontend ni ejecuta migraciones o seeders. Ejecuta `npm run build`, incluye el manifiesto y todos los archivos que referencia en el commit y ejecuta `node scripts/check-build-assets.mjs` antes de subirlo. Revisa el resultado y el registro de despliegue de cPanel si alguna tarea falla.
 
 ## Procesamiento del chatbot en cPanel
 
@@ -53,16 +53,28 @@ El chat web ejecuta la generación de respuesta después de enviar el acuse HTTP
 Las respuestas automáticas de WhatsApp sí usan la cola. En **cPanel → Cron Jobs**, configura una tarea cada minuto con el comando siguiente, ajustando la ruta de PHP y la carpeta según tu cuenta:
 
 ```text
-/opt/cpanel/ea-php83/root/usr/bin/php /home/zentdev/ferreteria-kimora-app/artisan queue:work database --queue=default,chatbot --stop-when-empty --max-time=50 --tries=1 --timeout=100 >> /home/zentdev/ferreteria-kimora-app/storage/logs/chatbot-worker.log 2>&1
+/opt/cpanel/ea-php83/root/usr/bin/php /home/zentdev/ferreteria-kimora-app/artisan queue:work database --queue=default --stop-when-empty --max-time=50 --tries=2 --timeout=100 >> /home/zentdev/ferreteria-kimora-app/storage/logs/whatsapp-worker.log 2>&1
 ```
 
-El cron puede añadir hasta un minuto de espera a WhatsApp. Para una respuesta casi inmediata por ese canal hace falta un trabajador persistente administrado por el hosting. En local, deja abierto `npm run chatbot:worker` mientras pruebas.
+El cron puede añadir hasta un minuto de espera a WhatsApp. Para una respuesta casi inmediata por ese canal hace falta un trabajador persistente administrado por el hosting. En local, `npm start` inicia el trabajador predeterminado y el de indexación.
+
+Para la indexación de conocimiento, configura otro trabajador con la conexión `chatbot`, que tiene un plazo de reserva compatible con trabajos de hasta 900 segundos. No consumas esa cola mediante la conexión `database`, cuyo plazo es más corto:
+
+```text
+/opt/cpanel/ea-php83/root/usr/bin/php /home/zentdev/ferreteria-kimora-app/artisan queue:work chatbot --queue=chatbot --stop-when-empty --max-time=50 --tries=3 --timeout=900 >> /home/zentdev/ferreteria-kimora-app/storage/logs/chatbot-worker.log 2>&1
+```
+
+Los mensajes entrantes se guardan al recibir el webhook; la respuesta del bot y la descarga de archivos se encolan en la conexión `database`, cola `default`, incluso si la conexión predeterminada es `sync`. Mantén el cron anterior activo y verifica periódicamente `failed_jobs`. Ejecuta también `php artisan schedule:run` cada minuto para reservas, conciliación, notificaciones y la cola de tienda.
+
+Antes de habilitar cobros, verifica que las credenciales y `NIUBIZ_ENV=production` correspondan al comercio real. Si la aplicación está en producción y Niubiz sigue en sandbox, la creación de pagos queda bloqueada. `NIUBIZ_ALLOW_SANDBOX_IN_PRODUCTION=true` permite pruebas explícitas en un entorno de producción controlado; no habilita cobros reales.
 
 ## Base de datos y seguridad
 
 Antes de aplicar migraciones en producción, revisa las migraciones y crea un respaldo verificable de la base de datos. Algunas migraciones de limpieza eliminan tablas o columnas antiguas. Aplícalas solo cuando hayas confirmado el respaldo y el esquema destino. No ejecutes seeders de demostración en producción.
 
-Los archivos `.env`, `.env.production`, respaldos SQL, `vendor`, `node_modules` y builds locales no deben subirse desde el equipo. cPanel instala `vendor` y genera `public/build` durante el despliegue.
+Las migraciones de limpieza conservan las tablas y relaciones antiguas si encuentran información, y registran una advertencia en el log; pueden quedar marcadas como ejecutadas sin retirar esos datos. Revisa el log y prepara una migración de datos y una limpieza explícita después de verificar el respaldo. La migración de asignación omnicanal se detiene si existen conversaciones duplicadas en la cola: revisa esos registros antes de reintentar.
+
+Los archivos `.env`, `.env.production`, respaldos SQL, `vendor` y `node_modules` no deben subirse desde el equipo. El despliegue actual sí requiere que el commit incluya el build de `public/build` generado y verificado previamente.
 
 ## Referencias de cPanel
 

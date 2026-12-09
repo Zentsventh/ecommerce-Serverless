@@ -60,7 +60,7 @@ export default function GlobalSearch() {
                     }}
                 />
                 {loading && (
-                    <div style={{ position: 'absolute', right: '12px', width: '14px', height: '14px', border: '2px solid transparent', borderTopColor: '#8a2be2', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                    <div style={{ position: 'absolute', right: '12px', width: '14px', height: '14px', border: '2px solid transparent', borderTopColor: '#004797', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
                 )}
             </div>
 

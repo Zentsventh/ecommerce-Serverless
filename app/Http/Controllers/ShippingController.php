@@ -24,6 +24,8 @@ class ShippingController extends Controller
 
         $cart = session()->get('cart', []);
 
+        if ($cart) \App\Services\Shipping\PickupService::validateCart($cart, 'domicilio');
+
         $result = $this->shippingCalculationService->calculateCost($cart, $request->input('address', []));
 
         return response()->json($result);

@@ -12,6 +12,7 @@ export function descriptionToPlainText(value = '') {
     }
 
     let text = source
+        .replace(/\u00a0/g, ' ')
         .replace(/>\s+</g, '><')
         .replace(/<\s*br\s*\/?\s*>/gi, ' ')
         .replace(/<\s*li\b[^>]*>/gi, '• ')

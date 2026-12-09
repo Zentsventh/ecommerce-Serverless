@@ -1,43 +1,33 @@
+import { optimizedAsset } from '../../utils/productImages';
 import '../../../css/home/brand-stories.css';
 import React, { useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 
-function BrandStoryItem({ marca, isSelected, onClick }) {
+function BrandPlateItem({ marca, isSelected, onClick }) {
     const [imgFailed, setImgFailed] = useState(false);
-    const initial = marca.nombre.trim().slice(0, 3).toUpperCase() || 'M';
     const imgSrc = marca.logo_url || null;
 
     return (
-        <div
-            className={`efe-story-item ${isSelected ? 'is-selected' : ''}`}
+        <button
+            type="button"
+            className={`efe-brand-plate ${isSelected ? 'is-selected' : ''}`}
             onClick={onClick}
-            title={marca.nombre}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onClick();
-                }
-            }}
+            title={`Filtrar por ${marca.nombre}`}
+            aria-pressed={isSelected}
         >
-            <div className="efe-story-ring">
-                {imgSrc && !imgFailed ? (
-                    <img
-                        src={imgSrc}
-                        alt={marca.nombre}
-                        className="efe-story-logo"
-                        loading="lazy"
-                        onError={() => setImgFailed(true)}
-                    />
-                ) : (
-                    <div className="efe-story-fallback-img" style={{ fontSize: '13px', fontWeight: 800, color: '#004797' }}>
-                        {initial}
-                    </div>
-                )}
-            </div>
-            <span className="efe-story-name">{marca.nombre}</span>
-        </div>
+            {imgSrc && !imgFailed ? (
+                <img
+                    src={optimizedAsset(imgSrc)}
+                    decoding="async"
+                    alt={marca.nombre}
+                    className="efe-brand-plate-logo"
+                    loading="lazy"
+                    onError={() => setImgFailed(true)}
+                />
+            ) : (
+                <span className="efe-brand-plate-wordmark">{marca.nombre}</span>
+            )}
+        </button>
     );
 }
 
@@ -48,14 +38,16 @@ export default function BrandStories({ marcas = [], currentMarca = '' }) {
 
     const scroll = (direction) => {
         if (scrollRef.current) {
-            const { current } = scrollRef;
-            const scrollAmount = 320;
-            current.scrollBy({ left: direction === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
+            scrollRef.current.scrollBy({
+                left: direction === 'left' ? -300 : 300,
+                behavior: 'smooth',
+            });
         }
     };
 
     const handleMarcaClick = (nombreMarca) => {
-        const newMarca = currentMarca.toLowerCase() === nombreMarca.toLowerCase() ? '' : nombreMarca;
+        const newMarca =
+            currentMarca.toLowerCase() === nombreMarca.toLowerCase() ? '' : nombreMarca;
         const currentUrl = new URL(window.location.href);
         if (newMarca) {
             currentUrl.searchParams.set('marca', newMarca);
@@ -69,27 +61,38 @@ export default function BrandStories({ marcas = [], currentMarca = '' }) {
     };
 
     return (
-        <section className="efe-brand-stories-section" aria-label="Marcas destacadas">
+        <section className="efe-brand-stories-section" aria-label="Filtrar por marca">
             <div className="efe-brand-stories-header">
-                <h3 className="efe-brand-stories-title">Marcas de la categoría</h3>
+                <h3 className="efe-brand-stories-title">Marcas disponibles</h3>
+                {currentMarca && (
+                    <button
+                        type="button"
+                        className="efe-brand-clear-btn"
+                        onClick={() => handleMarcaClick(currentMarca)}
+                    >
+                        Ver todas las marcas
+                    </button>
+                )}
             </div>
+
             <div className="efe-brand-stories-carousel-container">
                 <button
                     type="button"
                     className="efe-carousel-btn efe-carousel-left"
                     onClick={() => scroll('left')}
-                    aria-label="Ver marcas anteriores"
+                    aria-label="Marcas anteriores"
                 >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="15 18 9 12 15 6"></polyline>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="15 18 9 12 15 6" />
                     </svg>
                 </button>
 
                 <div className="efe-brand-stories-wrapper" ref={scrollRef}>
                     {marcas.map((marca, idx) => {
-                        const isSelected = currentMarca.toLowerCase() === marca.nombre.toLowerCase();
+                        const isSelected =
+                            currentMarca.toLowerCase() === marca.nombre.toLowerCase();
                         return (
-                            <BrandStoryItem
+                            <BrandPlateItem
                                 key={marca.id || marca.nombre || idx}
                                 marca={marca}
                                 isSelected={isSelected}
@@ -103,10 +106,10 @@ export default function BrandStories({ marcas = [], currentMarca = '' }) {
                     type="button"
                     className="efe-carousel-btn efe-carousel-right"
                     onClick={() => scroll('right')}
-                    aria-label="Ver marcas siguientes"
+                    aria-label="Marcas siguientes"
                 >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="9 18 15 12 9 6"></polyline>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="9 18 15 12 9 6" />
                     </svg>
                 </button>
             </div>

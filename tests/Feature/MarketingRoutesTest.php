@@ -29,42 +29,19 @@ class MarketingRoutesTest extends TestCase
         $this->actingAs($user, 'admin');
     }
 
-    public function test_banner_can_be_created_toggled_and_removed(): void
+    public function test_banner_admin_routes_are_retired(): void
     {
-        Storage::fake('public');
-
-        $this->get('/admin/banners')->assertOk();
-        $this->post('/admin/banners', [
-            'titulo' => 'Oferta de prueba',
-            'posicion' => 'hero',
-            'imagen' => UploadedFile::fake()->image('banner.jpg'),
-        ])->assertSessionHasNoErrors();
-
-        $banner = DB::table('banners')->where('titulo', 'Oferta de prueba')->first();
-        $this->assertNotNull($banner);
-        $this->assertStringStartsWith('/storage/banners/', $banner->imagen_url);
-        Storage::disk('public')->assertExists(substr($banner->imagen_url, strlen('/storage/')));
-
-        $this->post('/admin/banners/'.$banner->id, ['activo' => '0'])->assertSessionHasNoErrors();
-        $this->assertSame(0, (int) DB::table('banners')->where('id', $banner->id)->value('activo'));
-        $this->delete('/admin/banners/'.$banner->id)->assertSessionHasNoErrors();
-        $this->assertDatabaseMissing('banners', ['id' => $banner->id]);
+        $this->get('/admin/banners')->assertNotFound();
+        $this->post('/admin/banners', [])->assertNotFound();
+        $this->delete('/admin/banners/1')->assertNotFound();
     }
 
-    public function test_coupon_can_be_created_edited_and_removed(): void
+    public function test_coupon_admin_routes_are_retired(): void
     {
-        $this->get('/admin/cupones')->assertOk();
-        $this->post('/admin/cupones', [
-            'codigo' => 'PRUEBA10', 'tipo' => 'porcentaje', 'valor' => 10,
-        ])->assertSessionHasNoErrors();
-
-        $couponId = DB::table('cupones')->where('codigo', 'PRUEBA10')->value('id');
-        $this->assertNotNull($couponId);
-        $this->put('/admin/cupones/'.$couponId, [
-            'codigo' => 'PRUEBA20', 'tipo' => 'porcentaje', 'valor' => 20,
-        ])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('cupones', ['id' => $couponId, 'codigo' => 'PRUEBA20']);
-        $this->delete('/admin/cupones/'.$couponId)->assertSessionHasNoErrors();
-        $this->assertDatabaseMissing('cupones', ['id' => $couponId]);
+        $this->get('/admin/cupones')->assertNotFound();
+        $this->post('/admin/cupones', [])->assertNotFound();
+        $this->put('/admin/cupones/1', [])->assertNotFound();
+        $this->delete('/admin/cupones/1')->assertNotFound();
     }
+
 }

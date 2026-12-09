@@ -135,13 +135,19 @@
         <div class="divider"></div>
 
         <table class="total-section">
+            @if($venta->descuento > 0)
+            <tr>
+                <td class="text-right bold">DESCUENTO:</td>
+                <td class="text-right">- S/ {{ number_format($venta->descuento, 2) }}</td>
+            </tr>
+            @endif
             <tr>
                 <td class="text-right bold" style="width: 60%">SUBTOTAL:</td>
                 <td class="text-right">S/ {{ number_format($venta->subtotal, 2) }}</td>
             </tr>
             @if($venta->igv > 0)
             <tr>
-                <td class="text-right bold">IGV (18%):</td>
+                <td class="text-right bold">IGV ({{ $igvPorcentaje }}%):</td>
                 <td class="text-right">S/ {{ number_format($venta->igv, 2) }}</td>
             </tr>
             @endif

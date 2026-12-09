@@ -5,6 +5,10 @@
 /* Import self‑hosted fonts */
 @import "./home/fonts.css";
 
+@theme {
+    --font-sans: 'Manrope Variable', system-ui, sans-serif;
+}
+
 /* Loading fallback style */
 .loading {
   display: flex;
@@ -30,13 +34,18 @@
     }
 
     html {
+        color-scheme: light;
         scroll-behavior: smooth;
     }
 
     body {
-        font-family: 'Inter', sans-serif;
+        font-family: 'Manrope Variable', system-ui, sans-serif;
         background-color: var(--color-bg-light);
         color: var(--color-text-main);
+    }
+
+    button, input, select, textarea {
+        font-family: inherit;
     }
 }
 
@@ -182,7 +191,7 @@
   height: 100%;
 }
 .spinner-circle {
-  stroke: var(--color-primary, #3b82f6); /* azul premium */
+  stroke: var(--color-primary, #004797);
   stroke-linecap: round;
   animation: dash 1.5s ease-in-out infinite;
 }

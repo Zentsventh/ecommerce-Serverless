@@ -5,28 +5,14 @@ declare(strict_types=1);
 namespace App\Services\Admin\Product;
 
 use Illuminate\Http\UploadedFile;
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class ImageUploadService
 {
-    public function __construct(
-        private readonly ImageManager $manager = new ImageManager(new Driver())
-    ) {}
-
-    public function uploadProductImage(UploadedFile $imageFile): string
+    public function uploadProductImage(UploadedFile $imageFile, int $productId, string $name): string
     {
-        $filename = Str::uuid() . '.webp';
-        $image = $this->manager->read($imageFile->getPathname());
-        $encoded = $image->toWebp(80);
-        
-        // Product photos are public storefront assets, independent from the
-        // private default disk used for sensitive application files.
-        Storage::disk('public')->put('productos/' . $filename, $encoded->toString());
-        
-        return 'productos/' . $filename;
+        return app(\App\Services\Media\OptimizedImageService::class)
+            ->store($imageFile, 'productos/'.$productId, $name);
     }
     
     public function formatExistingImageUrl(string $imageUrl): string
@@ -80,7 +66,9 @@ class ImageUploadService
         }
 
         try {
-            $public->writeStream($path, $stream);
+            if (!$public->writeStream($path, $stream)) {
+                throw new \RuntimeException('No se pudo recuperar la imagen anterior.');
+            }
         } finally {
             fclose($stream);
         }

@@ -1,353 +1,1197 @@
-import React, { useState } from 'react';
-import { Head, Link, useForm, router } from '@inertiajs/react';
+import { productImageProps } from '../../../utils/productImages';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
 import AdminLayout from '../../../Layouts/AdminLayout';
+import { canAccess } from '../../../Components/Admin/navigation';
 import { useConfirm } from '@/Contexts/ConfirmContext';
-import { Package, Plus, Search, Filter, Image as ImageIcon, Eye, Edit, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
+import '../../../../css/admin/products-catalog.css';
+import {
+    ArrowDown,
+    ArrowUp,
+    Check,
+    Boxes,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    ChevronsUpDown,
+    CircleCheck,
+    Copy,
+    Download,
+    Eye,
+    Home,
+    Image as ImageIcon,
+    Layers,
+    LayoutGrid,
+    List,
+    Maximize2,
+    MoreHorizontal,
+    Package,
+    Pencil,
+    Plus,
+    RotateCcw,
+    Search,
+    Tag,
+    Trash2,
+    X,
+} from 'lucide-react';
 
-export default function Index({ productos, categorias, marcas, filters }) {
+const formatCurrency = (value) =>
+    Number(value || 0).toLocaleString('es-PE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+
+const resolveImageUrl = (path) => {
+    if (!path || typeof path !== 'string') return '';
+    if (/^https?:\/\//i.test(path) || path.startsWith('/')) return path;
+    if (path.startsWith('storage/')) return `/${path}`;
+    return `/storage/${path}`;
+};
+
+function ProductThumb({ product, onQuickLook }) {
+    const [failed, setFailed] = useState(false);
+    const firstUrl = product.imagenes?.[0]?.url ? resolveImageUrl(product.imagenes[0].url) : '';
+
+    if (!firstUrl || failed) {
+        return (
+            <button
+                type="button"
+                className="mac-thumb mac-thumb--empty"
+                onClick={onQuickLook}
+                title="Vista rápida (Espacio)"
+                aria-label={`Vista rápida de ${product.nombre}`}
+            >
+                <ImageIcon size={15} strokeWidth={1.7} />
+            </button>
+        );
+    }
+
+    return (
+        <button
+            type="button"
+            className="mac-thumb"
+            onClick={onQuickLook}
+            title="Vista rápida (Espacio)"
+            aria-label={`Vista rápida de ${product.nombre}`}
+        >
+            <img
+                {...productImageProps(firstUrl, 320, '64px')}
+                alt={product.nombre}
+                loading="lazy"
+                onError={() => setFailed(true)}
+            />
+        </button>
+    );
+}
+
+function QuickLookModal({ product, onClose, canEdit }) {
+    const [activeImg, setActiveImg] = useState(0);
+    const [failedMap, setFailedMap] = useState({});
+
+    useEffect(() => {
+        setActiveImg(0);
+        setFailedMap({});
+    }, [product?.id]);
+
+    useEffect(() => {
+        if (!product) return;
+        const onKey = (e) => {
+            if (e.key === 'Escape' || e.key === ' ') {
+                e.preventDefault();
+                onClose();
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [product, onClose]);
+
+    if (!product || typeof document === 'undefined') return null;
+
+    const images = product.imagenes || [];
+    const currentSrc = images[activeImg]?.url ? resolveImageUrl(images[activeImg].url) : '';
+    const variante = product.variantes?.[0];
+    const price = Number(variante?.precio || 0);
+    const totalStock = Number(product.stock_fisico ?? (product.variantes || []).reduce((sum, v) => sum + Number(v.stock || 0), 0));
+    const reservedStock = Number(product.stock_reservado || 0);
+    const availableStock = Number(product.stock_disponible ?? Math.max(0, totalStock - reservedStock));
+    const threshold = Math.max(Number(product.stock_minimo || 0), Number(product.stock_seguridad || 0));
+    const stockTone = availableStock <= 0 ? 'danger' : threshold > 0 && availableStock <= threshold ? 'warn' : 'ok';
+    const categories = (product.categorias || [])
+        .slice()
+        .sort((a, b) => (a.categoria_padre_id === null ? -1 : b.categoria_padre_id === null ? 1 : 0));
+
+    return createPortal(
+        <div
+            className="mac-modal-backdrop"
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget) onClose();
+            }}
+        >
+            <div
+                className="mac-quicklook"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Vista rápida: ${product.nombre}`}
+            >
+                <header className="mac-quicklook-bar">
+                    <div className="mac-window-dots">
+                        <button
+                            type="button"
+                            className="mac-window-dot mac-window-dot--close"
+                            onClick={onClose}
+                            aria-label="Cerrar"
+                        />
+                        <span className="mac-window-dot mac-window-dot--inert" aria-hidden="true" />
+                        <span className="mac-window-dot mac-window-dot--inert" aria-hidden="true" />
+                    </div>
+                    <span className="mac-quicklook-title">
+                        {product.sku_base || `#${product.id}`}
+                    </span>
+                    <button
+                        type="button"
+                        className="mac-icon-action"
+                        onClick={onClose}
+                        aria-label="Cerrar"
+                    >
+                        <X size={15} />
+                    </button>
+                </header>
+
+                <div className="mac-quicklook-body">
+                    <div className="mac-quicklook-stage">
+                        <div className="mac-quicklook-preview">
+                            {currentSrc && !failedMap[activeImg] ? (
+                                <img
+                                    src={currentSrc}
+                                    alt={product.nombre}
+                                    onError={() =>
+                                        setFailedMap((prev) => ({ ...prev, [activeImg]: true }))
+                                    }
+                                />
+                            ) : (
+                                <Package size={36} strokeWidth={1.4} style={{ color: '#9ca3af' }} />
+                            )}
+                        </div>
+
+                        {images.length > 1 && (
+                            <div className="mac-quicklook-thumbs">
+                                {images.map((img, idx) => (
+                                    <button
+                                        key={img.id || idx}
+                                        type="button"
+                                        className={`mac-quicklook-thumb ${idx === activeImg ? 'is-active' : ''}`}
+                                        onClick={() => setActiveImg(idx)}
+                                        aria-label={`Imagen ${idx + 1}`}
+                                    >
+                                        <img src={resolveImageUrl(img.url)} alt="" />
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="mac-quicklook-info">
+                        <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                                <span className={`mac-status ${product.activo ? 'mac-status--ok' : 'mac-status--neutral'}`}>
+                                    <span className="mac-dot" />
+                                    {product.activo ? 'Activo' : 'Inactivo'}
+                                </span>
+                                <span className={`mac-status mac-status--${stockTone}`}>
+                                    <span className="mac-dot" />
+                                    {availableStock <= 0
+                                        ? 'Agotado'
+                                        : threshold > 0 && availableStock <= threshold
+                                          ? `Stock bajo (${availableStock} disponibles)`
+                                          : `${availableStock} disponibles`}
+                                </span>
+                            </div>
+                            <h2 className="mac-quicklook-heading">{product.nombre}</h2>
+                        </div>
+
+                        <div className="mac-quicklook-grid">
+                            <div className="mac-kv">
+                                <span className="mac-kv-label">Precio</span>
+                                <span className="mac-kv-value">S/ {formatCurrency(price)}</span>
+                            </div>
+                            <div className="mac-kv">
+                                <span className="mac-kv-label">SKU</span>
+                                <span className="mac-kv-value" style={{ fontFamily: 'var(--mac-mono)', fontSize: 12 }}>
+                                    {product.sku_base || '—'}
+                                </span>
+                            </div>
+                            <div className="mac-kv">
+                                <span className="mac-kv-label">Marca</span>
+                                <span className="mac-kv-value">{product.marca?.nombre || '—'}</span>
+                            </div>
+                            <div className="mac-kv">
+                                <span className="mac-kv-label">Categoría</span>
+                                <span className="mac-kv-value">{categories[0]?.nombre || '—'}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <footer className="mac-quicklook-footer">
+                    <span style={{ fontSize: 11.5, color: 'var(--mac-text-tertiary)' }}>
+                        ID #{product.id}
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                        <Link
+                            href={`/admin/products/${product.id}`}
+                            className="mac-btn"
+                            onClick={onClose}
+                        >
+                            <Eye size={14} />
+                            Ver ficha
+                        </Link>
+                        {canEdit && (
+                            <Link
+                                href={`/admin/products/${product.id}/edit`}
+                                className="mac-btn mac-btn--primary"
+                                onClick={onClose}
+                            >
+                                <Pencil size={14} />
+                                Editar
+                            </Link>
+                        )}
+                    </div>
+                </footer>
+            </div>
+        </div>,
+        document.body
+    );
+}
+
+export default function Index({ productos, categorias, marcas, resumen = {}, filters }) {
     const confirmDialog = useConfirm();
+    const user = usePage().props.auth?.user;
+
+    const canCreate = canAccess(user, 'crear_producto');
+    const canEdit = canAccess(user, 'editar_producto');
+    const canDelete = canAccess(user, 'eliminar_producto');
 
     const { delete: destroy } = useForm();
     const [search, setSearch] = useState(filters?.search || '');
     const [categoriaId, setCategoriaId] = useState(filters?.categoria_id || '');
     const [marcaId, setMarcaId] = useState(filters?.marca_id || '');
+    const [estado, setEstado] = useState(filters?.estado || '');
+    const [perPage, setPerPage] = useState(String(filters?.per_page || 10));
+    const [selectedId, setSelectedId] = useState(null);
+    const [copiedId, setCopiedId] = useState(null);
+    const [quickLookProduct, setQuickLookProduct] = useState(null);
+    const [contextMenu, setContextMenu] = useState(null);
+    const [view, setView] = useState('grid');
+
+    const searchInputRef = useRef(null);
+    const menuRef = useRef(null);
+    const skipFirstDebounce = useRef(true);
+
+    const rows = productos?.data || [];
+
+    const applyQuery = useCallback((nextParams, replace = false) => {
+        const cleaned = Object.fromEntries(
+            Object.entries({ per_page: perPage, ...nextParams }).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+        );
+        router.get('/admin/products', cleaned, {
+            preserveState: true,
+            preserveScroll: true,
+            replace,
+        });
+    }, [perPage]);
+
+    useEffect(() => {
+        if (skipFirstDebounce.current) {
+            skipFirstDebounce.current = false;
+            return;
+        }
+        if (search === (filters?.search || '')) return;
+
+        const timer = setTimeout(() => {
+            applyQuery(
+                {
+                    search,
+                    categoria_id: categoriaId,
+                    marca_id: marcaId,
+                    estado,
+                    sort: filters?.sort,
+                    direction: filters?.direction,
+                    per_page: perPage,
+                },
+                true
+            );
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [search, categoriaId, marcaId, estado, filters?.search, filters?.sort, filters?.direction, applyQuery]);
 
     const handleFilterChange = (field, value) => {
-        let newFilters = { search, categoria_id: categoriaId, marca_id: marcaId, sort: filters?.sort, direction: filters?.direction };
-        newFilters[field] = value;
-        
-        // UX: Si cambiamos la categoría, reseteamos la marca para evitar combinaciones inválidas
+        const next = {
+            search,
+            categoria_id: categoriaId,
+            marca_id: marcaId,
+            estado,
+            sort: filters?.sort,
+            direction: filters?.direction,
+            per_page: perPage,
+            [field]: value,
+        };
         if (field === 'categoria_id') {
-            newFilters.marca_id = '';
+            next.marca_id = '';
             setMarcaId('');
         }
-        
-        router.get('/admin/products', newFilters, { preserveState: true });
+        applyQuery(next);
     };
 
-    const handleSearch = (e) => {
-        e.preventDefault();
-        router.get('/admin/products', { search, categoria_id: categoriaId, marca_id: marcaId, sort: filters?.sort, direction: filters?.direction }, { preserveState: true });
+    const handleTabChange = (nextEstado) => {
+        setEstado(nextEstado);
+        applyQuery({
+            search,
+            categoria_id: categoriaId,
+            marca_id: marcaId,
+            estado: nextEstado,
+            sort: filters?.sort,
+            direction: filters?.direction,
+            per_page: perPage,
+        });
+    };
+
+    const handleResetFilters = () => {
+        setSearch('');
+        setCategoriaId('');
+        setMarcaId('');
+        setEstado('');
+        setPerPage('10');
+        router.get('/admin/products', { per_page: 10 }, { preserveState: true, preserveScroll: true });
     };
 
     const handleSort = (field) => {
         const direction = filters?.sort === field && filters?.direction === 'asc' ? 'desc' : 'asc';
-        router.get('/admin/products', { search, categoria_id: categoriaId, marca_id: marcaId, sort: field, direction }, { preserveState: true });
+        applyQuery({
+            search,
+            categoria_id: categoriaId,
+            marca_id: marcaId,
+            estado,
+            sort: field,
+            direction,
+            per_page: perPage,
+        });
     };
 
-    const getSortIndicator = (field) => {
-        if (filters?.sort !== field) return <ChevronDown size={14} style={{ opacity: 0.3 }} />;
-        return filters?.direction === 'asc' ? <ChevronUp size={14} style={{ color: '#004797' }} /> : <ChevronDown size={14} style={{ color: '#004797' }} />;
-    };
-
-    const handleDelete = async (id) => {
-        if (await confirmDialog('¿Estás seguro de que quieres eliminar este producto?')) {
-            destroy(`/admin/products/${id}`);
+    const renderSortIcon = (field) => {
+        if (filters?.sort !== field) {
+            return <ChevronsUpDown size={12} strokeWidth={1.7} style={{ opacity: 0.45 }} />;
         }
+        return filters?.direction === 'asc' ? (
+            <ArrowUp size={12} strokeWidth={2} style={{ color: 'var(--mac-accent)' }} />
+        ) : (
+            <ArrowDown size={12} strokeWidth={2} style={{ color: 'var(--mac-accent)' }} />
+        );
+    };
+
+    const handleCopySku = useCallback((product, e) => {
+        if (e) e.stopPropagation();
+        if (!product?.sku_base || !navigator?.clipboard) return;
+        navigator.clipboard.writeText(product.sku_base);
+        setCopiedId(product.id);
+        setTimeout(() => {
+            setCopiedId((current) => (current === product.id ? null : current));
+        }, 1400);
+    }, []);
+
+    const handleDelete = useCallback(
+        async (product) => {
+            setContextMenu(null);
+            const ok = await confirmDialog(
+                `¿Eliminar "${product.nombre}" del catálogo?`,
+                {
+                    title: 'Eliminar producto',
+                    confirmText: 'Eliminar',
+                    tone: 'danger',
+                }
+            );
+            if (ok) {
+                destroy(`/admin/products/${product.id}`, { preserveScroll: true });
+            }
+        },
+        [confirmDialog, destroy]
+    );
+
+    const openContextMenu = useCallback((product, x, y) => {
+        const clampedX = typeof window !== 'undefined' ? Math.min(x, window.innerWidth - 236) : x;
+        const clampedY = typeof window !== 'undefined' ? Math.min(y, window.innerHeight - 240) : y;
+        setSelectedId(product.id);
+        setContextMenu({
+            product,
+            x: Math.max(12, clampedX),
+            y: Math.max(12, clampedY),
+        });
+    }, []);
+
+    useEffect(() => {
+        if (!contextMenu) return;
+        const close = () => setContextMenu(null);
+        const onPointerDown = (e) => {
+            if (menuRef.current && !menuRef.current.contains(e.target)) close();
+        };
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') close();
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        window.addEventListener('scroll', close, true);
+        window.addEventListener('resize', close);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('resize', close);
+        };
+    }, [contextMenu]);
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            const tag = document.activeElement?.tagName;
+            const isTyping =
+                tag === 'INPUT' ||
+                tag === 'TEXTAREA' ||
+                tag === 'SELECT' ||
+                document.activeElement?.isContentEditable;
+
+            if (isTyping || quickLookProduct || contextMenu) return;
+
+            if (e.key === '/' && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault();
+                searchInputRef.current?.focus();
+                return;
+            }
+            if (!rows.length) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const currentIdx = rows.findIndex((r) => r.id === selectedId);
+                const nextIdx =
+                    e.key === 'ArrowDown'
+                        ? Math.min(rows.length - 1, currentIdx + 1)
+                        : Math.max(0, currentIdx <= 0 ? 0 : currentIdx - 1);
+                setSelectedId(rows[nextIdx].id);
+            } else if (e.key === ' ' && selectedId) {
+                const target = rows.find((r) => r.id === selectedId);
+                if (target) {
+                    e.preventDefault();
+                    setQuickLookProduct(target);
+                }
+            } else if (e.key === 'Enter' && selectedId) {
+                e.preventDefault();
+                router.visit(`/admin/products/${selectedId}`);
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [rows, selectedId, quickLookProduct, contextMenu]);
+
+    const hasActiveFilters = Boolean(
+        filters?.search ||
+            filters?.categoria_id ||
+            filters?.marca_id ||
+            filters?.estado ||
+            search ||
+            categoriaId ||
+            marcaId ||
+            estado
+    );
+
+    const cleanPaginationLabel = (rawLabel) => {
+        if (!rawLabel) return { type: 'text', text: '' };
+        const text = String(rawLabel).replace(/&laquo;|&raquo;/g, '').trim();
+        if (/previous|anterior/i.test(text) || String(rawLabel).includes('&laquo;')) return { type: 'prev' };
+        if (/next|siguiente/i.test(text) || String(rawLabel).includes('&raquo;')) return { type: 'next' };
+        return { type: 'text', text };
     };
 
     return (
-        <AdminLayout>
+        <AdminLayout title="Productos">
             <Head title="Productos" />
-            
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
-                <h1 style={{ fontSize: '24px', margin: 0, fontWeight: '700', color: '#1E293B', display: 'flex', alignItems: 'center', gap: '12px', letterSpacing: '-0.02em' }}>
-                    <div style={{ padding: '8px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', color: '#64748B', display: 'flex' }}>
-                        <Package size={20} />
-                    </div>
-                    Gestión de Productos
-                </h1>
-                
-                <Link 
-                    href="/admin/products/create" 
-                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#003670'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 6px rgba(0, 71, 151, 0.2)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#004797'; e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 4px rgba(0, 71, 151, 0.15)'; }}
-                    style={{ background: '#004797', color: 'white', padding: '10px 20px', borderRadius: '10px', textDecoration: 'none', fontWeight: '600', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s ease', boxShadow: '0 2px 4px rgba(0, 71, 151, 0.15)' }}
-                >
-                    <Plus size={16} />
-                    Nuevo Producto
-                </Link>
-            </div>
 
-            {/* Buscador y Filtros Profesionales */}
-            <div style={{ marginBottom: '24px', background: '#ffffff', padding: '24px', borderRadius: '12px', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #E2E8F0' }}>
-                <form onSubmit={handleSearch} style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                    
-                    {/* Categoria */}
-                    <div style={{ minWidth: '180px', flex: 1 }}>
-                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', letterSpacing: '0.05em' }}>CATEGORÍA</div>
-                        <select 
-                            value={categoriaId} 
-                            onChange={(e) => { setCategoriaId(e.target.value); handleFilterChange('categoria_id', e.target.value); }}
-                            style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', background: '#F8FAFC', color: '#1E293B', fontSize: '13px', transition: 'all 0.2s ease', cursor: 'pointer', fontFamily: 'inherit' }}
-                            onFocus={(e) => { e.currentTarget.style.borderColor = '#004797'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                            onBlur={(e) => { e.currentTarget.style.borderColor = '#E2E8F0'; e.currentTarget.style.boxShadow = 'none'; }}
-                        >
-                            <option value="">Todas las categorías</option>
-                            {categorias && categorias.map(c => (
-                                <option key={c.id} value={c.id}>
-                                    {c.categoria_padre_id ? `↳ ${c.nombre}` : c.nombre}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+            <div className="mac-products">
+                <nav className="catalog-breadcrumbs" aria-label="Ruta de navegación">
+                    <Link href="/admin/inventario" aria-label="Catálogo y almacén">
+                        <Home size={14} />
+                        <span>Catálogo y almacén</span>
+                    </Link>
+                    <ChevronRight size={13} aria-hidden="true" />
+                    <span aria-current="page">Productos</span>
+                </nav>
 
-                    {/* Marca */}
-                    <div style={{ minWidth: '180px', flex: 1 }}>
-                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', letterSpacing: '0.05em' }}>MARCA</div>
-                        <select 
-                            value={marcaId} 
-                            onChange={(e) => { setMarcaId(e.target.value); handleFilterChange('marca_id', e.target.value); }}
-                            style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', background: '#F8FAFC', color: '#1E293B', fontSize: '13px', transition: 'all 0.2s ease', cursor: 'pointer', fontFamily: 'inherit' }}
-                            onFocus={(e) => { e.currentTarget.style.borderColor = '#004797'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                            onBlur={(e) => { e.currentTarget.style.borderColor = '#E2E8F0'; e.currentTarget.style.boxShadow = 'none'; }}
-                        >
-                            <option value="">Todas las marcas</option>
-                            {marcas && marcas.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-                        </select>
-                    </div>
-
-                    {/* Search Input */}
-                    <div style={{ flex: 2, minWidth: '300px' }}>
-                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', letterSpacing: '0.05em' }}>BUSCAR PRODUCTO (NOMBRE O SKU)</div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                            <div style={{ position: 'relative', flex: 1 }}>
-                                <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }}>
-                                    <Search size={16} />
-                                </div>
-                                <input 
-                                    type="text" 
-                                    placeholder="Escribe aquí para buscar..." 
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    style={{ width: '100%', padding: '10px 14px 10px 36px', borderRadius: '8px', border: '1px solid #E2E8F0', background: '#F8FAFC', outline: 'none', color: '#1E293B', fontSize: '13px', transition: 'all 0.2s ease', boxSizing: 'border-box', fontFamily: 'inherit' }}
-                                    onFocus={(e) => { e.currentTarget.style.borderColor = '#004797'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                                    onBlur={(e) => { e.currentTarget.style.borderColor = '#E2E8F0'; e.currentTarget.style.boxShadow = 'none'; }}
-                                />
-                            </div>
-                            <button 
-                                type="submit" 
-                                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#003670'; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#004797'; }}
-                                style={{ background: '#004797', color: 'white', border: 'none', padding: '0 20px', borderRadius: '10px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.2s ease', fontSize: '13px' }}
-                            >
-                                <Filter size={16} /> Filtrar
-                            </button>
-                            {(filters?.search || filters?.categoria_id || filters?.marca_id) && (
-                                <button 
-                                    type="button" 
-                                    onClick={() => { setSearch(''); setCategoriaId(''); setMarcaId(''); router.get('/admin/products'); }} 
-                                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; e.currentTarget.style.color = '#1E293B'; }}
-                                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.color = '#475569'; }}
-                                    style={{ background: '#ffffff', color: '#475569', border: '1px solid #E2E8F0', padding: '0 16px', borderRadius: '10px', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s ease', fontSize: '13px' }}
-                                >
-                                    Limpiar
-                                </button>
-                            )}
+                <header className="catalog-header">
+                    <div className="catalog-heading">
+                        <span className="catalog-heading-icon" aria-hidden="true"><Layers size={25} /></span>
+                        <div>
+                            <h1>Productos</h1>
+                            <p>Gestiona el catálogo, los precios y el stock de tu ferretería.</p>
                         </div>
                     </div>
-                </form>
-            </div>
+                    <div className="mac-toolbar-actions">
+                        <a href="/admin/products/exportar" className="mac-btn" title="Exportar productos a CSV">
+                            <Download size={15} /> Exportar
+                        </a>
+                        {canCreate && (
+                            <Link href="/admin/products/create" className="mac-btn mac-btn--primary">
+                                <Plus size={16} /> Nuevo producto
+                            </Link>
+                        )}
+                    </div>
+                </header>
 
-            {/* Data Table */}
-            <div style={{ background: '#ffffff', borderRadius: '12px', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '100%' }}>
-                    <thead>
-                        <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('id')}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>ID {getSortIndicator('id')}</div>
-                            </th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Imagen</th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('nombre')}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>Nombre {getSortIndicator('nombre')}</div>
-                            </th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort('sku_base')}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>SKU {getSortIndicator('sku_base')}</div>
-                            </th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Precio</th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Stock</th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Categoría</th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Marca</th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Estado</th>
-                            <th style={{ padding: '16px 16px', fontSize: '12px', fontWeight: '600', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {productos.data && productos.data.length > 0 ? (
-                            productos.data.map((producto) => (
-                                <tr 
-                                    key={producto.id} 
-                                    style={{ borderBottom: '1px solid #E2E8F0', transition: 'background 0.2s' }}
-                                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; }}
-                                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                <section className="catalog-metrics" aria-label="Resumen del catálogo">
+                    {[
+                        { id: '', label: 'Total de productos', value: resumen?.todos ?? productos?.total ?? rows.length, icon: Package, tone: 'blue' },
+                        { id: 'activos', label: 'Productos activos', value: resumen?.activos ?? 0, icon: CircleCheck, tone: 'green' },
+                        { id: 'stock_bajo', label: 'Stock bajo', value: resumen?.stock_bajo ?? 0, icon: Boxes, tone: 'amber' },
+                        { id: 'agotados', label: 'Agotados', value: resumen?.agotados ?? 0, icon: Tag, tone: 'red' },
+                    ].map(({ id, label, value, icon: Icon, tone }) => (
+                        <button
+                            key={id || 'todos'}
+                            type="button"
+                            className={`catalog-metric catalog-metric--${tone} ${(estado || '') === id ? 'is-active' : ''}`}
+                            onClick={() => handleTabChange(id)}
+                            aria-pressed={(estado || '') === id}
+                        >
+                            <span className="catalog-metric-icon"><Icon size={22} strokeWidth={1.9} /></span>
+                            <span className="catalog-metric-content">
+                                <span>{label}</span>
+                                <strong>{Number(value).toLocaleString('es-PE')}</strong>
+                            </span>
+                        </button>
+                    ))}
+                </section>
+
+                <section className="mac-table-surface mac-catalog" aria-label="Catálogo de productos">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            applyQuery({
+                                search,
+                                categoria_id: categoriaId,
+                                marca_id: marcaId,
+                                estado,
+                                sort: filters?.sort,
+                                direction: filters?.direction,
+                            });
+                        }}
+                        className="mac-catalog-toolbar"
+                        role="search"
+                    >
+                        <div className="mac-search-field">
+                            <span className="mac-search-icon">
+                                <Search size={14.5} strokeWidth={1.85} />
+                            </span>
+                            <input
+                                ref={searchInputRef}
+                                type="text"
+                                className="mac-search-input"
+                                placeholder="Buscar por nombre o SKU…"
+                                aria-label="Buscar producto"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
+                            {search ? (
+                                <button
+                                    type="button"
+                                    className="mac-search-clear"
+                                    onClick={() => {
+                                        setSearch('');
+                                        applyQuery({
+                                            categoria_id: categoriaId,
+                                            marca_id: marcaId,
+                                            estado,
+                                            sort: filters?.sort,
+                                            direction: filters?.direction,
+                                        });
+                                    }}
+                                    aria-label="Limpiar búsqueda"
                                 >
-                                    <td style={{ padding: '16px 16px', color: '#64748B', fontWeight: '500', fontSize: '13px' }}>#{producto.id}</td>
-                                    <td style={{ padding: '16px 16px' }}>
-                                        {producto.imagenes && producto.imagenes.length > 0 ? (
-                                            <div style={{ width: '48px', height: '48px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #E2E8F0', background: '#fff' }}>
-                                                <img src={producto.imagenes[0].url} alt={producto.nombre} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                    <X size={13} />
+                                </button>
+                            ) : (
+                                <kbd className="mac-search-shortcut" aria-hidden="true">/</kbd>
+                            )}
+                        </div>
+
+                        <div className="mac-select-wrap">
+                            <select
+                                value={categoriaId}
+                                onChange={(e) => {
+                                    setCategoriaId(e.target.value);
+                                    handleFilterChange('categoria_id', e.target.value);
+                                }}
+                                className="mac-select"
+                                aria-label="Categoría"
+                            >
+                                <option value="">Categorías</option>
+                                {categorias?.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.categoria_padre_id ? `↳ ${c.nombre}` : c.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                            <span className="mac-select-chevron">
+                                <ChevronDown size={13.5} />
+                            </span>
+                        </div>
+
+                        <div className="mac-select-wrap">
+                            <select
+                                value={marcaId}
+                                onChange={(e) => {
+                                    setMarcaId(e.target.value);
+                                    handleFilterChange('marca_id', e.target.value);
+                                }}
+                                className="mac-select"
+                                aria-label="Marca"
+                            >
+                                <option value="">Marcas</option>
+                                {marcas?.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                        {m.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                            <span className="mac-select-chevron">
+                                <ChevronDown size={13.5} />
+                            </span>
+                        </div>
+
+                        <div className="mac-select-wrap">
+                            <select
+                                value={estado}
+                                onChange={(e) => {
+                                    setEstado(e.target.value);
+                                    handleTabChange(e.target.value);
+                                }}
+                                className="mac-select"
+                                aria-label="Filtrar por estado"
+                            >
+                                <option value="">Todos los estados</option>
+                                <option value="activos">Activos</option>
+                                <option value="inactivos">Inactivos</option>
+                                <option value="stock_bajo">Stock bajo</option>
+                                <option value="agotados">Agotados</option>
+                            </select>
+                            <span className="mac-select-chevron"><ChevronDown size={13.5} /></span>
+                        </div>
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={handleResetFilters}
+                                className="mac-btn mac-btn--ghost"
+                            >
+                                <RotateCcw size={13.5} />
+                                <span>Limpiar</span>
+                            </button>
+                        )}
+
+                        <div className="catalog-view-toggle" role="group" aria-label="Diseño del catálogo">
+                            <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')} aria-label="Vista de tarjetas" aria-pressed={view === 'grid'}>
+                                <LayoutGrid size={17} />
+                            </button>
+                            <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')} aria-label="Vista de lista" aria-pressed={view === 'list'}>
+                                <List size={17} />
+                            </button>
+                        </div>
+                    </form>
+
+                    {view === 'grid' && (
+                        rows.length > 0 ? (
+                            <div className="catalog-grid">
+                                {rows.map((producto) => {
+                                    const variante = producto.variantes?.[0];
+                                    const physical = Number(producto.stock_fisico ?? (producto.variantes || []).reduce((sum, item) => sum + Number(item.stock || 0), 0));
+                                    const reserved = Number(producto.stock_reservado || 0);
+                                    const available = Number(producto.stock_disponible ?? Math.max(0, physical - reserved));
+                                    const threshold = Math.max(Number(producto.stock_minimo || 0), Number(producto.stock_seguridad || 0));
+                                    const low = available > 0 && threshold > 0 && available <= threshold;
+                                    const tone = available <= 0 ? 'red' : low ? 'amber' : 'green';
+                                    const isMenuOpen = contextMenu?.product?.id === producto.id;
+                                    return (
+                                        <article
+                                            key={producto.id}
+                                            className={`catalog-card ${isMenuOpen ? 'is-menu-open' : ''}`}
+                                            onContextMenu={(e) => {
+                                                e.preventDefault();
+                                                openContextMenu(producto, e.clientX, e.clientY);
+                                            }}
+                                        >
+                                            <div className="catalog-card-top">
+                                                <ProductThumb product={producto} onQuickLook={() => setQuickLookProduct(producto)} />
+                                                <span className={`catalog-product-state ${producto.activo ? 'is-active' : ''}`}>
+                                                    <span aria-hidden="true" />{producto.activo ? 'Activo' : 'Inactivo'}
+                                                </span>
                                             </div>
-                                        ) : (
-                                            <div style={{ width: '48px', height: '48px', background: '#F1F5F9', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8', border: '1px solid #E2E8F0' }}>
-                                                <ImageIcon size={20} />
-                                            </div>
-                                        )}
-                                    </td>
-                                    <td style={{ padding: '16px 16px', fontWeight: '600', color: '#1E293B', fontSize: '14px' }}>
-                                        <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '240px' }}>
-                                            {producto.nombre}
-                                        </div>
-                                    </td>
-                                    <td style={{ padding: '16px 16px', color: '#64748B', fontSize: '13px', fontFamily: 'monospace', letterSpacing: '0.02em' }}>
-                                        <span style={{ border: '1px solid #E2E8F0', background: '#F8FAFC', padding: '4px 8px', borderRadius: '6px' }}>{producto.sku_base}</span>
-                                    </td>
-                                    <td style={{ padding: '16px 16px', whiteSpace: 'nowrap' }}>
-                                        {producto.variantes && producto.variantes.length > 0 ? (() => {
-                                            const v = producto.variantes[0];
-                                            const price = Number(v.precio || 0);
-                                            const oldPrice = v.precio_anterior ? Number(v.precio_anterior) : null;
-                                            return (
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                    <span style={{ fontWeight: '700', color: '#0F172A', fontSize: '13.5px' }}>
-                                                        S/ {price.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                    </span>
-                                                    {oldPrice && oldPrice > price && (
-                                                        <span style={{ fontSize: '11px', color: '#94A3B8', textDecoration: 'line-through' }}>
-                                                            S/ {oldPrice.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                        </span>
+                                            <div className="catalog-card-info">
+                                                <Link href={`/admin/products/${producto.id}`} className="catalog-card-name" title={producto.nombre}>
+                                                    {producto.nombre}
+                                                </Link>
+                                                <span className="catalog-card-sku">SKU: {producto.sku_base || variante?.sku || '—'}</span>
+                                                <div className="catalog-card-price-row">
+                                                    <strong className="catalog-card-price">
+                                                        {variante ? `S/ ${formatCurrency(variante.precio)}` : 'Sin precio'}
+                                                    </strong>
+                                                    {variante?.precio_anterior && Number(variante.precio_anterior) > Number(variante.precio) && (
+                                                        <del className="catalog-card-old-price">S/ {formatCurrency(variante.precio_anterior)}</del>
                                                     )}
                                                 </div>
-                                            );
-                                        })() : <span style={{ color: '#94A3B8' }}>-</span>}
-                                    </td>
-                                    <td style={{ padding: '16px 16px', whiteSpace: 'nowrap' }}>
-                                        {(() => {
-                                            const totalStock = (producto.variantes || []).reduce((acc, v) => acc + Number(v.stock || 0), 0);
-                                            const low = totalStock > 0 && totalStock <= 5;
-                                            const empty = totalStock <= 0;
-                                            return (
-                                                <span style={{
-                                                    padding: '4px 10px',
-                                                    borderRadius: '10px',
-                                                    fontSize: '12px',
-                                                    fontWeight: '600',
-                                                    background: empty ? '#FEF2F2' : (low ? '#FFFBEB' : '#EFF6FF'),
-                                                    color: empty ? '#DC2626' : (low ? '#D97706' : '#004797'),
-                                                    border: empty ? '1px solid #FECACA' : (low ? '1px solid #FDE68A' : '1px solid #DBEAFE'),
-                                                }}>
-                                                    {totalStock} und.
+                                            </div>
+                                            <div className="catalog-card-footer">
+                                                <span className={`catalog-stock-pill is-${tone}`} title={`Físico: ${physical} · Reservado: ${reserved} · Disponible: ${available}`}>
+                                                    <Package size={13} /> {available} disp.
                                                 </span>
-                                            );
-                                        })()}
-                                    </td>
-                                    <td style={{ padding: '16px 16px', color: '#64748B' }}>
-                                        {producto.categorias && producto.categorias.length > 0 
-                                            ? (
-                                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                                                    {producto.categorias
-                                                        .sort((a, b) => (a.categoria_padre_id === null ? -1 : (b.categoria_padre_id === null ? 1 : 0)))
-                                                        .slice(0, 2)
-                                                        .map((c, i) => (
-                                                            <span key={i} style={{ background: '#F8FAFC', color: '#475569', padding: '2px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', border: '1px solid #E2E8F0' }}>
-                                                                {c.nombre}
-                                                            </span>
-                                                        ))
-                                                    }
+                                                <div className="catalog-card-actions">
+                                                    <button type="button" className="mac-icon-action" onClick={() => setQuickLookProduct(producto)} aria-label={`Vista rápida de ${producto.nombre}`} title="Vista rápida">
+                                                        <Eye size={15} />
+                                                    </button>
+                                                    {canEdit && (
+                                                        <Link href={`/admin/products/${producto.id}/edit`} className="mac-icon-action" aria-label={`Editar ${producto.nombre}`} title="Editar">
+                                                            <Pencil size={15} />
+                                                        </Link>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className={`mac-icon-action ${isMenuOpen ? 'is-active' : ''}`}
+                                                        onClick={(e) => {
+                                                            const rect = e.currentTarget.getBoundingClientRect();
+                                                            openContextMenu(producto, rect.right - 214, rect.bottom + 6);
+                                                        }}
+                                                        aria-label={`Más opciones de ${producto.nombre}`}
+                                                        aria-haspopup="menu"
+                                                        aria-expanded={isMenuOpen}
+                                                    >
+                                                        <MoreHorizontal size={16} />
+                                                    </button>
                                                 </div>
-                                            )
-                                            : <span style={{ color: '#94A3B8', fontStyle: 'italic', fontSize: '13px' }}>-</span>
-                                        }
-                                    </td>
-                                    <td style={{ padding: '16px 16px', color: '#64748B', fontSize: '13px', fontWeight: '500' }}>{producto.marca ? producto.marca.nombre : '-'}</td>
-                                    <td style={{ padding: '16px 16px' }}>
-                                        <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: '600', border: producto.activo ? '1px solid #DCFCE7' : '1px solid #E2E8F0', background: producto.activo ? '#F0FDF4' : '#F8FAFC', color: producto.activo ? '#10B981' : '#64748B' }}>
-                                            {producto.activo ? 'Activo' : 'Inactivo'}
-                                        </span>
-                                    </td>
-                                    <td style={{ padding: '16px 16px', textAlign: 'right' }}>
-                                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                            <Link 
-                                                href={`/admin/products/${producto.id}`} 
-                                                title="Ver" 
-                                                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F0FDF4'; e.currentTarget.style.color = '#10B981'; }}
-                                                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#94A3B8'; }}
-                                                style={{ color: '#94A3B8', background: 'transparent', textDecoration: 'none', padding: '6px', borderRadius: '6px', transition: 'all 0.2s ease', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                            >
-                                                <Eye size={16} />
-                                            </Link>
-                                            <Link 
-                                                href={`/admin/products/${producto.id}/edit`} 
-                                                title="Editar" 
-                                                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; e.currentTarget.style.color = '#1E293B'; }}
-                                                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#94A3B8'; }}
-                                                style={{ color: '#94A3B8', background: 'transparent', border: '1px solid transparent', textDecoration: 'none', padding: '6px', borderRadius: '6px', transition: 'all 0.2s ease', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                            >
-                                                <Edit size={16} />
-                                            </Link>
-                                            <button 
-                                                onClick={() => handleDelete(producto.id)} 
-                                                title="Eliminar" 
-                                                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#FEF2F2'; e.currentTarget.style.color = '#EF4444'; }}
-                                                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#94A3B8'; }}
-                                                style={{ color: '#94A3B8', background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px', borderRadius: '6px', transition: 'all 0.2s ease', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))
+                                            </div>
+                                        </article>
+                                    );
+                                })}
+                            </div>
                         ) : (
-                            <tr>
-                                <td colSpan="10" style={{ padding: '40px 0', textAlign: 'center', color: '#94A3B8', fontSize: '14px' }}>
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                                        <Package size={32} style={{ opacity: 0.5 }} />
-                                        No hay productos registrados que coincidan con la búsqueda.
-                                    </div>
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
+                            <div className="mac-empty-state catalog-empty-state">
+                                <span className="mac-empty-icon"><Package size={20} /></span>
+                                <h2 className="mac-empty-title">Sin productos</h2>
+                                <p className="mac-empty-desc">{hasActiveFilters ? 'No hay coincidencias con los filtros actuales.' : 'Aún no hay productos registrados.'}</p>
+                                {hasActiveFilters && <button type="button" onClick={handleResetFilters} className="mac-btn"><RotateCcw size={14} /> Limpiar filtros</button>}
+                            </div>
+                        )
+                    )}
+
+                    {view === 'list' && <div className="mac-table-scroll">
+                        <table className="mac-table">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        <button
+                                            type="button"
+                                            className={`mac-th-btn ${filters?.sort === 'nombre' ? 'is-sorted' : ''}`}
+                                            onClick={() => handleSort('nombre')}
+                                        >
+                                            <span>Producto</span>
+                                            {renderSortIcon('nombre')}
+                                        </button>
+                                    </th>
+                                    <th className="mac-col-hide-md">Categoría</th>
+                                    <th style={{ textAlign: 'right' }}>Precio</th>
+                                    <th style={{ textAlign: 'right' }}>Stock</th>
+                                    <th>
+                                        <button
+                                            type="button"
+                                            className={`mac-th-btn ${filters?.sort === 'activo' ? 'is-sorted' : ''}`}
+                                            onClick={() => handleSort('activo')}
+                                        >
+                                            <span>Estado</span>
+                                            {renderSortIcon('activo')}
+                                        </button>
+                                    </th>
+                                    <th style={{ textAlign: 'right', width: 96 }} />
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {rows.length > 0 ? (
+                                    rows.map((producto) => {
+                                        const variante = producto.variantes?.[0];
+                                        const price = Number(variante?.precio || 0);
+                                        const oldPrice = variante?.precio_anterior
+                                            ? Number(variante.precio_anterior)
+                                            : null;
+                                        const totalStock = Number(producto.stock_fisico ?? (producto.variantes || []).reduce(
+                                            (acc, v) => acc + Number(v.stock || 0),
+                                            0
+                                        ));
+                                        const reservedStock = Number(producto.stock_reservado || 0);
+                                        const availableStock = Number(producto.stock_disponible ?? Math.max(0, totalStock - reservedStock));
+                                        const threshold = Math.max(Number(producto.stock_minimo || 0), Number(producto.stock_seguridad || 0));
+                                        const stockClass =
+                                            availableStock <= 0
+                                                ? 'mac-stock--danger'
+                                                : threshold > 0 && availableStock <= threshold
+                                                  ? 'mac-stock--warn'
+                                                  : '';
+                                        const sortedCats = (producto.categorias || [])
+                                            .slice()
+                                            .sort((a, b) =>
+                                                a.categoria_padre_id === null
+                                                    ? -1
+                                                    : b.categoria_padre_id === null
+                                                      ? 1
+                                                      : 0
+                                            );
+                                        const isSelected = selectedId === producto.id;
+                                        const isMenuOpen = contextMenu?.product?.id === producto.id;
+                                        const isCopied = copiedId === producto.id;
+
+                                        return (
+                                            <tr
+                                                key={producto.id}
+                                                className={`${isSelected ? 'is-selected' : ''} ${
+                                                    isMenuOpen ? 'is-menu-open' : ''
+                                                }`}
+                                                onClick={() => setSelectedId(producto.id)}
+                                                onDoubleClick={() => setQuickLookProduct(producto)}
+                                                onContextMenu={(e) => {
+                                                    e.preventDefault();
+                                                    openContextMenu(producto, e.clientX, e.clientY);
+                                                }}
+                                            >
+                                                <td>
+                                                    <div className="mac-product-cell">
+                                                        <ProductThumb
+                                                            product={producto}
+                                                            onQuickLook={(e) => {
+                                                                e.stopPropagation();
+                                                                setQuickLookProduct(producto);
+                                                            }}
+                                                        />
+                                                        <div className="mac-product-meta">
+                                                            <Link
+                                                                href={`/admin/products/${producto.id}`}
+                                                                className="mac-product-name"
+                                                                title={producto.nombre}
+                                                            >
+                                                                {producto.nombre}
+                                                            </Link>
+                                                            <span className="mac-product-sub">
+                                                                {producto.sku_base && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`mac-sku-inline ${isCopied ? 'is-copied' : ''}`}
+                                                                        onClick={(e) => handleCopySku(producto, e)}
+                                                                        title="Copiar SKU"
+                                                                    >
+                                                                        {isCopied ? 'Copiado' : producto.sku_base}
+                                                                    </button>
+                                                                )}
+                                                                {producto.sku_base && producto.marca?.nombre && (
+                                                                    <span className="mac-sub-sep" />
+                                                                )}
+                                                                {producto.marca?.nombre && (
+                                                                    <span>{producto.marca.nombre}</span>
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </td>
+
+                                                <td className="mac-col-hide-md">
+                                                    {sortedCats.length > 0 ? (
+                                                        <div className="mac-tag-list">
+                                                            <span className="mac-tag" title={sortedCats[0].nombre}>
+                                                                {sortedCats[0].nombre}
+                                                            </span>
+                                                            {sortedCats.length > 1 && (
+                                                                <span className="mac-tag mac-tag--more">
+                                                                    +{sortedCats.length - 1}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <span style={{ color: 'var(--mac-text-quaternary)' }}>—</span>
+                                                    )}
+                                                </td>
+
+                                                <td className="mac-col-num">
+                                                    {variante ? (
+                                                        <div>
+                                                            <span className="mac-price-main">
+                                                                S/ {formatCurrency(price)}
+                                                            </span>
+                                                            {oldPrice && oldPrice > price && (
+                                                                <span className="mac-price-old">
+                                                                    S/ {formatCurrency(oldPrice)}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <span style={{ color: 'var(--mac-text-quaternary)' }}>—</span>
+                                                    )}
+                                                </td>
+
+                                                <td className="mac-col-num">
+                                                    <span className={`mac-stock ${stockClass}`}>
+                                                        <span
+                                                            className={`mac-dot ${
+                                                                availableStock <= 0
+                                                                    ? 'mac-dot--red'
+                                                                    : threshold > 0 && availableStock <= threshold
+                                                                      ? 'mac-dot--amber'
+                                                                      : 'mac-dot--green'
+                                                            }`}
+                                                        />
+                                                        {availableStock}
+                                                    </span>
+                                                    <span className="mac-stock-detail" title={`Físico: ${totalStock} · Reservado: ${reservedStock}`}>
+                                                        {totalStock} físico · {reservedStock} reserv.
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <span className="mac-state">
+                                                        <span
+                                                            className={`mac-dot ${
+                                                                producto.activo ? 'mac-dot--green' : ''
+                                                            }`}
+                                                            style={
+                                                                !producto.activo
+                                                                    ? { background: 'var(--mac-text-quaternary)' }
+                                                                    : undefined
+                                                            }
+                                                        />
+                                                        {producto.activo ? 'Activo' : 'Inactivo'}
+                                                    </span>
+                                                </td>
+
+                                                <td style={{ textAlign: 'right' }}>
+                                                    <div className="mac-row-actions">
+                                                        <Link
+                                                            href={`/admin/products/${producto.id}`}
+                                                            className="mac-icon-action"
+                                                            title="Ver ficha"
+                                                        >
+                                                            <Eye size={14.5} strokeWidth={1.8} />
+                                                        </Link>
+                                                        {canEdit && (
+                                                            <Link
+                                                                href={`/admin/products/${producto.id}/edit`}
+                                                                className="mac-icon-action"
+                                                                title="Editar"
+                                                            >
+                                                                <Pencil size={14} strokeWidth={1.8} />
+                                                            </Link>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            className={`mac-icon-action ${isMenuOpen ? 'is-active' : ''}`}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                const rect = e.currentTarget.getBoundingClientRect();
+                                                                openContextMenu(producto, rect.right - 214, rect.bottom + 6);
+                                                            }}
+                                                            title="Más opciones"
+                                                            aria-haspopup="menu"
+                                                            aria-expanded={isMenuOpen}
+                                                        >
+                                                            <MoreHorizontal size={15} strokeWidth={1.9} />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                ) : (
+                                    <tr>
+                                        <td colSpan="6">
+                                            <div className="mac-empty-state">
+                                                <div className="mac-empty-icon">
+                                                    <Package size={20} strokeWidth={1.6} />
+                                                </div>
+                                                <h3 className="mac-empty-title">Sin productos</h3>
+                                                <p className="mac-empty-desc">
+                                                    {hasActiveFilters
+                                                        ? 'No hay coincidencias con los filtros actuales.'
+                                                        : 'Aún no hay productos registrados.'}
+                                                </p>
+                                                {hasActiveFilters && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleResetFilters}
+                                                        className="mac-btn"
+                                                        style={{ marginTop: 6 }}
+                                                    >
+                                                        <RotateCcw size={13.5} />
+                                                        Restablecer filtros
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>}
+
+                    {(rows.length > 0 || (productos?.links && productos.links.length > 3)) && (
+                        <footer className="mac-table-footer">
+                            <span className="mac-pagination-summary">
+                                {productos?.from && productos?.to
+                                    ? `${productos.from}–${productos.to} de ${productos.total}`
+                                    : `${rows.length} ${rows.length === 1 ? 'producto' : 'productos'}`}
+                            </span>
+
+                            <label className="catalog-page-size">
+                                <span>Mostrar</span>
+                                <select
+                                    value={perPage}
+                                    onChange={(e) => {
+                                        const nextPerPage = e.target.value;
+                                        setPerPage(nextPerPage);
+                                        applyQuery({
+                                            search,
+                                            categoria_id: categoriaId,
+                                            marca_id: marcaId,
+                                            estado,
+                                            sort: filters?.sort,
+                                            direction: filters?.direction,
+                                            per_page: nextPerPage,
+                                        });
+                                    }}
+                                    aria-label="Productos por página"
+                                >
+                                    <option value="10">10</option>
+                                    <option value="20">20</option>
+                                    <option value="50">50</option>
+                                </select>
+                                <span>por página</span>
+                            </label>
+
+                            {productos?.links && productos.links.length > 3 && (
+                                <nav className="mac-pagination" aria-label="Paginación">
+                                    {productos.links.map((link, idx) => {
+                                        const parsed = cleanPaginationLabel(link.label);
+                                        const disabled = !link.url;
+                                        return (
+                                            <Link
+                                                key={idx}
+                                                href={link.url || '#'}
+                                                preserveScroll
+                                                className={`mac-page-link ${link.active ? 'is-active' : ''} ${
+                                                    disabled ? 'is-disabled' : ''
+                                                }`}
+                                                aria-current={link.active ? 'page' : undefined}
+                                            >
+                                                {parsed.type === 'prev' ? (
+                                                    <ChevronLeft size={14} strokeWidth={2} />
+                                                ) : parsed.type === 'next' ? (
+                                                    <ChevronRight size={14} strokeWidth={2} />
+                                                ) : (
+                                                    parsed.text
+                                                )}
+                                            </Link>
+                                        );
+                                    })}
+                                </nav>
+                            )}
+                        </footer>
+                    )}
+                </section>
             </div>
 
-            {/* Paginación */}
-            {productos.links && productos.links.length > 3 && (
-                <div style={{ padding: '24px 0', display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                    {productos.links.map((link, k) => (
-                        <Link 
-                            key={k} 
-                            href={link.url || '#'} 
-                            onMouseEnter={(e) => { 
-                                if (!link.active && link.url) {
-                                    e.currentTarget.style.backgroundColor = '#F1F5F9'; 
-                                }
+            {contextMenu &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        ref={menuRef}
+                        className="mac-context-menu"
+                        role="menu"
+                        style={{ top: contextMenu.y, left: contextMenu.x }}
+                    >
+                        <div className="mac-context-header">{contextMenu.product.nombre}</div>
+
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="mac-context-item"
+                            onClick={() => {
+                                const p = contextMenu.product;
+                                setContextMenu(null);
+                                setQuickLookProduct(p);
                             }}
-                            onMouseLeave={(e) => { 
-                                if (!link.active && link.url) {
-                                    e.currentTarget.style.backgroundColor = '#ffffff'; 
-                                }
-                            }}
-                            style={{ 
-                                padding: '8px 16px', 
-                                background: link.active ? '#004797' : '#ffffff', 
-                                color: link.active ? 'white' : '#475569', 
-                                borderRadius: '8px', 
-                                border: '1px solid',
-                                borderColor: link.active ? '#004797' : '#E2E8F0',
-                                textDecoration: 'none',
-                                fontWeight: link.active ? '700' : '500',
-                                fontSize: '13px',
-                                opacity: link.url ? 1 : 0.5,
-                                pointerEvents: link.url ? 'auto' : 'none',
-                                transition: 'all 0.2s ease',
-                                boxShadow: link.active ? '0 2px 8px rgba(0, 71, 151, 0.2)' : '0 1px 2px rgba(0,0,0,0.02)'
-                            }}
-                            dangerouslySetInnerHTML={{ __html: link.label }}
-                        />
-                    ))}
-                </div>
-            )}
+                        >
+                            <Maximize2 size={14} />
+                            <span>Vista rápida</span>
+                            <kbd>Espacio</kbd>
+                        </button>
+
+                        <Link
+                            href={`/admin/products/${contextMenu.product.id}`}
+                            role="menuitem"
+                            className="mac-context-item"
+                            onClick={() => setContextMenu(null)}
+                        >
+                            <Eye size={14} />
+                            <span>Ver ficha</span>
+                            <kbd>↵</kbd>
+                        </Link>
+
+                        {canEdit && (
+                            <Link
+                                href={`/admin/products/${contextMenu.product.id}/edit`}
+                                role="menuitem"
+                                className="mac-context-item"
+                                onClick={() => setContextMenu(null)}
+                            >
+                                <Pencil size={14} />
+                                <span>Editar</span>
+                            </Link>
+                        )}
+
+                        {contextMenu.product.sku_base && (
+                            <button
+                                type="button"
+                                role="menuitem"
+                                className="mac-context-item"
+                                onClick={(e) => {
+                                    handleCopySku(contextMenu.product, e);
+                                    setContextMenu(null);
+                                }}
+                            >
+                                <Copy size={14} />
+                                <span>Copiar SKU</span>
+                            </button>
+                        )}
+
+                        {canDelete && (
+                            <>
+                                <div className="mac-context-sep" role="separator" />
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="mac-context-item mac-context-item--danger"
+                                    onClick={() => handleDelete(contextMenu.product)}
+                                >
+                                    <Trash2 size={14} />
+                                    <span>Eliminar…</span>
+                                </button>
+                            </>
+                        )}
+                    </div>,
+                    document.body
+                )}
+
+            <QuickLookModal
+                product={quickLookProduct}
+                onClose={() => setQuickLookProduct(null)}
+                canEdit={canEdit}
+            />
         </AdminLayout>
     );
 }

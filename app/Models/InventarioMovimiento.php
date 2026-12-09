@@ -35,6 +35,17 @@ class InventarioMovimiento extends Model
         'costo_unitario' => 'decimal:4',
     ];
 
+    public function getMotivoAttribute(?string $value): ?string
+    {
+        // Historical journal entries are immutable; recover only these exact
+        // descriptions verified against the original database backup.
+        return match ($value) {
+            'Abastecimiento de lote oficial - Almac??n Central Ate' => 'Abastecimiento de lote oficial - Almacén Central Ate',
+            'Rebalanceo de inventario seg??n presupuesto m??ximo S/ 50,000' => 'Rebalanceo de inventario según presupuesto máximo S/ 50,000',
+            default => $value,
+        };
+    }
+
     /** @return BelongsTo<Variante, $this> */
     public function variante(): BelongsTo
     {

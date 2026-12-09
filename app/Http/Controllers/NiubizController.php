@@ -43,18 +43,34 @@ class NiubizController extends Controller
 
     private function generateToken()
     {
+        if (! $this->user || ! $this->password || ! $this->merchantId) {
+            throw new \RuntimeException('NIUBIZ_CREDENTIALS_MISSING');
+        }
+
         $response = Http::connectTimeout(5)->timeout(15)->withBasicAuth($this->user, $this->password)
             ->get("{$this->baseUrl}/api.security/v1/security");
 
-        if ($response->successful()) {
+        if ($response->successful() && trim($response->body()) !== '') {
             return $response->body();
         }
 
-        throw new \Exception('Error al generar Token de Niubiz: '.$response->body());
+        if (in_array($response->status(), [401, 403], true)) {
+            throw new \RuntimeException('NIUBIZ_AUTH_HTTP_'.$response->status());
+        }
+
+        throw new \RuntimeException('NIUBIZ_SECURITY_HTTP_'.$response->status());
     }
 
     public function createSession(Request $request)
     {
+        if (app()->environment('production') && config('services.niubiz.env', 'sandbox') !== 'production'
+            && ! config('services.niubiz.allow_sandbox_in_production', false)) {
+            Log::error('NIUBIZ_PRODUCTION_GATEWAY_NOT_CONFIGURED');
+            return response()->json([
+                'error' => 'El pago en línea no está disponible en este momento. Estamos revisando la conexión con Niubiz.',
+                'code' => 'gateway_unavailable',
+            ], 503);
+        }
         $lock = \Illuminate\Support\Facades\Cache::lock('checkout:'.(auth()->id() ? 'user:'.auth()->id() : 'session:'.session()->getId()),60);
         try { return $lock->block(5, fn()=>$this->prepareSession($request)); }
         catch (\Illuminate\Contracts\Cache\LockTimeoutException $error) { return response()->json(['error'=>'Ya estamos preparando esta compra. Espera unos segundos.'],409); }
@@ -129,6 +145,8 @@ class NiubizController extends Controller
             if ($cachedQuote && (!$previousAttempt || $previousAttempt->status === 'prepared') && ($cachedQuote['hash'] ?? null) === $quoteHash && ($cachedQuote['expires'] ?? 0) > time() + 300) {
                 return response()->json($cachedQuote['data']);
             }
+            // Authenticate before reserving stock or creating an unpaid order.
+            $securityToken = $this->generateToken();
             $shippingAddress['email'] = $request->input('email');
             $shippingAddress['shipping_quote'] = $shippingQuote;
             session(['checkout_guest_email' => $shippingAddress['email']]);
@@ -170,7 +188,6 @@ class NiubizController extends Controller
                 'quote_hash'=>$quoteHash,'expires_at'=>now()->addMinutes(14),'created_at'=>now(),'updated_at'=>now()]);
 
             // Crear la Sesión
-            $securityToken = $this->generateToken();
             $response = Http::connectTimeout(5)->timeout(15)->withHeaders(['Authorization' => $securityToken])
                 ->post("{$this->baseUrl}/api.ecommerce/v2/ecommerce/token/session/{$this->merchantId}", [
                     'channel' => 'web',
@@ -232,9 +249,18 @@ class NiubizController extends Controller
                     session()->forget('niubiz_quote');
                 }
             });
+            $credentialsError = $e->getMessage() === 'NIUBIZ_CREDENTIALS_MISSING'
+                || in_array($e->getMessage(), ['NIUBIZ_AUTH_HTTP_401', 'NIUBIZ_AUTH_HTTP_403'], true);
             Log::error('Niubiz Session Error: '.$e->getMessage());
 
-            return response()->json(['error' => 'No se pudo preparar el pago. Revisa los datos e intenta nuevamente.'], 500);
+            if ($credentialsError) {
+                return response()->json([
+                    'error' => 'El pago en línea no está disponible en este momento. Estamos revisando la conexión con Niubiz.',
+                    'code' => 'gateway_unavailable',
+                ], 503);
+            }
+
+            return response()->json(['error' => 'No pudimos conectar con Niubiz. Intenta nuevamente en unos momentos.'], 503);
         }
     }
 
@@ -385,7 +411,7 @@ class NiubizController extends Controller
         $pedido = Pedido::where('codigo', $request->query('pedido'))->first();
         abort_unless($pedido && DB::table('payment_reconciliations')->where('pedido_id', $pedido->id)->where('status', 'applied')->exists(), 404);
         return inertia('CheckoutSuccess', [
-            'pedido' => $pedido->only(['codigo', 'estado', 'total', 'created_at']),
+            'pedido' => $pedido->only(['codigo', 'estado', 'total', 'created_at', 'direccion_envio_snapshot', 'invoice_snapshot']),
             'orderAccessUrl' => \Illuminate\Support\Facades\URL::temporarySignedRoute('store.order.access',now()->addDays(60),['codigo'=>$pedido->codigo]),
             'comprobante' => null,
         ]);

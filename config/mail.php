@@ -47,12 +47,13 @@ return [
             'password' => env('MAIL_PASSWORD'),
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+            'verify_peer' => (bool) env('MAIL_VERIFY_PEER', true),
             'stream' => [
-                'ssl' => [
-                    'allow_self_signed' => true,
-                    'verify_peer' => false,
-                    'verify_peer_name' => false,
-                ],
+                'ssl' => array_filter([
+                    'cafile' => is_file(resource_path('certificates/cacert.pem'))
+                        ? resource_path('certificates/cacert.pem')
+                        : null,
+                ]),
             ],
         ],
 

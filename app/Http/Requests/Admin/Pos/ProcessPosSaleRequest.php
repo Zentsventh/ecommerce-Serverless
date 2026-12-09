@@ -32,9 +32,13 @@ class ProcessPosSaleRequest extends FormRequest
             'pagos' => 'nullable|array|min:1',
             'pagos.*.metodo_pago_id' => 'required|integer|exists:metodos_pago,id',
             'pagos.*.monto' => 'required|numeric|min:0',
-            'cliente.tipo_documento' => 'nullable|in:DNI,RUC,CE',
+            'cliente.tipo_documento' => 'nullable|in:DNI,CE,PAS,RUC,OTRO',
             'cliente.numero_documento' => 'nullable|string|max:20',
             'cliente.nombre_razon_social' => 'nullable|string|max:255',
+            'cliente.nombres' => 'nullable|string|max:100',
+            'cliente.apellidos' => 'nullable|string|max:100',
+            'cliente.telefono' => 'nullable|string|max:50',
+            'cliente.correo' => 'nullable|email|max:150',
             'cliente.direccion' => 'nullable|string|max:500',
         ];
     }

@@ -26,6 +26,7 @@ class CartController extends Controller
         Log::info('Cart add', ['user_id'=>auth()->id(), 'producto_id'=>$productoId, 'cantidad'=>$cantidad]);
 
         $result = $this->cartService->addProducto($productoId, $cantidad, $sessionId, $request->filled('variante_id') ? (int)$request->variante_id : null);
+        if ($result['success']) \App\Services\Analytics\StorefrontMetrics::record('cart_add');
         if ($request->expectsJson()) return $this->jsonResult($result);
 
         if (!$result['success']) {

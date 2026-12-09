@@ -6,23 +6,23 @@
 
  :root {
     /* Primary CRM Colors */
-    --crm-primary: #2563eb;
-    --crm-primary-hover: #1d4ed8;
+    --crm-primary: #004797;
+    --crm-primary-hover: #004797;
     --crm-primary-light: #eff6ff;
     
     /* Secondary / Accents */
     --crm-secondary: #64748b;
     --crm-secondary-light: #f1f5f9;
-    --crm-success: #10b981;
-    --crm-success-light: #d1fae5;
-    --crm-warning: #f59e0b;
-    --crm-warning-light: #fef3c7;
-    --crm-danger: #ef4444;
-    --crm-danger-light: #fee2e2;
+    --crm-success: #004797;
+    --crm-success-light: #f8fafc;
+    --crm-warning: #F59E0B;
+    --crm-warning-light: #f8fafc;
+    --crm-danger: #F59E0B;
+    --crm-danger-light: #f8fafc;
     --crm-purple: #004797;
-    --crm-purple-light: #ede9fe;
-    --crm-cyan: #06b6d4;
-    --crm-cyan-light: #cffafe;
+    --crm-purple-light: #f8fafc;
+    --crm-cyan: #004797;
+    --crm-cyan-light: #f8fafc;
     
     /* Surface & Background */
     --crm-bg-body: #f8fafc;
@@ -58,7 +58,7 @@
 /* Base Adjustments */
 body {
     background-color: var(--crm-bg-body);
-    font-family: 'Inter', 'Roboto', sans-serif;
+    font-family: 'Manrope Variable', 'Roboto', sans-serif;
     color: var(--crm-text-main);
 }
 

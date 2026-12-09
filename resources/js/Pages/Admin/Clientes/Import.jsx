@@ -2,29 +2,43 @@ import React, { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import axios from 'axios';
-import { Upload, FileText, CheckCircle, AlertTriangle, ArrowRight, ArrowLeft } from 'lucide-react';
-import '../../../../css/admin/admin.css';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    ArrowRight,
+    CheckCircle2,
+    ChevronDown,
+    FileSpreadsheet,
+    Upload,
+} from 'lucide-react';
 
 export default function Import() {
     const [file, setFile] = useState(null);
-    const [step, setStep] = useState(1); // 1: Upload, 2: Mapping, 3: Success/Error
+    const [step, setStep] = useState(1);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
-    const showError = error => setErrorMessage(Object.values(error.response?.data?.errors || {}).flat().join(' ') || error.response?.data?.message || error.response?.data?.error || 'No se pudo completar la importación. Revisa el archivo e intenta de nuevo.');
-    
-    // Preview Data
+
+    const showError = (error) =>
+        setErrorMessage(
+            Object.values(error.response?.data?.errors || {})
+                .flat()
+                .join(' ') ||
+                error.response?.data?.message ||
+                error.response?.data?.error ||
+                'No se pudo completar la importación. Verifica el formato del archivo e intenta nuevamente.'
+        );
+
     const [headers, setHeaders] = useState([]);
     const [preview, setPreview] = useState([]);
     const [totalRows, setTotalRows] = useState(0);
     const [mapping, setMapping] = useState({});
-    
-    // Result Data
     const [result, setResult] = useState(null);
 
     const handleFileChange = (e) => {
-        const selectedFile = e.target.files[0];
+        const selectedFile = e.target.files?.[0];
         if (selectedFile) {
             setFile(selectedFile);
+            setErrorMessage('');
         }
     };
 
@@ -38,12 +52,11 @@ export default function Import() {
 
         try {
             const { data } = await axios.post('/admin/clientes/importar/preview', formData);
-            
-                setHeaders(data.headers);
-                setPreview(data.preview);
-                setTotalRows(data.totalRows);
-                setMapping(data.suggestedMapping || {});
-                setStep(2);
+            setHeaders(data.headers || []);
+            setPreview(data.preview || []);
+            setTotalRows(data.totalRows || 0);
+            setMapping(data.suggestedMapping || {});
+            setStep(2);
         } catch (error) {
             showError(error);
         } finally {
@@ -54,7 +67,7 @@ export default function Import() {
     const handleProcess = async () => {
         if (loading) return;
         if (!mapping.nombres) {
-            setErrorMessage("Selecciona la columna que contiene los nombres de los clientes.");
+            setErrorMessage('Debes asignar la columna correspondiente a los nombres del cliente.');
             return;
         }
 
@@ -69,9 +82,8 @@ export default function Import() {
 
         try {
             const { data } = await axios.post('/admin/clientes/importar/process', formData);
-            
-                setResult(data);
-                setStep(3);
+            setResult(data);
+            setStep(3);
         } catch (error) {
             showError(error);
         } finally {
@@ -80,169 +92,245 @@ export default function Import() {
     };
 
     const targetFields = [
-        { key: 'nombres', label: 'Nombres (Requerido)', required: true },
+        { key: 'nombres', label: 'Nombres / Razón social *', required: true },
         { key: 'apellidos', label: 'Apellidos', required: false },
-        { key: 'email', label: 'Email', required: false },
+        { key: 'email', label: 'Correo electrónico', required: false },
         { key: 'telefono', label: 'Teléfono', required: false },
-        { key: 'dni', label: 'DNI / Documento', required: false },
+        { key: 'dni', label: 'DNI / RUC', required: false },
     ];
 
     return (
-        <AdminLayout logoUrl={null}>
+        <AdminLayout title="Importar clientes">
             <Head title="Importar Clientes CSV" />
-            {errorMessage && <div className="panel-flash is-error" role="alert">{errorMessage}</div>}
-            
-            <div className="admin-page-header" style={{ marginBottom: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <Link href="/admin/clientes" className="admin-btn-secondary" style={{ padding: '8px' }}>
-                        <ArrowLeft size={18} />
-                    </Link>
-                    <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>Importar Clientes</h1>
-                </div>
-            </div>
 
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '32px', background: 'var(--admin-bg-panel)', padding: '16px', borderRadius: '12px', border: '1px solid var(--admin-border)' }}>
-                <div style={{ flex: 1, textAlign: 'center', fontWeight: step >= 1 ? 'bold' : 'normal', color: step >= 1 ? 'var(--admin-primary)' : 'var(--admin-text-muted)' }}>1. Subir Archivo</div>
-                <div style={{ color: 'var(--admin-border)' }}>→</div>
-                <div style={{ flex: 1, textAlign: 'center', fontWeight: step >= 2 ? 'bold' : 'normal', color: step >= 2 ? 'var(--admin-primary)' : 'var(--admin-text-muted)' }}>2. Mapear Columnas</div>
-                <div style={{ color: 'var(--admin-border)' }}>→</div>
-                <div style={{ flex: 1, textAlign: 'center', fontWeight: step === 3 ? 'bold' : 'normal', color: step === 3 ? 'var(--admin-primary)' : 'var(--admin-text-muted)' }}>3. Resultado</div>
-            </div>
-
-            {/* STEP 1: UPLOAD */}
-            {step === 1 && (
-                <div style={{ background: 'var(--admin-bg-panel)', borderRadius: '12px', padding: '40px', border: '1px solid var(--admin-border)', textAlign: 'center' }}>
-                    <Upload size={48} color="var(--admin-text-muted)" style={{ margin: '0 auto 16px' }} />
-                    <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '8px' }}>Sube tu archivo CSV</h2>
-                    <p style={{ color: 'var(--admin-text-muted)', marginBottom: '24px' }}>El archivo debe contener columnas con los datos de los clientes.</p>
-                    
-                    <input 
-                        type="file" 
-                        accept=".csv, .txt" 
-                        onChange={handleFileChange}
-                        style={{ display: 'none' }}
-                        id="csv-upload"
-                    />
-                    <label 
-                        htmlFor="csv-upload" 
-                        className="admin-btn-secondary" 
-                        style={{ display: 'inline-block', cursor: 'pointer', marginBottom: '16px', padding: '10px 24px' }}
-                    >
-                        {file ? file.name : 'Seleccionar Archivo'}
-                    </label>
-
-                    {file && (
-                        <div style={{ marginTop: '24px' }}>
-                            <button 
-                                onClick={handleUpload} 
-                                disabled={loading}
-                                className="admin-btn-primary"
-                                style={{ width: '100%', maxWidth: '300px' }}
-                            >
-                                {loading ? 'Procesando...' : 'Continuar al Mapeo'}
-                            </button>
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* STEP 2: MAPPING */}
-            {step === 2 && (
-                <div style={{ background: 'var(--admin-bg-panel)', borderRadius: '12px', border: '1px solid var(--admin-border)', overflow: 'hidden' }}>
-                    <div style={{ padding: '20px', borderBottom: '1px solid var(--admin-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div>
-                            <h2 style={{ fontSize: '16px', fontWeight: 'bold', margin: '0 0 4px' }}>Mapeo de Columnas</h2>
-                            <p style={{ margin: 0, fontSize: '13px', color: 'var(--admin-text-muted)' }}>
-                                Encontramos {totalRows} filas. Asocia las columnas de tu CSV con los campos del sistema.
-                            </p>
-                        </div>
-                        <button 
-                            onClick={handleProcess} 
-                            disabled={loading}
-                            className="admin-btn-primary"
-                        >
-                            {loading ? 'Importando...' : 'Comenzar Importación'}
-                        </button>
+            <div className="mac-products" style={{ maxWidth: 1080 }}>
+                {errorMessage && (
+                    <div className="panel-flash is-error" role="alert" style={{ marginBottom: 0 }}>
+                        <span>{errorMessage}</span>
                     </div>
-                    
-                    <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '24px', padding: '24px' }}>
-                        {/* Mapping Form */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                            {targetFields.map(field => (
-                                <div key={field.key}>
-                                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '6px' }}>
-                                        {field.label}
-                                    </label>
-                                    <select 
-                                        value={mapping[field.key] || ''}
-                                        onChange={(e) => setMapping({...mapping, [field.key]: e.target.value})}
-                                        className="admin-input"
-                                        style={{ width: '100%' }}
-                                    >
-                                        <option value="">-- Ignorar --</option>
-                                        {headers.map(h => (
-                                            <option key={h} value={h}>{h}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            ))}
+                )}
+
+                <header className="mac-page-header">
+                    <div className="mac-page-heading-stack">
+                        <div className="mac-page-title-group">
+                            <h1 className="mac-page-title">Importación Masiva de Clientes</h1>
+                        </div>
+                        <p className="mac-page-subtitle">
+                            Carga archivos CSV, asocia las columnas con el directorio y valida registros duplicados
+                        </p>
+                    </div>
+
+                    <div className="mac-toolbar-actions">
+                        <Link href="/admin/clientes" className="mac-btn">
+                            <ArrowLeft size={14.5} />
+                            <span>Volver a clientes</span>
+                        </Link>
+                    </div>
+                </header>
+
+                {/* Stepper */}
+                <div className="mac-seg-bar" style={{ width: 'fit-content' }}>
+                    {[
+                        { n: 1, label: '1. Seleccionar archivo' },
+                        { n: 2, label: '2. Mapear columnas' },
+                        { n: 3, label: '3. Resumen final' },
+                    ].map((s) => (
+                        <span
+                            key={s.n}
+                            className={`mac-seg-item ${step === s.n ? 'is-active' : ''}`}
+                            style={{ display: 'inline-flex', alignItems: 'center', cursor: 'default' }}
+                        >
+                            {s.label}
+                        </span>
+                    ))}
+                </div>
+
+                {/* Step 1 */}
+                {step === 1 && (
+                    <section className="mac-card" style={{ padding: '44px 28px', textAlign: 'center' }}>
+                        <div className="mac-empty-icon" style={{ width: 52, height: 52, margin: '0 auto 14px' }}>
+                            <FileSpreadsheet size={24} />
+                        </div>
+                        <h2 style={{ margin: '0 0 6px', fontSize: 16.5, fontWeight: 650 }}>
+                            Selecciona tu archivo CSV
+                        </h2>
+                        <p style={{ margin: '0 auto 22px', maxWidth: 420, fontSize: 13, color: 'var(--mac-text-tertiary)' }}>
+                            Asegúrate de que la primera fila contenga los encabezados de cada columna (Nombres, Correo, DNI, Teléfono).
+                        </p>
+
+                        <input
+                            type="file"
+                            accept=".csv,.txt"
+                            onChange={handleFileChange}
+                            style={{ display: 'none' }}
+                            id="csv-upload"
+                        />
+
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <label htmlFor="csv-upload" className="mac-btn" style={{ height: 37 }}>
+                                <Upload size={15} />
+                                <span>{file ? file.name : 'Elegir archivo CSV…'}</span>
+                            </label>
+
+                            {file && (
+                                <button
+                                    type="button"
+                                    onClick={handleUpload}
+                                    disabled={loading}
+                                    className="mac-btn mac-btn--primary"
+                                    style={{ height: 37 }}
+                                >
+                                    <span>{loading ? 'Analizando archivo…' : 'Continuar al mapeo'}</span>
+                                    <ArrowRight size={15} />
+                                </button>
+                            )}
+                        </div>
+                    </section>
+                )}
+
+                {/* Step 2 */}
+                {step === 2 && (
+                    <section className="mac-table-surface">
+                        <div
+                            style={{
+                                padding: '16px 20px',
+                                borderBottom: '1px solid var(--mac-divider)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            <div>
+                                <h2 className="mac-card-title">Asociación de columnas</h2>
+                                <p className="mac-card-subtitle">
+                                    Se detectaron {totalRows} filas en el archivo. Vincula cada campo antes de importar.
+                                </p>
+                            </div>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                <button type="button" className="mac-btn" onClick={() => setStep(1)}>
+                                    Cambiar archivo
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleProcess}
+                                    disabled={loading}
+                                    className="mac-btn mac-btn--primary"
+                                >
+                                    <span>{loading ? 'Importando registros…' : 'Ejecutar importación'}</span>
+                                </button>
+                            </div>
                         </div>
 
-                        {/* Data Preview */}
-                        <div style={{ overflowX: 'auto', border: '1px solid var(--admin-border)', borderRadius: '8px' }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                                <thead>
-                                    <tr style={{ background: 'var(--admin-bg-body)', textAlign: 'left' }}>
-                                        {headers.map(h => (
-                                            <th key={h} style={{ padding: '12px', borderBottom: '1px solid var(--admin-border)', whiteSpace: 'nowrap' }}>{h}</th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {preview.map((row, idx) => (
-                                        <tr key={idx}>
-                                            {headers.map(h => (
-                                                <td key={h} style={{ padding: '10px 12px', borderBottom: '1px solid var(--admin-border)' }}>
-                                                    {row[h]}
-                                                </td>
+                        <div style={{ display: 'grid', gridTemplateColumns: '280px minmax(0, 1fr)', gap: 20, padding: 20 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                {targetFields.map((field) => (
+                                    <div key={field.key} className="mac-field">
+                                        <span className="mac-label">{field.label}</span>
+                                        <div className="mac-select-wrap" style={{ width: '100%' }}>
+                                            <select
+                                                value={mapping[field.key] || ''}
+                                                onChange={(e) =>
+                                                    setMapping({ ...mapping, [field.key]: e.target.value })
+                                                }
+                                                className="mac-select"
+                                            >
+                                                <option value="">— No importar —</option>
+                                                {headers.map((h) => (
+                                                    <option key={h} value={h}>
+                                                        {h}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <span className="mac-select-chevron">
+                                                <ChevronDown size={13.5} />
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="mac-table-scroll" style={{ border: '1px solid var(--mac-border)', borderRadius: 10 }}>
+                                <table className="mac-table">
+                                    <thead>
+                                        <tr>
+                                            {headers.map((h) => (
+                                                <th key={h}>{h}</th>
                                             ))}
                                         </tr>
+                                    </thead>
+                                    <tbody>
+                                        {preview.map((row, idx) => (
+                                            <tr key={idx}>
+                                                {headers.map((h) => (
+                                                    <td key={h}>{row[h]}</td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* Step 3 */}
+                {step === 3 && result && (
+                    <section className="mac-card" style={{ padding: '40px 28px', textAlign: 'center' }}>
+                        <div
+                            className="mac-empty-icon"
+                            style={{
+                                width: 52,
+                                height: 52,
+                                margin: '0 auto 14px',
+                                background: 'var(--mac-success-soft)',
+                                color: 'var(--mac-success)',
+                            }}
+                        >
+                            <CheckCircle2 size={26} />
+                        </div>
+                        <h2 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 650 }}>
+                            Importación finalizada
+                        </h2>
+                        <p style={{ margin: '0 auto 22px', fontSize: 13.5, color: 'var(--mac-text-secondary)' }}>
+                            Se registraron <strong>{result.imported}</strong> clientes nuevos y se omitieron{' '}
+                            <strong>{result.skipped}</strong> filas duplicadas o incompletas.
+                        </p>
+
+                        {result.errors && result.errors.length > 0 && (
+                            <div
+                                style={{
+                                    maxWidth: 640,
+                                    margin: '0 auto 24px',
+                                    padding: '14px 16px',
+                                    borderRadius: 10,
+                                    background: 'var(--mac-danger-soft)',
+                                    border: '1px solid rgba(220, 38, 38, 0.25)',
+                                    textAlign: 'left',
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, color: 'var(--mac-danger)', marginBottom: 8 }}>
+                                    <AlertTriangle size={15} />
+                                    Detalle de filas omitidas
+                                </div>
+                                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--mac-text-secondary)' }}>
+                                    {result.errors.map((err, i) => (
+                                        <li key={i} style={{ marginBottom: 3 }}>
+                                            {err}
+                                        </li>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            )}
+                                </ul>
+                            </div>
+                        )}
 
-            {/* STEP 3: RESULT */}
-            {step === 3 && result && (
-                <div style={{ background: 'var(--admin-bg-panel)', borderRadius: '12px', padding: '40px', border: '1px solid var(--admin-border)', textAlign: 'center' }}>
-                    <div style={{ display: 'inline-flex', padding: '20px', background: 'var(--admin-green-100)', borderRadius: '50%', marginBottom: '24px' }}>
-                        <CheckCircle size={48} color="var(--admin-green-600)" />
-                    </div>
-                    <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '8px' }}>Importación Completada</h2>
-                    <p style={{ color: 'var(--admin-text-muted)', marginBottom: '32px', fontSize: '15px' }}>
-                        Se importaron <strong>{result.imported}</strong> clientes correctamente. 
-                        Se omitieron <strong>{result.skipped}</strong> filas.
-                    </p>
-
-                    {result.errors && result.errors.length > 0 && (
-                        <div style={{ background: 'var(--admin-red-50)', padding: '16px', borderRadius: '8px', textAlign: 'left', marginBottom: '32px', border: '1px solid var(--admin-red-200)' }}>
-                            <h3 style={{ fontSize: '14px', fontWeight: 'bold', color: 'var(--admin-red-800)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <AlertTriangle size={16} /> Detalles de Omisiones
-                            </h3>
-                            <ul style={{ margin: 0, paddingLeft: '20px', color: 'var(--admin-red-700)', fontSize: '13px' }}>
-                                {result.errors.map((err, i) => <li key={i} style={{ marginBottom: '4px' }}>{err}</li>)}
-                            </ul>
-                        </div>
-                    )}
-
-                    <Link href="/admin/clientes" className="admin-btn-primary" style={{ display: 'inline-flex', padding: '12px 32px' }}>
-                        Volver a la Lista de Clientes
-                    </Link>
-                </div>
-            )}
+                        <Link href="/admin/clientes" className="mac-btn mac-btn--primary">
+                            <span>Ir al directorio de clientes</span>
+                            <ArrowRight size={14.5} />
+                        </Link>
+                    </section>
+                )}
+            </div>
         </AdminLayout>
     );
 }

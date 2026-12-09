@@ -8,7 +8,7 @@
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Manrope Variable', system-ui, -apple-system, sans-serif;
     color: #0f172a;
 }
 
@@ -215,8 +215,8 @@
 }
 
 .kimura-discount-pill {
-    background: #004797;
-    color: #ffffff;
+    background: var(--color-promo, #f59e0b);
+    color: var(--color-promo-ink, #102a43);
     font-size: 12px;
     font-weight: 800;
     padding: 5px 11px;
@@ -460,32 +460,30 @@
 
 /* Resumen rápido de especificaciones en el Buy Box */
 .kimura-quick-specs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-bottom: 16px;
 }
 
 .kimura-quick-spec-item {
-    background: #ffffff;
-    border: 1px solid #e8eef5;
-    border-radius: 10px;
-    padding: 9px 12px;
+    display: flex;
+    gap: 5px;
+    align-items: baseline;
     min-width: 0;
 }
 
 .kimura-quick-spec-label {
-    display: block;
-    font-size: 11px;
+    display: inline;
+    font-size: 13px;
     font-weight: 600;
     color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    margin-bottom: 2px;
+    text-transform: none;
+    letter-spacing: normal;
 }
 
 .kimura-quick-spec-val {
-    display: block;
+    display: inline;
     font-size: 13px;
     font-weight: 700;
     color: #1e293b;
@@ -628,6 +626,70 @@
     transform: translateY(-1px);
 }
 
+.kimura-b2b-quote-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #dbe5f0;
+}
+
+.kimura-b2b-quote-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.kimura-b2b-quote-copy strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.kimura-b2b-quote-copy span {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.kimura-b2b-quote-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 9px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #004797;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+}
+
+.kimura-b2b-quote-btn:hover {
+    background: #004797;
+    border-color: #004797;
+    color: #ffffff;
+}
+
+@media (max-width: 520px) {
+    .kimura-b2b-quote-box {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .kimura-b2b-quote-btn {
+        justify-content: center;
+    }
+}
+
 .kimura-secondary-actions {
     display: flex;
     align-items: center;
@@ -652,6 +714,7 @@
     font-weight: 600;
     cursor: pointer;
     transition: all 0.18s ease;
+    text-decoration: none;
 }
 
 .kimura-sec-link:hover {
@@ -798,8 +861,7 @@
     font-weight: 700;
 }
 
-.kimura-rich-desc ul,
-.kimura-rich-desc ol {
+.kimura-rich-desc ul {
     margin: 0 0 16px 0;
     padding-left: 0;
     list-style: none;
@@ -807,17 +869,24 @@
     gap: 10px;
 }
 
-.kimura-rich-desc li {
+.kimura-rich-desc ol {
+    margin: 0 0 16px 0;
+    padding-left: 1.4em;
+    display: grid;
+    gap: 10px;
+}
+
+.kimura-rich-desc ul > li {
     position: relative;
     padding-left: 22px;
     line-height: 1.65;
 }
 
-.kimura-rich-desc li::before {
+.kimura-rich-desc ul > li::before {
     content: '';
     position: absolute;
-    left: 4px;
-    top: 9px;
+    left: 2px;
+    top: 0.62em;
     width: 7px;
     height: 7px;
     border-radius: 50%;
@@ -1390,11 +1459,180 @@
 .product-description {
     color: #34445b;
     font-size: 15px;
-    line-height: 1.8;
+    line-height: 1.75;
 }
 
-.product-description p { margin: 0 0 1em; }
-.product-description p:last-child { margin-bottom: 0; }
-.product-description ul { margin: .4em 0 1.1em; padding-left: 1.35em; }
-.product-description li { padding-left: .25em; margin: .3em 0; }
-.product-description strong { color: #172d49; font-weight: 700; }
+/* Ficha comercial: la fotografía, el precio y la acción de compra son protagonistas. */
+.efe-producto-page { background: #f5f7fa; }
+.efe-producto-container { padding-top: 18px; }
+.kimura-pdp-hero {
+    border-radius: 12px;
+    border-color: #e6ebf1;
+    box-shadow: 0 2px 12px rgba(18, 38, 63, .035);
+    gap: 30px;
+}
+.kimura-main-viewport {
+    background: #fff;
+    border-radius: 10px;
+    border-color: #edf0f4;
+}
+.kimura-main-viewport [role="button"]:focus-visible,
+.kimura-thumb-btn:focus-visible,
+.kimura-purchase-controls button:focus-visible,
+.kimura-sec-link:focus-visible {
+    outline: 3px solid #78aff0;
+    outline-offset: 3px;
+}
+.kimura-thumb-btn { border-radius: 8px; background: #fff; }
+.kimura-brand-pill {
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    font-size: 12px;
+    letter-spacing: .45px;
+}
+.kimura-brand-pill:hover { background: transparent; text-decoration: underline; }
+.kimura-pdp-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 750; }
+.kimura-stock-badge { border-radius: 6px; }
+.kimura-stock-badge.in-stock { background: #ecf8f0; color: #17683a; }
+.kimura-stock-badge.low-stock { background: #fff5e5; color: #945500; }
+.kimura-price-panel {
+    background: #f5f8fc;
+    border: 0;
+    border-left: 3px solid #0756a8;
+    border-radius: 0 8px 8px 0;
+    padding: 14px 17px;
+    margin-bottom: 16px;
+}
+.kimura-price-label { color: #52647b; font-size: 12px; font-weight: 650; margin-bottom: 6px; }
+.kimura-price-now { color: #073c78; }
+.kimura-savings-tag { border-radius: 5px; }
+.kimura-purchase-controls .kimura-btn-add-cart {
+    color: #fff;
+    background: #004797;
+    border-color: #004797;
+    border-radius: 8px;
+}
+.kimura-purchase-controls .kimura-btn-add-cart:hover:not(:disabled) { background: #003575; }
+.kimura-purchase-controls .kimura-btn-buy-now:not(:disabled) {
+    color: #004797;
+    background: #fff;
+    border: 1px solid #004797;
+    border-radius: 8px;
+    box-shadow: none;
+}
+.kimura-purchase-controls .kimura-btn-buy-now:hover:not(:disabled) { background: #eef5fd; }
+.kimura-qty-stepper { border-radius: 8px; }
+.kimura-trust-item { background: transparent; border: 0; padding: 8px 3px; }
+.kimura-logistics-card { border-radius: 9px; }
+.kimura-pdp-tabs, .kimura-bundle-panel, .kimura-reviews-card { border-radius: 12px; }
+@media (min-width: 992px) {
+    .kimura-pdp-hero { gap: clamp(32px, 4vw, 58px); }
+}
+@media (max-width: 767px) {
+    .efe-producto-container { padding-inline: 14px; }
+    .kimura-pdp-hero { padding: 16px; gap: 20px; }
+    .kimura-main-viewport { max-height: 360px; }
+    .kimura-trust-strip { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+    .kimura-trust-item { font-size: 11px; gap: 5px; }
+    .kimura-trust-item svg { width: 15px; height: 15px; }
+    .kimura-pdp-topbar { margin-bottom: 12px; }
+    .kimura-pdp-title { font-size: 22px; }
+}
+
+/* Ranuras unificadas de ProductCard en carrusel de productos similares */
+.kimura-rel-slot {
+    flex: 0 0 calc((100% - 42px) / 4);
+    min-width: 220px;
+    display: flex;
+}
+
+@media (max-width: 991px) {
+    .kimura-rel-slot {
+        flex: 0 0 calc((100% - 24px) / 3);
+        min-width: 190px;
+    }
+}
+
+@media (max-width: 639px) {
+    .kimura-rel-slot {
+        flex: 0 0 calc((100% - 10px) / 2);
+        min-width: 156px;
+    }
+}
+
+/* Ficha comercial: navegación clara y zonas diferenciadas sin perder la marca Kimora. */
+.kimura-pdp-hero { padding: clamp(20px, 3vw, 34px); }
+.kimura-pdp-title { line-height: 1.22; margin-bottom: 14px; }
+.kimura-product-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: 0 0 18px;
+    margin-bottom: 17px;
+    border-bottom: 1px solid #e8edf3;
+}
+.kimura-product-shortcuts a {
+    color: #0751a0;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.kimura-product-shortcuts a:hover { text-decoration: underline; }
+.kimura-product-shortcuts a:focus-visible,
+.kimura-tab-trigger:focus-visible,
+.kimura-bundle-card:focus-visible,
+.kimura-tab-panel:focus-visible { outline: 3px solid #78aff0; outline-offset: 3px; }
+.kimura-price-panel {
+    background: #f5f8fc;
+    border-left: 0;
+    border-radius: 10px;
+    padding: 19px 20px;
+}
+.kimura-price-label { text-transform: uppercase; letter-spacing: .05em; }
+.kimura-price-now { font-size: clamp(28px, 2.7vw, 36px); line-height: 1.1; }
+.kimura-savings-tag { background: var(--color-promo-soft, #fff4df); color: var(--color-promo-ink, #102a43); }
+.kimura-quick-specs { margin-top: 0; }
+.kimura-purchase-controls { padding-top: 4px; }
+.kimura-delivery-section { scroll-margin-top: 100px; margin-top: 8px; }
+.kimura-delivery-heading { margin: 0 0 10px; color: #152c4b; font-size: 14px; font-weight: 750; }
+.kimura-delivery-lines { display: grid; gap: 6px; font-size: 13px; line-height: 1.45; color: #475569; }
+.kimura-delivery-lines p { margin: 0; }
+.kimura-delivery-lines strong { color: #102a43; }
+.kimura-delivery-lines summary { width: fit-content; color: #004797; font-weight: 650; cursor: pointer; }
+.kimura-delivery-lines details p { padding-top: 6px; }
+.kimura-logistics-card { background: #fafcff; }
+.kimura-details-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 24px 28px 18px;
+}
+.kimura-details-heading span { color: #2862a1; font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.kimura-details-heading h2 { margin: 4px 0 0; color: #10213d; font-size: clamp(19px, 2vw, 23px); font-weight: 750; }
+.kimura-details-heading p { margin: 0; color: #63748a; font-size: 13px; }
+.kimura-pdp-tabs { scroll-margin-top: 100px; }
+.kimura-tabs-nav { background: #fff; padding: 0 20px; }
+.kimura-tab-trigger.is-active { border-radius: 0; }
+.kimura-section-subtitle { margin: 7px 0 0; font-size: 13px; color: #617189; line-height: 1.5; }
+.kimura-bundle-error { margin: 0; color: #a52d2d; font-size: 12px; line-height: 1.5; }
+.kimura-bundle-card[role="checkbox"]:hover { border-color: #7ca6d3; }
+.kimura-related-track { scroll-padding-inline: 2px; }
+.kimura-rel-slot { scroll-snap-align: start; }
+#product-reviews-section { scroll-margin-top: 100px; }
+.sticky-bottom-cta { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+@media (max-width: 767px) {
+    .kimura-pdp-hero { padding: 16px; }
+    .kimura-product-shortcuts { gap: 8px 14px; margin-bottom: 14px; padding-bottom: 14px; }
+    .kimura-price-panel { padding: 15px 16px; }
+    .kimura-details-heading { padding: 21px 18px 15px; }
+    .kimura-details-heading p { font-size: 12px; }
+    .kimura-tabs-nav { padding: 0 8px; }
+    .kimura-tab-trigger { padding: 13px 12px; font-size: 12px; }
+    .kimura-related-track { grid-auto-columns: calc((100% - 12px) / 2); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .kimura-related-track { scroll-behavior: auto; }
+}

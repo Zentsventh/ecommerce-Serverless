@@ -27,10 +27,18 @@ class ProductoImagen extends Model
     {
         if (empty($value)) return $value;
         if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://')) return $value;
+        if (preg_match('#^/images/optimized/products/[^/?]+-v1-1600\.webp$#D', $value)) {
+            return $value.'?v=2';
+        }
+        // Managed assets always live on public, regardless of the private default disk.
+        $managedPath = preg_replace('#^/?storage/#', '', $value);
+        if (preg_match('#^productos/[1-9][0-9]*/[^/]+-[a-f0-9]{24}-v1-1600\.webp$#D', $managedPath)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->url($managedPath);
+        }
         if (str_starts_with($value, '/') && ! str_starts_with($value, '/storage/')) return $value;
         if (str_starts_with($value, '/storage/')) {
             $disk = config('filesystems.default', 'public');
-            if ($disk === 'azure') {
+            if ($disk === 'azure' && !\Illuminate\Support\Facades\Storage::disk('public')->exists(ltrim(substr($value, 8), '/'))) {
                 $relative = ltrim(substr($value, 8), '/');
                 try {
                     return \Illuminate\Support\Facades\Storage::disk('azure')->url($relative);
@@ -77,7 +85,8 @@ class ProductoImagen extends Model
         try {
             // Product image paths are public assets; do not build a public URL
             // from the private default disk used by backups and documents.
-            $disk = config('filesystems.default') === 'azure' ? 'azure' : 'public';
+            $disk = config('filesystems.default') === 'azure'
+                && !\Illuminate\Support\Facades\Storage::disk('public')->exists($value) ? 'azure' : 'public';
             return \Illuminate\Support\Facades\Storage::disk($disk)->url($value);
         } catch (\Throwable $e) {
             return '/storage/' . ltrim($value, '/');

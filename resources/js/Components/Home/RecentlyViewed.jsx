@@ -1,6 +1,7 @@
 import '../../../css/home/recently-viewed.css';
 import React, { useState, useEffect } from 'react';
 import { Link } from '@inertiajs/react';
+import { productImageProps } from '../../utils/productImages';
 
 export default function RecentlyViewed() {
     const [viewed, setViewed] = useState([]);
@@ -25,7 +26,7 @@ export default function RecentlyViewed() {
                 {viewed.map((prod) => (
                     <Link key={prod.id} href={`/producto/${prod.slug}`} className="efe-story-item">
                         <div className="efe-story-ring">
-                            <img src={prod.imagen?.startsWith('http') || prod.imagen?.startsWith('/storage') || prod.imagen?.startsWith('/images') ? prod.imagen : `/storage/${prod.imagen}`} alt={prod.nombre} className="efe-story-img" />
+                            <img src={productImageProps(prod.imagen?.startsWith('http') || prod.imagen?.startsWith('/storage') || prod.imagen?.startsWith('/images') ? prod.imagen : `/storage/${prod.imagen}`, 320, '120px').src} alt={prod.nombre} className="efe-story-img" />
                         </div>
                         <span className="efe-story-name">{prod.nombre.substring(0, 15)}...</span>
                     </Link>

@@ -138,14 +138,11 @@ class ProcessIncomingWebhookJob implements ShouldQueue
         $conversation->refresh();
 
         // Broadcast en tiempo real al panel
-        DB::afterCommit(function () use ($inboundMessage, $conversation, $mediaId) {
-            if ($mediaId) {
-                try {
-                    ProcessWhatsAppMediaJob::dispatch($inboundMessage->id, $mediaId, $inboundMessage->media_mime_type ?? 'application/octet-stream');
-                } catch (\Throwable $exception) {
-                    Log::warning('WhatsApp media could not be queued', ['type' => get_class($exception)]);
-                }
-            }
+        if ($mediaId) {
+            ProcessWhatsAppMediaJob::dispatch($inboundMessage->id, $mediaId, $inboundMessage->media_mime_type ?? 'application/octet-stream')
+                ->onConnection('database')->onQueue('default');
+        }
+        DB::afterCommit(function () use ($inboundMessage, $conversation) {
             try {
                 broadcast(new NewMessageReceived($inboundMessage))->toOthers();
                 broadcast(new ConversationUpdated($conversation))->toOthers();
@@ -158,11 +155,7 @@ class ProcessIncomingWebhookJob implements ShouldQueue
         if ($conversation->status === 'bot_active' && $from && $type === 'text') {
             $settings = ChatbotConfig::first();
             if ($settings && $settings->is_bot_active) {
-                try {
-                    ProcessWhatsAppMessageJob::dispatch($inboundMessage->id)->afterCommit();
-                } catch (\Throwable $exception) {
-                    Log::warning('WhatsApp bot reply could not be queued', ['type' => get_class($exception)]);
-                }
+                ProcessWhatsAppMessageJob::dispatch($inboundMessage->id)->onConnection('database')->onQueue('default');
             }
         }
     }

@@ -74,27 +74,26 @@ class AdminAuthController extends Controller
         return redirect()->route('admin.login');
     }
 
-    private function destination(Usuario $user): ?string
+    public function destination(Usuario $user): ?string
     {
         if ($user->estado !== 'activo' || ! $user->roles()->where('nombre', '!=', 'cliente')->exists()) {
             return null;
         }
         foreach ([
-            'ver_dashboard' => '/admin', 'pos.vender' => '/admin/pos',
-            'inventario.gestionar' => '/admin/inventario', 'ver_productos' => '/admin/products',
-            'ver_pedidos' => '/admin/pedidos', 'crm.gestionar' => '/admin/crm/dashboard',
-            'marketing.gestionar' => '/admin/marketing/campaigns', 'finanzas.gestionar' => '/admin/gastos',
-            'ver_usuarios' => '/admin/clientes', 'usuarios.gestionar' => '/admin/roles',
-            'ver_analiticas' => '/admin/analiticas', 'gestionar_ajustes' => '/admin/ajustes',
-            'gestionar_cupones' => '/admin/cupones', 'gestionar_categorias' => '/admin/categorias',
-            'gestionar_marcas' => '/admin/marcas', 'gestionar_omnichannel' => '/admin/inbox',
-            'editar_pedido' => '/admin/rma',
-        ] as $permission => $path) {
+            'ver_analiticas',
+            'ver_productos',
+            'inventario.gestionar',
+            'ver_pedidos',
+            'pos.vender',
+            'ver_usuarios',
+            'gestionar_omnichannel',
+            'trabajadores.ver',
+        ] as $permission) {
             if ($user->tienePermiso($permission)) {
-                return $path;
+                return '/admin';
             }
         }
 
-        return null;
+        return $user->esAdmin() ? '/admin' : null;
     }
 }

@@ -44,9 +44,10 @@ class PosService
             ->where('producto.activo', true)
             ->where('variante.activo', true);
 
+        $availableStock = 'CAST(variante.stock AS SIGNED) - COALESCE(res.reservado, 0)';
         if ($reservedSub) {
             $query->leftJoinSub($reservedSub, 'res', 'res.variante_id', '=', 'variante.id')
-                ->whereRaw('GREATEST(0, CAST(variante.stock AS SIGNED) - COALESCE(res.reservado, 0)) > 0');
+                ->whereRaw($availableStock.' > 0');
         }
 
         if ($search) {
@@ -66,7 +67,9 @@ class PosService
             'variante.id as variante_id',
             'variante.sku',
             'variante.precio',
-            DB::raw($reservedSub ? 'GREATEST(0, CAST(variante.stock AS SIGNED) - COALESCE(res.reservado, 0)) as stock' : 'variante.stock as stock'),
+            DB::raw($reservedSub ? $availableStock.' as stock' : 'variante.stock as stock'),
+            'variante.stock_minimo',
+            'variante.stock_seguridad',
             'variante.atributos',
             'producto_imagen.url as imagen',
             'marca.nombre as marca_nombre',
@@ -248,12 +251,16 @@ class PosService
 
     private function resolveClient(?array $clienteData): ?int
     {
-        if (! $clienteData || empty($clienteData['numero_documento'])) {
+        if (! $clienteData || (empty($clienteData['numero_documento']) && empty($clienteData['nombre_razon_social']) && empty($clienteData['telefono']) && empty($clienteData['correo']))) {
             return null;
         }
 
         $documentType = strtoupper(trim($clienteData['tipo_documento'] ?? 'DNI'));
-        $documentNumber = strtoupper(trim($clienteData['numero_documento']));
+        $documentNumber = strtoupper(trim($clienteData['numero_documento'] ?? ''));
+        if ($documentNumber === '') {
+            $documentType = 'SIN_DOCUMENTO';
+            $documentNumber = 'POS-'.strtoupper(\Illuminate\Support\Str::random(16));
+        }
         $clientUsers = DB::table('usuario')->whereNull('deleted_at')->where('tipo_documento', $documentType)->where('dni', $documentNumber)->pluck('id');
         $userId = $clientUsers->count() === 1 ? $clientUsers->first() : null;
         $clienteRow = DB::table('clientes')->where('tipo_documento', $documentType)->where('numero_documento', $documentNumber)->first();
@@ -261,6 +268,10 @@ class PosService
             DB::table('clientes')->where('id', $clienteRow->id)->update([
                 'nombre_razon_social' => $clienteData['nombre_razon_social'] ?? $clienteRow->nombre_razon_social,
                 'direccion' => $clienteData['direccion'] ?? $clienteRow->direccion,
+                'nombres' => ($clienteData['nombres'] ?? null) ?: $clienteRow->nombres,
+                'apellidos' => ($clienteData['apellidos'] ?? null) ?: $clienteRow->apellidos,
+                'telefono' => ($clienteData['telefono'] ?? null) ?: $clienteRow->telefono,
+                'correo' => ($clienteData['correo'] ?? null) ?: $clienteRow->correo,
                 'updated_at' => now(),
             ]);
 
@@ -273,6 +284,10 @@ class PosService
             'numero_documento' => $documentNumber,
             'nombre_razon_social' => $clienteData['nombre_razon_social'] ?? 'Sin Nombre',
             'direccion' => $clienteData['direccion'] ?? '',
+            'nombres' => $clienteData['nombres'] ?? null,
+            'apellidos' => $clienteData['apellidos'] ?? null,
+            'telefono' => $clienteData['telefono'] ?? null,
+            'correo' => $clienteData['correo'] ?? null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);

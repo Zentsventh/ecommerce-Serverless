@@ -2,7 +2,7 @@ import { csrfFetch } from '../../utils/csrfFetch';
 import { useState, useEffect, useRef } from 'react';
 
 /* Botón flotante de chatbot inteligente conectado a Gemini */
-export default function ChatBot({ user }) {
+export default function ChatBot({ user, openRequest = 0 }) {
     const [isOpen, setIsOpen] = useState(false);
     const [message, setMessage] = useState('');
     const [messages, setMessages] = useState([]);
@@ -21,7 +21,12 @@ export default function ChatBot({ user }) {
     const authUser = user ?? null;
 
     useEffect(() => {
+        if (openRequest > 0) setIsOpen(true);
+    }, [openRequest]);
+
+    useEffect(() => {
         if (!isOpen) return;
+        panelRef.current?.focus({ preventScroll: true });
         const viewport = window.visualViewport;
         const resize = () => {
             const inset = Math.max(0, window.innerHeight - (viewport?.height ?? window.innerHeight) - (viewport?.offsetTop ?? 0));
@@ -262,9 +267,10 @@ export default function ChatBot({ user }) {
             <div ref={wrapperRef} className="efe-chatbot-wrapper">
                 {isOpen ? (
                     <button
+                        type="button"
                         className="efe-chatbot-btn--close"
                         onClick={() => setIsOpen(false)}
-                        aria-label="Cerrar chat"
+                        aria-label="Cerrar panel de asistencia"
                     >
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
                             <line x1="18" y1="6" x2="6" y2="18" />
@@ -273,6 +279,7 @@ export default function ChatBot({ user }) {
                     </button>
                 ) : (
                     <button
+                        type="button"
                         className="efe-chatbot-btn"
                         onClick={() => setIsOpen(true)}
                         aria-label="Abrir chat"
@@ -286,14 +293,17 @@ export default function ChatBot({ user }) {
             </div>
 
             {isOpen && (
-                <div ref={panelRef} className="efe-chat-panel" role="dialog" aria-label="Chat de ayuda" onKeyDown={event => {
+                <div ref={panelRef} className="efe-chat-panel" role="dialog" aria-label="Asistencia en línea" tabIndex={-1} onKeyDown={event => {
                     if (event.key === 'Escape') {
                         setIsOpen(false);
-                        wrapperRef.current?.querySelector('button')?.focus();
+                        (document.getElementById('mobile-chat-open') || wrapperRef.current?.querySelector('button'))?.focus();
                     }
                 }}>
                     <div className="efe-chat-header">
                         <div className="efe-chat-header-left">
+                            <div className="efe-chat-badge" aria-hidden="true">
+                                <img src="/images/chatbot_kimora.png?v=2" alt="" />
+                            </div>
                             <div className="efe-chat-header-text">
                                 <h4>{agentName}</h4>
                                 <div className="efe-chat-online">
@@ -350,40 +360,41 @@ export default function ChatBot({ user }) {
                     <div className="efe-chat-body" style={{ display: 'flex', flexDirection: 'column' }}>
                         <div className="efe-chat-welcome">
                             <h5 className="efe-chat-welcome-title">
-                                {getVisitorName() 
-                                    ? `¡Hola, ${getVisitorName()}! 👋` 
-                                    : `¡Hola! Soy ${agentName}`}
+                                {getVisitorName()
+                                    ? `Hola, ${getVisitorName()}`
+                                    : agentName}
                             </h5>
                             <p className="efe-chat-welcome-text">
-                                Tu asistente virtual de Kimora. Estoy aquí para ayudarte con tus compras, consultas y más.
+                                Consultas sobre equipos, estado de pedidos y entregas en Lima Metropolitana.
                             </p>
                         </div>
 
                         {messages.length === 0 && (
                             <div className="efe-chat-suggestions">
-                                <span className="efe-chat-suggestions-label">Preguntas frecuentes</span>
-                                <button className="efe-chat-chip" onClick={() => sendMessage("¿Cómo veo el estado de mi pedido?")}>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                                <span className="efe-chat-suggestions-label">Consultas rápidas</span>
+                                <button type="button" className="efe-chat-chip" onClick={() => sendMessage("¿Cómo veo el estado de mi pedido?")}>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
                                         <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
                                         <line x1="12" y1="22.08" x2="12" y2="12" />
                                     </svg>
                                     Estado de mi pedido
                                 </button>
-                                <button className="efe-chat-chip" onClick={() => sendMessage("¿Cuáles son los métodos de pago?")}>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <rect x="1" y="4" width="22" height="16" rx="2" />
-                                        <line x1="1" y1="10" x2="23" y2="10" />
+                                <button type="button" className="efe-chat-chip" onClick={() => sendMessage("¿Cuál es la cobertura y plazo de entrega?")}>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                                        <rect x="1" y="3" width="15" height="13" rx="2" />
+                                        <path d="M16 8h4l3 3v5h-7V8z" />
+                                        <circle cx="5.5" cy="18.5" r="2.5" />
+                                        <circle cx="18.5" cy="18.5" r="2.5" />
                                     </svg>
-                                    Métodos de pago
+                                    Cobertura de entrega
                                 </button>
-                                <button className="efe-chat-chip" onClick={() => sendMessage("¿Qué herramientas de ferretería tienen disponibles?")}>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <polyline points="23 4 23 10 17 10" />
-                                        <polyline points="1 20 1 14 7 14" />
-                                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                                <button type="button" className="efe-chat-chip" onClick={() => sendMessage("¿Qué herramientas tienen disponibles?")}>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                                        <circle cx="11" cy="11" r="8" />
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
                                     </svg>
-                                    Consultar productos
+                                    Consultar equipos
                                 </button>
                             </div>
                         )}

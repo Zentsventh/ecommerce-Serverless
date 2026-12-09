@@ -2,10 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import axios from "axios";
 import {
-  ArrowUpRight,
   Bell,
   CheckCheck,
-  ChevronDown,
   ChevronRight,
   ExternalLink,
   LogOut,
@@ -17,13 +15,14 @@ import {
 } from "lucide-react";
 import {
   activeItem,
-  canAccess,
   visibleNavigation,
 } from "../Components/Admin/navigation";
 import PanelCommandPalette from "../Components/Admin/PanelCommandPalette";
 import useDialog from "../Components/Admin/useDialog";
 import "../../css/admin/admin.css";
 import "../../css/admin/workspace.css";
+import "../../css/admin/macos-glass.css";
+import "../../css/admin/panel-refined.css";
 
 const readPreference = (key, fallback) => {
   try {
@@ -32,6 +31,7 @@ const readPreference = (key, fallback) => {
     return fallback;
   }
 };
+
 const writePreference = (key, value) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -43,7 +43,6 @@ export default function AdminLayout({
   title,
   headerActions,
   section,
-  logoUrl,
 }) {
   const { url, props } = usePage();
   const user = props.auth?.user;
@@ -54,26 +53,28 @@ export default function AdminLayout({
     )
     .filter((item) => activeItem(item, url))
     .sort((a, b) => b.href.length - a.href.length)[0];
+
   const [collapsed, setCollapsed] = useState(() =>
     readPreference("novape.panel.collapsed", false),
   );
-  const [closedGroups, setClosedGroups] = useState(() =>
-    readPreference("novape.panel.groups", []),
-  );
-  const [mobile, setMobile] = useState(false),
-    [palette, setPalette] = useState(false),
-    [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState([]),
-    [notificationError, setNotificationError] = useState(""),
-    [reading, setReading] = useState(false);
-  const [navigating, setNavigating] = useState(false),
-    [dismissed, setDismissed] = useState(null);
-  const mobileDialog = useRef(null),
-    notificationPanel = useRef(null);
+  const [mobile, setMobile] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationError, setNotificationError] = useState("");
+  const [reading, setReading] = useState(false);
+  const [navigating, setNavigating] = useState(false);
+  const [dismissed, setDismissed] = useState(null);
+
+  const mobileDialog = useRef(null);
+  const notificationPanel = useRef(null);
+
   const closeMobile = useCallback(() => setMobile(false), []);
   const closePalette = useCallback(() => setPalette(false), []);
   useDialog(mobile, mobileDialog, closeMobile);
+
   const unread = notifications.filter((n) => !n.read).length;
+
   const refreshNotifications = useCallback(async () => {
     try {
       const { data } = await axios.get("/admin/notificaciones");
@@ -83,6 +84,7 @@ export default function AdminLayout({
       setNotificationError("No se pudieron cargar las notificaciones.");
     }
   }, []);
+
   useEffect(() => {
     refreshNotifications();
     const timer = setInterval(() => {
@@ -90,17 +92,25 @@ export default function AdminLayout({
     }, 60000);
     return () => clearInterval(timer);
   }, [refreshNotifications]);
+
   useEffect(() => {
     setMobile(false);
     setShowNotifications(false);
     setDismissed(null);
   }, [url, props.flash?.success, props.flash?.error]);
+
   useEffect(() => {
     writePreference("novape.panel.collapsed", collapsed);
   }, [collapsed]);
+
   useEffect(() => {
-    writePreference("novape.panel.groups", closedGroups);
-  }, [closedGroups]);
+    // Panel solo en modo claro: limpia cualquier preferencia oscura previa.
+    try {
+      localStorage.removeItem("kimora.panel.theme");
+    } catch {}
+    document.documentElement.removeAttribute("data-theme");
+  }, []);
+
   useEffect(() => {
     const start = router.on("start", () => setNavigating(true));
     const finish = router.on("finish", () => setNavigating(false));
@@ -109,6 +119,7 @@ export default function AdminLayout({
       finish();
     };
   }, []);
+
   useEffect(() => {
     const keyboard = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -121,8 +132,9 @@ export default function AdminLayout({
       if (
         notificationPanel.current &&
         !notificationPanel.current.contains(event.target)
-      )
+      ) {
         setShowNotifications(false);
+      }
     };
     document.addEventListener("keydown", keyboard);
     document.addEventListener("pointerdown", outside);
@@ -131,6 +143,7 @@ export default function AdminLayout({
       document.removeEventListener("pointerdown", outside);
     };
   }, []);
+
   const read = async (notification = null) => {
     setReading(true);
     setNotificationError("");
@@ -157,15 +170,14 @@ export default function AdminLayout({
       setReading(false);
     }
   };
-  const toggleGroup = (label) =>
-    setClosedGroups((items) =>
-      items.includes(label)
-        ? items.filter((item) => item !== label)
-        : [...items, label],
-    );
+
   const initials =
-    `${user?.nombres?.charAt(0) || "N"}${user?.apellidos?.charAt(0) || ""}`.toUpperCase();
+    `${user?.nombres?.charAt(0) || "K"}${user?.apellidos?.charAt(0) || ""}`.toUpperCase();
+  const roleLabel =
+    user?.roles?.map((role) => role.nombre).join(" · ") || "Equipo KIMORA";
   const flash = props.flash?.error || props.flash?.success;
+  const homeHref = "/admin";
+
   return (
     <div
       className={`admin-layout panel-shell ${collapsed ? "is-collapsed" : ""} ${mobile ? "mobile-open" : ""} ${section === "workspace" ? "panel-crm" : ""}`}
@@ -173,6 +185,7 @@ export default function AdminLayout({
       <a href="#panel-content" className="panel-skip">
         Ir al contenido
       </a>
+
       {mobile && (
         <button
           className="panel-sidebar-backdrop"
@@ -180,6 +193,8 @@ export default function AdminLayout({
           onClick={closeMobile}
         />
       )}
+
+      {/* Executive #004797 Sidebar */}
       <aside
         className="admin-sidebar panel-sidebar"
         ref={mobileDialog}
@@ -189,107 +204,63 @@ export default function AdminLayout({
       >
         <div className="panel-brand">
           <Link
-            href={
-              canAccess(user, "ver_dashboard")
-                ? "/admin"
-                : groups[0]?.items[0]?.href || "/admin"
-            }
+            href={homeHref}
             aria-label="Inicio del panel KIMORA"
             className="panel-brand-link"
           >
+            {/* Full white wordmark when expanded (or on mobile drawer) */}
             <img
-              src="/images/logo-kimura-blanco.png?v=2"
-              alt="Logo Kimura"
-              className="panel-brand-logo"
-              onError={(e) => { if (!e.currentTarget.src.includes('logo-kimura-blanco.png')) e.currentTarget.src = '/images/logo-kimura-blanco.png?v=2'; }}
+              src="/images/logo-kimora-blanco.svg"
+              alt="KIMORA Ferretería"
+              className="panel-brand-logo panel-brand-logo--full"
             />
+            {/* Crisp compact monogram badge when sidebar is collapsed on desktop */}
+            <span className="panel-brand-monogram" aria-hidden="true">
+              <img src="/favicon.png?v=3" alt="" />
+            </span>
           </Link>
+
           <button
             type="button"
             onClick={closeMobile}
             className="panel-mobile-close panel-icon-button"
             aria-label="Cerrar navegación"
           >
-            <X size={19} />
+            <X size={18} />
           </button>
         </div>
-        <button
-          type="button"
-          className="panel-sidebar-search"
-          onClick={() => {
-            setMobile(false);
-            setPalette(true);
-          }}
-          title="Buscar en el panel (Ctrl+K)"
-        >
-          <Search size={17} />
-          <span>Buscar en el panel</span>
-          <kbd>⌘ K</kbd>
-        </button>
+
         <nav className="panel-navigation" aria-label="Módulos del panel">
-          {groups.map((group) => {
-            const active = group.items.some((item) => activeItem(item, url));
-            const closed =
-              !collapsed && closedGroups.includes(group.label) && !active;
-            return (
-              <section className="panel-nav-group" key={group.label}>
-                <button
-                  type="button"
-                  className="panel-nav-group-title"
-                  onClick={() => toggleGroup(group.label)}
-                  aria-expanded={!closed}
-                  aria-controls={`nav-${group.label.replace(/\W/g, "-")}`}
-                >
-                  <span>{group.label}</span>
-                  <ChevronDown
-                    size={12}
-                    className={closed ? "is-closed" : ""}
-                  />
-                </button>
-                <div
-                  id={`nav-${group.label.replace(/\W/g, "-")}`}
-                  hidden={closed}
-                >
-                  {group.items.map((item) => (
+          {groups.map((group) => (
+            <section className="panel-nav-group" key={group.label}>
+              <div className="panel-nav-section-label">{group.label}</div>
+              <div className="panel-nav-list">
+                {group.items.map((item) => {
+                  const isActive = activeItem(item, url);
+                  return (
                     <Link
                       href={item.href}
                       key={item.href}
-                      title={item.label}
-                      aria-current={activeItem(item, url) ? "page" : undefined}
-                      className={`panel-nav-link ${activeItem(item, url) ? "active" : ""}`}
+                      title={collapsed ? item.label : undefined}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`panel-nav-link ${isActive ? "active" : ""}`}
                     >
-                      <item.icon size={18} strokeWidth={1.7} />
+                      <item.icon size={17} strokeWidth={isActive ? 2 : 1.75} />
                       <span>{item.label}</span>
-                      {activeItem(item, url) && (
-                        <span className="panel-active-dot" />
-                      )}
                     </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </nav>
+
         <footer className="panel-sidebar-footer">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="panel-nav-link"
-            title="Abrir tienda"
-          >
-            <ExternalLink size={17} />
-            <span>Abrir tienda</span>
-            <ArrowUpRight size={14} />
-          </a>
           <div className="panel-profile">
             <span className="panel-avatar">{initials}</span>
             <span className="panel-profile-text">
               <strong>{user?.nombres || "Mi cuenta"}</strong>
-              <small>
-                {user?.roles?.map((role) => role.nombre).join(" · ") ||
-                  "Equipo KIMORA"}
-              </small>
+              <small>{roleLabel}</small>
             </span>
             <Link
               href="/admin/logout"
@@ -297,30 +268,34 @@ export default function AdminLayout({
               as="button"
               title="Cerrar sesión"
               aria-label="Cerrar sesión"
-              className="panel-icon-button"
+              className="panel-icon-button panel-logout-btn"
             >
-              <LogOut size={16} />
+              <LogOut size={15.5} strokeWidth={1.85} />
             </Link>
           </div>
         </footer>
       </aside>
+
+      {/* Main Workspace */}
       <main className="admin-main panel-main">
         <header className="admin-topbar panel-topbar">
           <div className="panel-topbar-left">
             <button
               type="button"
               className="panel-icon-button panel-desktop-menu"
+              title={collapsed ? "Expandir barra lateral" : "Contraer barra lateral"}
               aria-label={
                 collapsed ? "Expandir navegación" : "Contraer navegación"
               }
               onClick={() => setCollapsed((c) => !c)}
             >
               {collapsed ? (
-                <PanelLeftOpen size={19} />
+                <PanelLeftOpen size={17.5} strokeWidth={1.8} />
               ) : (
-                <PanelLeftClose size={19} />
+                <PanelLeftClose size={17.5} strokeWidth={1.8} />
               )}
             </button>
+
             <button
               type="button"
               className="panel-icon-button panel-mobile-menu"
@@ -328,25 +303,39 @@ export default function AdminLayout({
               aria-expanded={mobile}
               onClick={() => setMobile(true)}
             >
-              <Menu size={21} />
+              <Menu size={19} />
             </button>
+
             <nav className="panel-breadcrumb" aria-label="Ubicación">
-              <span>{current?.group || "Espacio de trabajo"}</span>
+              <span>{current?.group || "Panel KIMORA"}</span>
               <ChevronRight size={13} />
               <strong>{title || current?.label || "Panel de control"}</strong>
             </nav>
           </div>
+
           <div className="panel-topbar-actions">
             <button
               type="button"
               className="panel-search-trigger"
               onClick={() => setPalette(true)}
-              aria-label="Buscar en el panel"
+              aria-label="Buscar en el panel (Ctrl+K)"
             >
-              <Search size={16} />
-              <span>Buscar</span>
-              <kbd>Ctrl K</kbd>
+              <Search size={14} strokeWidth={1.85} />
+              <span>Buscar en el panel…</span>
+              <kbd>⌘K</kbd>
             </button>
+
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mac-topbar-store-link"
+              title="Abrir tienda pública en una pestaña nueva"
+            >
+              <span>Ver tienda</span>
+              <ExternalLink size={13} strokeWidth={1.85} />
+            </a>
+
             <div className="panel-notification-anchor" ref={notificationPanel}>
               <button
                 type="button"
@@ -358,9 +347,10 @@ export default function AdminLayout({
                 aria-label={`Notificaciones${unread ? `: ${unread} sin leer` : ""}`}
                 aria-expanded={showNotifications}
               >
-                <Bell size={19} />
+                <Bell size={17.5} strokeWidth={1.8} />
                 {unread > 0 && <span className="panel-notification-dot" />}
               </button>
+
               {showNotifications && (
                 <section
                   className="panel-notifications"
@@ -381,7 +371,7 @@ export default function AdminLayout({
                       disabled={!unread || reading}
                       onClick={() => read()}
                     >
-                      <CheckCheck size={18} />
+                      <CheckCheck size={16.5} />
                     </button>
                     <button
                       type="button"
@@ -389,9 +379,10 @@ export default function AdminLayout({
                       aria-label="Cerrar notificaciones"
                       onClick={() => setShowNotifications(false)}
                     >
-                      <X size={17} />
+                      <X size={16} />
                     </button>
                   </header>
+
                   {notificationError && (
                     <div className="panel-inline-error" role="alert">
                       {notificationError}
@@ -400,14 +391,12 @@ export default function AdminLayout({
                       </button>
                     </div>
                   )}
+
                   <div className="panel-notification-list">
                     {!notifications.length && !notificationError ? (
                       <div className="panel-empty">
-                        <Bell size={25} />
+                        <Bell size={22} />
                         <strong>Sin notificaciones</strong>
-                        <span>
-                          Las novedades de tu operación aparecerán aquí.
-                        </span>
                       </div>
                     ) : (
                       notifications.map((n) => (
@@ -419,7 +408,7 @@ export default function AdminLayout({
                           onClick={() => read(n)}
                         >
                           <span className="panel-notification-symbol">
-                            <Bell size={16} />
+                            <Bell size={15} />
                           </span>
                           <span>
                             <strong>{n.title}</strong>
@@ -433,14 +422,9 @@ export default function AdminLayout({
                 </section>
               )}
             </div>
-            <span
-              className="panel-avatar panel-topbar-avatar"
-              title={user?.nombres}
-            >
-              {initials}
-            </span>
           </div>
         </header>
+
         {navigating && (
           <div
             className="panel-route-progress"
@@ -448,6 +432,7 @@ export default function AdminLayout({
             aria-label="Cargando página"
           />
         )}
+
         <div
           className="admin-content panel-content"
           id="panel-content"
@@ -465,17 +450,25 @@ export default function AdminLayout({
                 aria-label="Cerrar aviso"
                 onClick={() => setDismissed(flash)}
               >
-                <X size={17} />
+                <X size={16} />
               </button>
             </div>
           )}
+
           {headerActions && (
             <div className="panel-page-actions">{headerActions}</div>
           )}
+
           {children}
         </div>
       </main>
-      <PanelCommandPalette open={palette} close={closePalette} user={user} featureFlags={props.featureFlags} />
+
+      <PanelCommandPalette
+        open={palette}
+        close={closePalette}
+        user={user}
+        featureFlags={props.featureFlags}
+      />
     </div>
   );
 }

@@ -83,10 +83,34 @@
 .storefront .efe-mobile-bottom-nav .nav-item { min-height: 3.5rem; min-width: 0; font-size: clamp(0.625rem, 2.5vw, 0.75rem); }
 .storefront .efe-cintillo-bottom { position: static; }
 /* Automatic grids: min(100%, ...) guarantees that 320px cannot overflow. */
-.storefront :is(.catalogo-grid, .efe-megamenu-grid, .efe-footer-grid, .efe-form-grid-modern) {
+.storefront :is(.efe-megamenu-grid, .efe-form-grid-modern) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     gap: var(--store-gap);
+}
+/* Unified catalog grid: 1 col (<340px), 2 cols (340-639px), 3 cols (640-1359px), 4 cols (>=1360px). */
+.storefront .catalogo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+}
+@media (min-width: 340px) {
+    .storefront .catalogo-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.625rem;
+    }
+}
+@media (min-width: 640px) {
+    .storefront .catalogo-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.875rem;
+    }
+}
+@media (min-width: 1360px) {
+    .storefront .catalogo-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+    }
 }
 .storefront .catalogo-layout { flex-direction: column; gap: var(--store-gap); }
 .storefront .catalogo-main { width: 100%; }
@@ -100,14 +124,7 @@
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 /* Cards respond to their actual allocated column, independently of viewport. */
-.storefront :is(.efe-product-card, .catalogo-product-card) { container: product-card / inline-size; min-width: 0; height: 100%; display: flex; flex-direction: column; }
-.storefront .efe-product-img-wrap { height: auto; aspect-ratio: 1 / 0.84; padding: clamp(0.65rem, 3.5cqi, 1rem); }
-.storefront .efe-product-img-wrap img { width: 100%; height: 100%; object-fit: contain; max-height: 11rem; }
-.storefront :is(.efe-product-wishlist-btn, .efe-product-compare-btn, .efe-product-quick-view-btn) { opacity: 1; }
-@container product-card (min-width: 18rem) {
-    .storefront .efe-product-title { font-size: clamp(0.95rem, 4.5cqi, 1.1rem); }
-    .storefront .efe-product-img-wrap { aspect-ratio: 1 / 0.84; }
-}
+.storefront :is(.efe-product-card, .catalogo-product-card) { min-width: 0; height: 100%; display: flex; flex-direction: column; }
 /* Native scrolling stays usable with touch, trackpads, keyboards and resizing. */
 .storefront .efe-section-carousel { padding: 0; overflow: visible; }
 .storefront .efe-carousel-track {
@@ -183,8 +200,7 @@
 .storefront .efe-cat-drawer-right { position: absolute; inset: 0; width: 100%; height: 100%; transform: translateX(100%); display: flex; flex-direction: column; overflow-y: auto; padding: var(--store-gutter) !important; }
 .storefront .efe-cat-drawer.show-right .efe-cat-drawer-right { transform: translateX(0); }
 .storefront .efe-cat-drawer.show-right .efe-cat-drawer-left { visibility: hidden; }
-.storefront .efe-chatbot-wrapper { bottom: calc(var(--store-bottom) + 0.75rem); right: 0.75rem; width: 4rem; height: 4rem; }
-.storefront .efe-chatbot-btn, .storefront .efe-chatbot-btn img { width: 100%; height: 100%; }
+.storefront .efe-chatbot-wrapper { bottom: calc(var(--store-bottom) + 1rem); right: 1rem; width: 110px; height: 110px; }
 .storefront .efe-chat-panel { top: auto; left: auto; border-radius: 1rem; width: min(24rem, calc(100% - 1.5rem)); right: 0.75rem; bottom: calc(var(--store-bottom) + 5rem); max-height: min(34rem, calc(100dvh - var(--store-bottom) - 6rem)); }
 .storefront .efe-chat-messages { min-height: 0; }
 .storefront .efe-toast { max-width: calc(100% - 1.5rem); overflow-wrap: anywhere; }
@@ -214,7 +230,12 @@
     .storefront .efe-profile-sidebar { width: 16rem !important; flex-shrink: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .storefront *, .storefront *::before, .storefront *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    .storefront *, .storefront *::before, .storefront *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 .storefront .store-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
 .storefront .auth-content { padding: clamp(1rem, 5vw, 3.75rem) var(--store-gutter); }
@@ -228,9 +249,16 @@
 
 /* Shared public page rules, also applied to the buyer account and after-sales. */
 .storefront { --store-cta-space: 0rem; }
-.storefront:has(.sticky-bottom-cta) { --store-cta-space: 5rem; padding-bottom: calc(var(--store-bottom) + var(--store-cta-space)); }
-.storefront .sticky-bottom-cta { bottom: var(--store-bottom); padding: 0.75rem var(--store-gutter); min-height: var(--store-cta-space); gap: 0.5rem; }
-.storefront .efe-chatbot-wrapper { bottom: calc(var(--store-bottom) + var(--store-cta-space) + 0.75rem); }
+.storefront:has(.sticky-bottom-cta) { --store-cta-space: 4.5rem; padding-bottom: var(--store-cta-space); }
+.storefront:has(.sticky-bottom-cta) .efe-mobile-bottom-nav { display: none !important; }
+.storefront .sticky-bottom-cta { bottom: 0; padding: 0.625rem var(--store-gutter) calc(0.625rem + env(safe-area-inset-bottom, 0rem)); min-height: var(--store-cta-space); gap: 0.5rem; }
+.storefront .sticky-bottom-cta button { min-height: 2.75rem; }
+.storefront .efe-chatbot-wrapper { bottom: calc(var(--store-bottom) + var(--store-cta-space, 0rem) + 0.75rem); }
+
+/* Mobile help lives in the navigation, so it never covers purchase controls. */
+@media (max-width: 63.999rem) {
+    .storefront--with-nav .efe-chatbot-wrapper { display: none !important; }
+}
 .storefront .efe-chat-panel { bottom: calc(var(--store-bottom) + var(--store-cta-space) + 5rem); max-height: calc(100dvh - var(--store-bottom) - var(--store-cta-space) - 6rem); }
 .storefront .premium-product-main { padding: clamp(0.75rem, 3vw, 2.5rem); gap: var(--store-gap); grid-template-columns: minmax(0, 1fr); }
 .storefront .premium-gallery-container { height: auto; flex-direction: column-reverse; gap: 0.75rem; }

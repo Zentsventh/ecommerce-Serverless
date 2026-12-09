@@ -7,6 +7,9 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\DashboardExport;
 use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionSitio;
+use App\Models\Pedido;
+use App\Models\Producto;
+use App\Services\Admin\Warehouse\ProductStockSummary;
 use App\Services\Admin\Dashboard\AnalyticsService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -19,40 +22,28 @@ class DashboardController extends Controller
         private readonly AnalyticsService $analyticsService
     ) {}
 
-    public function dashboard(Request $request)
+    public function index(Request $request)
     {
-        if (! auth('admin')->user()->tienePermiso('ver_analiticas')) {
-            return Inertia::render('Admin/RestrictedDashboard');
+        $user = $request->user('admin');
+        if (! app(AdminAuthController::class)->destination($user)) {
+            return redirect()->route('admin.login');
         }
 
-        $request->validate([
-            'start_date' => 'sometimes|required|date_format:Y-m-d',
-            'end_date' => 'sometimes|required|date_format:Y-m-d|after_or_equal:start_date',
-            'sort_order' => 'sometimes|in:asc,desc',
-            'sort_by' => 'sometimes|in:created_at,total,codigo,estado,id',
-            'status' => 'nullable|in:pendiente,pagado,procesando,enviado,completado,cancelado',
-            'q' => 'nullable|string|max:200',
+        $summary = [];
+        if ($user->tienePermiso('ver_pedidos')) {
+            $summary['pendientes'] = Pedido::whereRaw('LOWER(estado) = ?', ['pendiente'])->count();
+            $summary['pagados'] = Pedido::whereRaw('LOWER(estado) = ?', ['pagado'])->count();
+            $summary['preparacion'] = Pedido::whereRaw('LOWER(estado) = ?', ['procesando'])->count();
+        }
+        if ($user->tienePermiso('ver_productos')) {
+            $stock = ProductStockSummary::attach(Producto::query());
+            $summary['stock_bajo'] = ProductStockSummary::filter(clone $stock, 'stock_bajo')->count();
+            $summary['agotados'] = ProductStockSummary::filter(clone $stock, 'agotados')->count();
+        }
+
+        return Inertia::render('Admin/Inicio', [
+            'summary' => $summary,
         ]);
-        $startDate = $request->query('start_date', now()->subDays(30)->toDateString());
-        $endDate = $request->query('end_date', now()->toDateString());
-        $sortOrder = $request->query('sort_order', 'desc');
-        $sortBy = $request->query('sort_by', 'created_at');
-        $status = $request->query('status');
-        $q = $request->query('q');
-
-        $stats = $this->analyticsService->getDashboardStats($startDate, $endDate, $sortBy, $sortOrder, $status, $q);
-
-        return Inertia::render('Admin/Dashboard', array_merge($stats, [
-            'logoUrl' => ConfiguracionSitio::obtener('logo_url'),
-            'filters' => [
-                'start_date' => $startDate,
-                'end_date' => $endDate,
-                'sort_order' => $sortOrder,
-                'sort_by' => $sortBy,
-                'status' => $status,
-                'q' => $q,
-            ],
-        ]));
     }
 
     public function globalSearch(Request $request)

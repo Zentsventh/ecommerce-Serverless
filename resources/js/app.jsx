@@ -49,13 +49,14 @@ function GlobalLayout({ children }) {
     const { component: pageName, props } = usePage();
     const isAdmin = pageName.startsWith('Admin/');
     const hasWidgets = !isAdmin && !pageName.startsWith('Auth/') && !pageName.startsWith('Checkout');
+    const [chatOpenRequest, setChatOpenRequest] = React.useState(0);
     const sharedState = JSON.stringify([props.auth?.user?.id, props.cart]);
     React.useEffect(() => { if (!isAdmin) router.flushAll(); }, [sharedState, isAdmin]);
     const content = isAdmin ? children : (
         <div className={`storefront${hasWidgets ? ' storefront--with-nav' : ''}`}>
             {children}
-            {hasWidgets && <React.Suspense fallback={null}><MobileBottomNav user={props.auth?.user} cart={props.cart} /></React.Suspense>}
-            {hasWidgets && <React.Suspense fallback={null}><ChatBot user={props.auth?.user} /></React.Suspense>}
+            {hasWidgets && <React.Suspense fallback={null}><MobileBottomNav user={props.auth?.user} cart={props.cart} onOpenChat={() => setChatOpenRequest((value) => value + 1)} /></React.Suspense>}
+            {hasWidgets && <React.Suspense fallback={null}><ChatBot user={props.auth?.user} openRequest={chatOpenRequest} /></React.Suspense>}
         </div>
     );
 

@@ -33,19 +33,30 @@ return new class extends Migration
 
     public function up(): void
     {
+        $occupied = [];
+        foreach (self::OBSOLETE_TABLES as $table) {
+            if (Schema::hasTable($table) && DB::table($table)->exists()) {
+                $occupied[] = $table;
+            }
+        }
+        if ($occupied !== []) {
+            \Illuminate\Support\Facades\Log::warning('Tablas antiguas conservadas para proteger datos', ['occupied' => $occupied]);
+        }
         // 1. Limpiar registro huérfano histórico de la tabla migrations si existiera
-        if (Schema::hasTable('migrations')) {
+        if ($occupied === [] && Schema::hasTable('migrations')) {
             DB::table('migrations')
                 ->where('migration', '2026_09_27_012301_create_ventas_pos_table')
                 ->delete();
         }
 
         // 2. Eliminar las tablas vacías/obsoletas que no pertenecen al modelo relacional activo de KIMORA
-        Schema::withoutForeignKeyConstraints(function (): void {
-            foreach (self::OBSOLETE_TABLES as $table) {
-                Schema::dropIfExists($table);
-            }
-        });
+        if ($occupied === []) {
+            Schema::withoutForeignKeyConstraints(function (): void {
+                foreach (self::OBSOLETE_TABLES as $table) {
+                    Schema::dropIfExists($table);
+                }
+            });
+        }
 
         // 3. Normalizar default y datos de omnichannel_chatbot_config a 'Asistente KIMORA'
         if (Schema::hasTable('omnichannel_chatbot_config')) {

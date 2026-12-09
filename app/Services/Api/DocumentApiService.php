@@ -78,7 +78,7 @@ class DocumentApiService
                     ]];
                 }
             } else {
-                $businessName = trim((string) ($data['nombre_o_razon_social'] ?? $data['razonSocial'] ?? ''));
+                $businessName = trim((string) ($data['nombre_o_razon_social'] ?? $data['razon_social'] ?? $data['razonSocial'] ?? ''));
                 $address = trim((string) ($data['direccion_completa'] ?? $data['direccion'] ?? ''));
                 if ($businessName !== '') {
                     return ['success' => true, 'data' => [

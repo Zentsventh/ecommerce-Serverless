@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd" bootstrap="vendor/autoload.php" colors="true">
+    <testsuites>
+        <testsuite name="MySQL critical workflows">
+            <directory>tests/MySQL</directory>
+            <file>tests/Feature/DatabaseHardeningTest.php</file>
+            <file>tests/Feature/AdminExportScopeTest.php</file>
+            <file>tests/Feature/PanelCorrectionsTest.php</file>
+            <file>tests/Feature/PosHeldSalesTest.php</file>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <env name="DB_CONNECTION" value="mysql" force="true"/>
+        <env name="DB_DATABASE" value="ferreteria_test" force="true"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="CHATBOT_SEMANTIC_SEARCH" value="false" force="true"/>
+        <env name="GEMINI_API_KEY" value="" force="true"/>
+        <env name="GEMINI_API_KEY_SECONDARY" value="" force="true"/>
+    </php>
+</phpunit>

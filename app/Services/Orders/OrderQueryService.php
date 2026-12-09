@@ -6,6 +6,8 @@ namespace App\Services\Orders;
 
 use App\Models\Pedido;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class OrderQueryService
 {
@@ -17,7 +19,38 @@ class OrderQueryService
      */
     public function getPaginatedOrders(array $filters): LengthAwarePaginator
     {
-        // Select explicitly needed columns for the index view
+        $query = $this->buildOrdersQuery($filters);
+        $sort = in_array($filters['sort'] ?? '', ['asc', 'desc']) ? $filters['sort'] : 'desc';
+        $requestedPerPage = (int) ($filters['per_page'] ?? 20);
+        $perPage = in_array($requestedPerPage, [10, 20, 50], true) ? $requestedPerPage : 20;
+
+        return $query->orderBy('created_at', $sort)->paginate($perPage)->withQueryString();
+    }
+
+    public function getStatusCounts(array $filters): array
+    {
+        // Replace the list projection so strict SQL modes only see grouped fields.
+        $counts = $this->buildOrdersQuery($filters, false)
+            ->without('usuario')
+            ->select(DB::raw('LOWER(estado) as estado_key'), DB::raw('COUNT(*) as aggregate'))
+            ->groupBy(DB::raw('LOWER(estado)'))
+            ->pluck('aggregate', 'estado_key')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+        $counts['todos'] = array_sum($counts);
+
+        return $counts;
+    }
+
+    /** @return Builder<Pedido> */
+    public function getExportOrdersQuery(array $filters): Builder
+    {
+        return $this->buildOrdersQuery($filters);
+    }
+
+    /** @return Builder<Pedido> */
+    private function buildOrdersQuery(array $filters, bool $includeStatus = true): Builder
+    {
         $query = Pedido::query()
             ->select([
                 'id',
@@ -45,6 +78,10 @@ class OrderQueryService
             });
         }
 
+        if ($includeStatus && !empty($filters['estado']) && in_array(strtolower((string) $filters['estado']), ['pendiente', 'pagado', 'procesando', 'enviado', 'completado', 'cancelado'], true)) {
+            $query->whereRaw('LOWER(estado) = ?', [strtolower((string) $filters['estado'])]);
+        }
+
         if (!empty($filters['date_start'])) {
             $query->whereDate('created_at', '>=', $filters['date_start']);
         }
@@ -52,10 +89,7 @@ class OrderQueryService
             $query->whereDate('created_at', '<=', $filters['date_end']);
         }
 
-        $sort = in_array($filters['sort'] ?? '', ['asc', 'desc']) ? $filters['sort'] : 'desc';
-        $query->orderBy('created_at', $sort);
-
-        return $query->paginate(15)->withQueryString();
+        return $query;
     }
 
     public function getOrderForShow(int $id): Pedido

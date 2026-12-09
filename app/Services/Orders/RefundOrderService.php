@@ -72,7 +72,7 @@ class RefundOrderService
             if ($refund->status === 'confirmed') {
                 return;
             }
-            if (abs((float) $refund->amount - (float) $data['amount']) > 0.01) {
+            if ((int) round((float) $refund->amount * 100) !== (int) round((float) $data['amount'] * 100)) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'El importe confirmado debe coincidir con la solicitud pendiente.']);
             }
             DB::table('refund_requests')->where('id', $refundId)->update([

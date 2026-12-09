@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { productImageProps, imageFallback } from '../../utils/productImages';
 import { Head, router, usePage, Link, useForm } from '@inertiajs/react';
 import Header from '../../Components/Home/Header';
 import CategoryNavBar from '../../Components/Home/CategoryNavBar';
@@ -15,7 +16,8 @@ import '../../../css/home/footer.css';
 import '../../../css/home/profile.css';
 import { useConfirm } from '@/Contexts/ConfirmContext';
 import useStoreDialog from '../../Hooks/useStoreDialog';
-import { Star } from 'lucide-react';
+import useDocumentLookup, { fullLastName } from '../../Hooks/useDocumentLookup';
+import { ArrowUpRight, Heart, ShoppingBag, Star } from 'lucide-react';
 import { AccountNavigation, AccountOrders, AccountAddresses, AccountAddressForm } from '../../Components/Home/AccountSections';
 import '../../../css/home/account.css';
 
@@ -48,6 +50,15 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
         fecha_nacimiento: user.fecha_nacimiento || '',
         dni: user.dni || '',
         telefono: user.telefono || '',
+    });
+    const profileLookup = useDocumentLookup({
+        tipo: profileForm.data.tipo_documento,
+        numero: profileForm.data.dni,
+        onFound: ({ data }) => profileForm.setData((previous) => ({
+            ...previous,
+            nombres: data.nombres || previous.nombres,
+            apellidos: fullLastName(data) || previous.apellidos,
+        })),
     });
 
     const addressForm = useForm({
@@ -180,52 +191,52 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
             
             <div className="efe-overview-grid">
                 <div className="efe-overview-card">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(0, 71, 151, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#004797' }}>
+                    <div className="account-overview-card-head">
+                        <div className="account-overview-icon">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                         </div>
                         <div>
-                            <div className="efe-profile-label" style={{ margin: 0 }}>Información Personal</div>
+                            <div className="efe-profile-label">Información personal</div>
                         </div>
                     </div>
-                    <div style={{ fontSize: '18px', color: '#1E293B', fontWeight: '700', marginBottom: '4px' }}>{user.nombres} {user.apellidos}</div>
-                    <div style={{ fontSize: '14px', color: '#64748B', marginBottom: '20px' }}>{user.email}</div>
-                    <button onClick={() => changeView('perfil')} className="efe-btn-outline" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>
+                    <strong className="account-overview-primary">{user.nombres} {user.apellidos}</strong>
+                    <span className="account-overview-secondary">{user.email}</span>
+                    <button onClick={() => changeView('perfil')} className="efe-btn-outline account-overview-action">
                         Editar datos
                     </button>
                 </div>
 
                 <div className="efe-overview-card">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(0, 71, 151, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#004797' }}>
+                    <div className="account-overview-card-head">
+                        <div className="account-overview-icon">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
                         </div>
                         <div>
-                            <div className="efe-profile-label" style={{ margin: 0 }}>Dirección Principal</div>
+                            <div className="efe-profile-label">Dirección principal</div>
                         </div>
                     </div>
                     {direcciones.find(d => d.principal) ? (
                         <>
-                            <div style={{ fontSize: '16px', color: '#1E293B', fontWeight: '600', marginBottom: '4px' }}>{direcciones.find(d => d.principal).direccion}</div>
-                            <div style={{ fontSize: '14px', color: '#64748B', marginBottom: '20px' }}>{direcciones.find(d => d.principal).distrito}, {direcciones.find(d => d.principal).provincia}</div>
+                            <strong className="account-overview-primary">{direcciones.find(d => d.principal).direccion}</strong>
+                            <span className="account-overview-secondary">{direcciones.find(d => d.principal).distrito}, {direcciones.find(d => d.principal).provincia}</span>
                         </>
                     ) : (
-                        <div style={{ fontSize: '14px', color: '#94A3B8', marginBottom: '20px', flex: 1, display: 'flex', alignItems: 'center' }}>No tienes dirección principal configurada.</div>
+                        <span className="account-overview-secondary">No tienes dirección principal configurada.</span>
                     )}
-                    <button onClick={() => changeView('direcciones')} className="efe-btn-outline" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>
+                    <button onClick={() => changeView('direcciones')} className="efe-btn-outline account-overview-action">
                         Gestionar direcciones
                     </button>
                 </div>
             </div>
 
-            <div style={{ marginBottom: '40px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                    <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1E293B', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <section className="account-recent-orders">
+                <div className="account-recent-heading">
+                    <h3>
                         Últimas compras 
-                        <span style={{ color: '#94A3B8', fontWeight: '500', fontSize: '14px' }}>({Math.min(pedidos.length, 3)})</span>
+                        <span>({Math.min(pedidos.length, 3)})</span>
                     </h3>
                     {pedidos.length > 0 && (
-                        <button onClick={() => changeView('compras')} className="efe-btn-outline" style={{ padding: '6px 16px', fontSize: '13px' }}>
+                        <button onClick={() => changeView('compras')} className="efe-btn-outline">
                             Ver todas
                         </button>
                     )}
@@ -236,35 +247,33 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
                         <span style={{ fontSize: '15px', fontWeight: '500' }}>Aún no tienes compras realizadas.</span>
                     </div>
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
+                    <div className="account-recent-grid">
                         {pedidos.slice(0, 3).map(pedido => {
                             const primerItem = pedido.items && pedido.items.length > 0 ? pedido.items[0] : null;
-                            const imagenUrl = primerItem?.variante?.producto?.imagenes?.[0]?.url || primerItem?.variante?.producto?.imagenes?.[0]?.ruta || '/img/placeholder.jpg';
+                            const imagenUrl = primerItem?.variante?.producto?.imagenes?.[0]?.url || primerItem?.variante?.producto?.imagenes?.[0]?.ruta;
                             const nombreProd = primerItem?.variante?.producto?.nombre || 'Producto';
                             
                             return (
-                                <div key={pedido.id} onClick={() => changeView('compras')} className="efe-profile-card" style={{ padding: '18px', display: 'flex', gap: '16px', cursor: 'pointer', marginBottom: 0 }}>
-                                    <div style={{ width: '70px', height: '70px', flexShrink: 0, background: '#F8FAFC', borderRadius: '10px', padding: '6px', border: '1px solid #F1F5F9' }}>
-                                        <img src={imagenUrl} alt={nombreProd} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                                    </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1 }}>
-                                        <div style={{ fontSize: '14px', color: '#1E293B', fontWeight: '600', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: '1.4' }}>{nombreProd}</div>
-                                        <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>{new Date(pedido.created_at).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric'})}</div>
-                                        <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center' }}>
-                                            <span className={pedido.estado === 'Completado' ? 'efe-badge-success' : 'efe-badge-info'} style={{ padding: '3px 8px', fontSize: '11px' }}>
-                                                {pedido.estado === 'Completado' ? 'Entregado' : pedido.estado}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', color: '#CBD5E1' }}>
+                                <button type="button" key={pedido.id} onClick={() => changeView('compras')} className="efe-profile-card account-recent-card">
+                                    <span className="account-recent-image">
+                                        <img {...productImageProps(imagenUrl, 320, '70px')} alt={nombreProd} loading="lazy" onError={imageFallback} />
+                                    </span>
+                                    <span className="account-recent-copy">
+                                        <strong>{nombreProd}</strong>
+                                        <span>{new Date(pedido.created_at).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric'})}</span>
+                                        <span className={pedido.estado === 'Completado' ? 'efe-badge-success' : 'efe-badge-info'}>
+                                            {pedido.estado === 'Completado' ? 'Entregado' : pedido.estado}
+                                        </span>
+                                    </span>
+                                    <span className="account-recent-chevron" aria-hidden="true">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                                    </div>
-                                </div>
+                                    </span>
+                                </button>
                             );
                         })}
                     </div>
                 )}
-            </div>
+            </section>
         </div>
     );
 
@@ -346,7 +355,10 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
     const renderTarjetas = () => (
         <div>
             <div className="efe-profile-header">
-                <h2 className="efe-profile-heading">Tarjetas guardadas</h2><p id="cards-availability">El guardado de tarjetas aún no está disponible. Puedes pagar con tarjeta directamente en la pasarela segura.</p>
+                <h2 className="efe-profile-heading">Seguridad en medios de pago</h2>
+                <p id="cards-availability">
+                    Por tu seguridad (estándar PCI-DSS), KIMORA Ferretería no almacena números ni datos sensibles de tarjetas en sus servidores. Tus pagos con tarjeta, Yape o PagoEfectivo se procesan directamente en el entorno cifrado de Niubiz en cada compra.
+                </p>
             </div>
             {tarjetas.map(t => (
                 <div key={t.id} className="efe-profile-card" style={{ padding: '20px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -362,18 +374,6 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
                     </button>
                 </div>
             ))}
-            {tarjetas.length === 0 && (
-                <div className="efe-empty-state">
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#CBD5E1" strokeWidth="1.5"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
-                    <span style={{ fontSize: '15px', fontWeight: '500' }}>No tienes tarjetas guardadas.</span>
-                </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
-                <button disabled aria-describedby="cards-availability" className="efe-btn-primary">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    Agregar tarjeta
-                </button>
-            </div>
         </div>
     );
 
@@ -430,7 +430,7 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
                                             <input type="checkbox" checked={isChecked} onChange={(e) => handleSelectItem(item.id, e.target.checked)} style={{ width: '18px', height: '18px', accentColor: '#004797', cursor: 'pointer' }} />
                                         </div>
                                         <div style={{ width: '72px', height: '72px', background: '#F8FAFC', borderRadius: '10px', overflow: 'hidden', flexShrink: 0, border: '1px solid #F1F5F9', padding: '4px' }}>
-                                            <img src={prod.imagenes?.[0]?.url || prod.imagenes?.[0]?.ruta || '/img/placeholder.jpg'} alt={prod.nombre} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                            <img {...productImageProps(prod.imagenes?.[0]?.url || prod.imagenes?.[0]?.ruta, 320, '72px')} alt={prod.nombre} loading="lazy" onError={imageFallback} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                                         </div>
                                         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                                             <div style={{ fontSize: '11px', fontWeight: '700', color: '#94A3B8', textTransform: 'uppercase', marginBottom: '2px' }}>{prod.marca || 'Marca'}</div>
@@ -479,10 +479,10 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
                         >
                             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gridTemplateRows: '1fr 1fr', gap: '6px', height: '140px' }}>
                                 <div style={{ gridRow: 'span 2', background: '#F8FAFC', borderRadius: '10px', overflow: 'hidden', border: '1px solid #F1F5F9' }}>
-                                    {lista.items?.[0] && <img src={lista.items[0].producto?.imagenes?.[0]?.url || lista.items[0].producto?.imagenes?.[0]?.ruta} style={{width:'100%', height:'100%', objectFit:'contain'}} />}
+                                    {lista.items?.[0] && <img {...productImageProps(lista.items[0].producto?.imagenes?.[0]?.url || lista.items[0].producto?.imagenes?.[0]?.ruta, 320, '180px')} alt={lista.items[0].producto?.nombre || 'Producto'} loading="lazy" onError={imageFallback} style={{width:'100%', height:'100%', objectFit:'contain'}} />}
                                 </div>
                                 <div style={{ background: '#F8FAFC', borderRadius: '10px', overflow: 'hidden', border: '1px solid #F1F5F9' }}>
-                                    {lista.items?.[1] && <img src={lista.items[1].producto?.imagenes?.[0]?.url || lista.items[1].producto?.imagenes?.[0]?.ruta} style={{width:'100%', height:'100%', objectFit:'contain'}} />}
+                                    {lista.items?.[1] && <img {...productImageProps(lista.items[1].producto?.imagenes?.[0]?.url || lista.items[1].producto?.imagenes?.[0]?.ruta, 320, '90px')} alt={lista.items[1].producto?.nombre || 'Producto'} loading="lazy" onError={imageFallback} style={{width:'100%', height:'100%', objectFit:'contain'}} />}
                                 </div>
                                 <div style={{ background: '#F8FAFC', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8', fontSize: '15px', fontWeight: '700', border: '1px solid #F1F5F9' }}>
                                     +{(lista.items?.length || 0) > 2 ? lista.items.length - 2 : 0}
@@ -522,13 +522,13 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
             }}>
                 <div>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.15)', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', marginBottom: '12px', backdropFilter: 'blur(4px)' }}>
-                        <Star fill="#FCD34D" stroke="#FCD34D" size={14} /> Club de Beneficios
+                        <Star fill="#F59E0B" stroke="#F59E0B" size={14} /> Club de Beneficios
                     </div>
                     <h2 style={{ margin: '0 0 6px 0', fontSize: '24px', fontWeight: '800', letterSpacing: '-0.02em' }}>
                         Novapuntos Disponibles
                     </h2>
                     <p style={{ margin: 0, opacity: 0.85, fontSize: '14px' }}>Usa tus puntos acumulados para obtener descuentos directos en tus compras.</p>
-                    <div style={{ fontSize: '44px', fontWeight: '900', marginTop: '16px', letterSpacing: '-0.02em', color: '#FCD34D' }}>
+                    <div style={{ fontSize: '44px', fontWeight: '900', marginTop: '16px', letterSpacing: '-0.02em', color: '#F59E0B' }}>
                         {usuario?.loyalty_points || 0} <span style={{ fontSize: '18px', fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>pts</span>
                     </div>
                     <p style={{ margin: '4px 0 0 0', opacity: 0.9, fontSize: '13px', fontWeight: '500' }}>
@@ -537,7 +537,7 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
                 </div>
                 <div style={{ background: 'rgba(255,255,255,0.1)', padding: '20px 24px', borderRadius: '14px', textAlign: 'center', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.15)', minWidth: '180px' }}>
                     <div style={{ fontSize: '13px', fontWeight: '600', opacity: 0.9, marginBottom: '6px' }}>Regla de acumulación</div>
-                    <div style={{ fontSize: '26px', fontWeight: '800', color: '#FCD34D' }}>1 Punto</div>
+                    <div style={{ fontSize: '26px', fontWeight: '800', color: '#F59E0B' }}>1 Punto</div>
                     <div style={{ fontSize: '12px', opacity: 0.8, marginTop: '2px' }}>por cada S/ 10 de compra</div>
                 </div>
             </div>
@@ -710,7 +710,33 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
             )}
             
             <div className="efe-profile-page">
-                <header className="account-hero"><span>MI CUENTA</span><h1>Hola, {user.nombres || 'bienvenido'}</h1><p>Tus compras, direcciones y datos, en un solo lugar.</p></header>
+                <header className="account-hero">
+                    <div className="account-hero-copy">
+                        <span className="account-hero-kicker">MI CUENTA <span aria-hidden="true" /> KIMORA</span>
+                        <h1>Hola, {user.nombres || 'bienvenido'}<span className="account-hero-period" aria-hidden="true">.</span></h1>
+                        <p>Todo lo que necesitas para gestionar tus compras, en un solo lugar.</p>
+                    </div>
+                    <div className="account-hero-shortcuts" aria-label="Accesos rápidos de mi cuenta">
+                        <button type="button" onClick={() => changeView('compras')} className="account-hero-shortcut">
+                            <span className="account-hero-shortcut-icon"><ShoppingBag size={19} strokeWidth={1.8} /></span>
+                            <strong>{pedidos.length}</strong>
+                            <span>Mis compras</span>
+                            <ArrowUpRight className="account-hero-shortcut-arrow" size={17} aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => changeView('listas')} className="account-hero-shortcut">
+                            <span className="account-hero-shortcut-icon"><Heart size={19} strokeWidth={1.8} /></span>
+                            <strong>{listas.length}</strong>
+                            <span>Mis listas</span>
+                            <ArrowUpRight className="account-hero-shortcut-arrow" size={17} aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => changeView('puntos')} className="account-hero-shortcut">
+                            <span className="account-hero-shortcut-icon"><Star size={19} strokeWidth={1.8} /></span>
+                            <strong>{new Intl.NumberFormat('es-PE').format(usuario?.loyalty_points || 0)}</strong>
+                            <span>Mis puntos</span>
+                            <ArrowUpRight className="account-hero-shortcut-arrow" size={17} aria-hidden="true" />
+                        </button>
+                    </div>
+                </header>
                 <div className="efe-profile-container">
                     {renderPerfilSidebar()}
                     <div className="efe-profile-content">
@@ -779,6 +805,8 @@ export default function Profile({ usuario = {}, pedidos = [], direcciones = [], 
                                     {profileForm.errors.dni && (
                                         <div style={{ color: '#EF4444', fontSize: '12px', marginTop: '4px' }}>{profileForm.errors.dni}</div>
                                     )}
+                                    {profileLookup.canSearch && <button type="button" onClick={profileLookup.search} disabled={profileLookup.loading} className="efe-btn-secondary" style={{ marginTop: 8 }}>{profileLookup.loading ? 'Buscando…' : 'Buscar DNI'}</button>}
+                                    {profileLookup.status && <div role="status" style={{ fontSize: 12 }}>{profileLookup.status.text}</div>}
                                 </div>
                             </div>
                             <div style={{ marginTop: 'auto', paddingTop: '24px', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>

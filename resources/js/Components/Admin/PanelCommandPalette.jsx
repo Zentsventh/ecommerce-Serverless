@@ -46,7 +46,7 @@ export default function PanelCommandPalette({ open, close, user, featureFlags })
     setIndex(0);
     setResults([]);
     setError("");
-    if (!open || query.trim().length < 3 || !canAccess(user, "ver_dashboard")) {
+    if (!open || query.trim().length < 3 || !["ver_productos", "ver_pedidos", "ver_usuarios"].some((permission) => canAccess(user, permission))) {
       setBusy(false);
       return;
     }

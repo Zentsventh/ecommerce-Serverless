@@ -1,7 +1,7 @@
+import { productImageProps, imageFallback } from '../utils/productImages';
 import { cartPost } from '../utils/cartRequest';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Head, usePage, router, Link } from '@inertiajs/react';
-import { fireConfetti } from '../utils/confetti';
 import { useDeviceContext } from '@/Contexts/DeviceContext';
 
 /* Componentes */
@@ -13,16 +13,22 @@ import ProductReviews from '../Components/Home/ProductReviews';
 import LoginModal from '../Components/Home/LoginModal';
 import AddToListModal from '../Components/Home/AddToListModal';
 import CartDrawer from '../Components/Home/CartDrawer';
+import ProductCard from '../Components/Home/ProductCard';
+import QuickViewModal from '../Components/Home/QuickViewModal';
 import { DEFAULT_IMAGE } from '../Components/Home/constants';
-import ProductDescription from '../Components/ProductDescription';
+import ProductDescription, { descriptionToPlainText } from '../Components/ProductDescription';
+import { getWeightPresentation } from '../utils/productWeight';
 
 /* Estilos */
 import '../../css/home/base.css';
 import '../../css/home/header.css';
 import '../../css/home/category-nav.css';
 import '../../css/home/category-drawer.css';
+import '../../css/home/product-card.css';
 import '../../css/home/footer.css';
 import '../../css/home/producto.css';
+import '../../css/home/kimora-design.css';
+import '../../css/home/store-polish.css';
 
 /* Formateador de precios */
 const formatPrice = (price) =>
@@ -30,17 +36,30 @@ const formatPrice = (price) =>
         Number(price || 0)
     );
 
-/* ── Sección: Arma tu Pack de Trabajo (Comprados frecuentemente juntos) ── */
+const ACCESSORY_NAME_REGEX =
+    /\b(disco|discos|broca|brocas|cincel|cinceles|electrodo|electrodos|alambre|careta|máscara|mascara|guante|guantes|lente|lentes|accesorio|accesorios|juego|kit|manguera|boquilla|porta\s*electrodo|pinza|aceite|bater[ií]a|cargador|rollo|escobilla|lija|copa|adaptador|mandril|llave|punta|puntas|hoja|cuchilla)\b/i;
+
+/* Sugerencias opcionales: la selección por nombre no confirma compatibilidad. */
 function BundleSection({ producto, complementarios = [] }) {
-    const accesorios = Array.isArray(complementarios) ? complementarios.slice(0, 2) : [];
-    const [selectedIds, setSelectedIds] = useState(() =>
-        accesorios.length > 0 ? [accesorios[0].id] : []
-    );
+    const mainPrice = Number(producto?.precio_actual || 0);
+    const accesorios = (Array.isArray(complementarios) ? complementarios : [])
+        .filter((item) => {
+            if (!item || Number(item.stock || 0) <= 0) return false;
+            const itemName = String(item.nombre || '');
+            const itemPrice = Number(item.precio_actual || 0);
+            if (!ACCESSORY_NAME_REGEX.test(itemName)) return false;
+            if (mainPrice >= 180 && itemPrice >= mainPrice * 0.85) return false;
+            return true;
+        })
+        .slice(0, 2);
+    const [selectedIds, setSelectedIds] = useState([]);
     const [isAddingBundle, setIsAddingBundle] = useState(false);
+    const [bundleError, setBundleError] = useState('');
 
     useEffect(() => {
-        setSelectedIds(accesorios.length > 0 ? [accesorios[0].id] : []);
-    }, [producto?.id]);
+        setSelectedIds([]);
+        setBundleError('');
+    }, [producto?.id, producto?.variante_id]);
 
     if (!producto?.stock || producto.stock <= 0 || accesorios.length === 0) {
         return null;
@@ -60,6 +79,7 @@ function BundleSection({ producto, complementarios = [] }) {
     const handleAddBundle = (e) => {
         if (isAddingBundle) return;
         setIsAddingBundle(true);
+        setBundleError('');
 
         const queue = [
             {
@@ -79,14 +99,17 @@ function BundleSection({ producto, complementarios = [] }) {
         const runStep = (idx) => {
             if (idx >= queue.length) {
                 setIsAddingBundle(false);
-                if (e?.currentTarget) fireConfetti(e);
                 window.dispatchEvent(new CustomEvent('open-cart'));
                 return;
             }
             cartPost('/cart/add', queue[idx], {
                 preserveScroll: true,
                 onSuccess: () => runStep(idx + 1),
-                onError: () => runStep(idx + 1),
+                onError: () => {
+                    setIsAddingBundle(false);
+                    setBundleError('No se pudieron agregar todos los productos. Revisa tu carrito antes de volver a intentarlo.');
+                    if (idx > 0) window.dispatchEvent(new CustomEvent('open-cart'));
+                },
             });
         };
 
@@ -94,11 +117,11 @@ function BundleSection({ producto, complementarios = [] }) {
     };
 
     return (
-        <section className="kimura-pdp-shell kimura-section-block" aria-label="Pack recomendado">
+        <section className="kimura-pdp-shell kimura-section-block" aria-label="Productos sugeridos">
             <div className="kimura-section-head">
                 <div>
-                    <span className="kimura-section-eyebrow">Complementos de taller</span>
-                    <h2 className="kimura-section-title">Arma tu pack de trabajo</h2>
+                    <h2 className="kimura-section-title">Completa tu compra</h2>
+                    <p className="kimura-section-subtitle">Elige los accesorios que necesitas y consulta su compatibilidad antes de comprar.</p>
                 </div>
             </div>
 
@@ -113,12 +136,10 @@ function BundleSection({ producto, complementarios = [] }) {
                         </div>
                         <div className="kimura-bundle-thumb">
                             <img
-                                src={producto.imagen || DEFAULT_IMAGE}
+                                {...productImageProps(producto.imagen, 320, '120px')}
+                                loading="lazy"
                                 alt={producto.nombre}
-                                onError={(e) => {
-                                    e.currentTarget.onerror = null;
-                                    e.currentTarget.src = DEFAULT_IMAGE;
-                                }}
+                                onError={imageFallback}
                             />
                         </div>
                         <span className="kimura-bundle-tag">Equipo principal</span>
@@ -153,12 +174,10 @@ function BundleSection({ producto, complementarios = [] }) {
                                     </div>
                                     <div className="kimura-bundle-thumb">
                                         <img
-                                            src={acc.imagen || DEFAULT_IMAGE}
+                                            {...productImageProps(acc.imagen, 320, '120px')}
+                                            loading="lazy"
                                             alt={acc.nombre}
-                                            onError={(e) => {
-                                                e.currentTarget.onerror = null;
-                                                e.currentTarget.src = DEFAULT_IMAGE;
-                                            }}
+                                            onError={imageFallback}
                                         />
                                     </div>
                                     <span className="kimura-bundle-tag">{acc.marca || 'Complemento'}</span>
@@ -183,8 +202,9 @@ function BundleSection({ producto, complementarios = [] }) {
                         onClick={handleAddBundle}
                         disabled={isAddingBundle}
                     >
-                        {isAddingBundle ? 'Agregando pack...' : 'Agregar pack al carrito'}
+                        {isAddingBundle ? 'Agregando...' : chosenAccessories.length ? 'Agregar selección al carrito' : 'Agregar producto al carrito'}
                     </button>
+                    {bundleError && <p className="kimura-bundle-error" role="alert">{bundleError}</p>}
                 </div>
             </div>
         </section>
@@ -242,7 +262,6 @@ function RelatedProductsSection({ recomendados = [], categoriaLink, categoriaNom
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    fireConfetti(e);
                     setAddingId(null);
                     setAddedId(rec.id);
                     window.dispatchEvent(new CustomEvent('open-cart'));
@@ -257,9 +276,8 @@ function RelatedProductsSection({ recomendados = [], categoriaLink, categoriaNom
         <section className="kimura-pdp-shell kimura-section-block" aria-labelledby="kimura-related-heading">
             <div className="kimura-section-head">
                 <div>
-                    <span className="kimura-section-eyebrow">Alternativas y equipos similares</span>
                     <h2 id="kimura-related-heading" className="kimura-section-title">
-                        Clientes también compraron
+                        Equipos relacionados
                     </h2>
                 </div>
 
@@ -305,82 +323,11 @@ function RelatedProductsSection({ recomendados = [], categoriaLink, categoriaNom
                 ref={trackRef}
                 onScroll={updateScrollState}
             >
-                {recomendados.map((rec) => {
-                    const href = `/producto/${rec.slug || rec.id}`;
-                    const discount =
-                        rec.descuento > 0
-                            ? rec.descuento
-                            : rec.precio_anterior > rec.precio_actual
-                            ? Math.round(100 * (1 - rec.precio_actual / rec.precio_anterior))
-                            : 0;
-                    const isBusy = addingId === rec.id;
-                    const isDone = addedId === rec.id;
-
-                    return (
-                        <article key={rec.id} className="kimura-rel-card">
-                            {discount > 0 && (
-                                <span className="kimura-rel-badge">-{discount}%</span>
-                            )}
-
-                            <Link href={href} className="kimura-rel-img-link">
-                                <img
-                                    src={rec.imagen || DEFAULT_IMAGE}
-                                    alt={rec.nombre}
-                                    loading="lazy"
-                                    onError={(e) => {
-                                        e.currentTarget.onerror = null;
-                                        e.currentTarget.src = DEFAULT_IMAGE;
-                                    }}
-                                />
-                            </Link>
-
-                            <div className="kimura-rel-body">
-                                <span className="kimura-rel-brand">
-                                    {rec.marca || 'KIMORA'}
-                                </span>
-
-                                <Link href={href} className="kimura-rel-name">
-                                    {rec.nombre}
-                                </Link>
-
-                                <div className="kimura-rel-price-block">
-                                    <span className="kimura-rel-price-now">
-                                        S/ {formatPrice(rec.precio_actual)}
-                                    </span>
-                                    {rec.precio_anterior > rec.precio_actual && (
-                                        <span className="kimura-rel-price-old">
-                                            S/ {formatPrice(rec.precio_anterior)}
-                                        </span>
-                                    )}
-                                </div>
-
-                                <button
-                                    type="button"
-                                    className="kimura-rel-cta"
-                                    disabled={!rec.stock || rec.stock <= 0 || isBusy}
-                                    onClick={(e) => handleQuickAdd(e, rec)}
-                                >
-                                    {!rec.stock || rec.stock <= 0 ? (
-                                        'Sin stock'
-                                    ) : isBusy ? (
-                                        'Agregando...'
-                                    ) : isDone ? (
-                                        '¡Agregado!'
-                                    ) : (
-                                        <>
-                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                                <circle cx="9" cy="21" r="1" />
-                                                <circle cx="20" cy="21" r="1" />
-                                                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                                            </svg>
-                                            Agregar al carrito
-                                        </>
-                                    )}
-                                </button>
-                            </div>
-                        </article>
-                    );
-                })}
+                {recomendados.map((rec) => (
+                    <div key={rec.id} className="kimura-rel-slot">
+                        <ProductCard product={rec} />
+                    </div>
+                ))}
             </div>
         </section>
     );
@@ -402,6 +349,8 @@ export default function Producto() {
         promedioEstrellas = 0,
         totalReviews = 0,
         commercePolicy,
+        globalConfig,
+        pickupLocations = [],
     } = usePage().props;
 
     const [selectedVariantId, setSelectedVariantId] = useState(baseProducto?.variante_id);
@@ -409,13 +358,15 @@ export default function Producto() {
         (v) => v.variante_id === Number(selectedVariantId)
     );
     const producto = { ...baseProducto, ...selectedVariant };
+    const precioActual = Number(producto.precio_actual || 0);
+    const precioAnterior = Number(producto.precio_anterior || 0);
     producto.descuento =
-        producto.precio_anterior > producto.precio_actual
-            ? Math.round(100 * (1 - producto.precio_actual / producto.precio_anterior))
+        precioAnterior > precioActual
+            ? Math.round(100 * (1 - precioActual / precioAnterior))
             : 0;
     const ahorroMonto =
-        producto.precio_anterior > producto.precio_actual
-            ? Number(producto.precio_anterior) - Number(producto.precio_actual)
+        precioAnterior > precioActual
+            ? precioAnterior - precioActual
             : 0;
 
     useEffect(() => {
@@ -427,7 +378,12 @@ export default function Producto() {
     const [isCartOpen, setIsCartOpen] = useState(false);
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isListModalOpen, setIsListModalOpen] = useState(false);
+    const [listModalProduct, setListModalProduct] = useState(null);
+    const [quickViewProduct, setQuickViewProduct] = useState(null);
+    const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [showStickyCta, setShowStickyCta] = useState(false);
+    const purchaseControlsRef = useRef(null);
 
     /* Galería e interacción de zoom */
     const images =
@@ -458,8 +414,18 @@ export default function Producto() {
     useEffect(() => {
         const handleOpenCart = () => setIsCartOpen(true);
         const handleOpenCategories = () => setIsCatOpen(true);
+        const handleOpenQuickView = (e) => {
+            setQuickViewProduct(e.detail);
+            setIsQuickViewOpen(true);
+        };
+        const handleOpenListModal = (e) => {
+            setListModalProduct(e.detail || null);
+            setIsListModalOpen(true);
+        };
         window.addEventListener('open-cart', handleOpenCart);
         window.addEventListener('open-categories', handleOpenCategories);
+        window.addEventListener('open-quick-view', handleOpenQuickView);
+        window.addEventListener('open-list-modal', handleOpenListModal);
 
         if (producto?.id) {
             try {
@@ -481,8 +447,32 @@ export default function Producto() {
         return () => {
             window.removeEventListener('open-cart', handleOpenCart);
             window.removeEventListener('open-categories', handleOpenCategories);
+            window.removeEventListener('open-quick-view', handleOpenQuickView);
+            window.removeEventListener('open-list-modal', handleOpenListModal);
         };
     }, [producto?.id]);
+
+    useEffect(() => {
+        if (!isMobile || !purchaseControlsRef.current) {
+            setShowStickyCta(false);
+            return;
+        }
+        const updateStickyCta = () => {
+            const controls = purchaseControlsRef.current;
+            setShowStickyCta(Boolean(controls && controls.getBoundingClientRect().bottom <= 0));
+        };
+
+        updateStickyCta();
+        const observer = new IntersectionObserver(updateStickyCta, { threshold: 0 });
+        observer.observe(purchaseControlsRef.current);
+        window.addEventListener('scroll', updateStickyCta, { passive: true });
+        window.addEventListener('resize', updateStickyCta);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('scroll', updateStickyCta);
+            window.removeEventListener('resize', updateStickyCta);
+        };
+    }, [isMobile, producto?.id]);
 
     const handleMouseMove = (e) => {
         const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
@@ -506,7 +496,6 @@ export default function Producto() {
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    if (e?.currentTarget) fireConfetti(e);
                     setIsAdding(false);
                     setAddSuccess(true);
                     window.dispatchEvent(new CustomEvent('open-cart'));
@@ -546,30 +535,70 @@ export default function Producto() {
         }
     };
 
-    /* Construir ficha técnica consolidada (especificaciones + metadatos base) */
+    /* Construir ficha técnica consolidada (especificaciones + metadatos revisados) */
     const rawSpecs = Array.isArray(detalles?.especificaciones) ? detalles.especificaciones : [];
+    const weightPresentation = getWeightPresentation(
+        producto?.peso,
+        descriptionToPlainText(producto?.descripcion || ''),
+        rawSpecs
+    );
+    const weightKeyRegex = /^peso(?:\s+(?:del\s+producto|del\s+equipo|aproximado|aprox\.?|neto|bruto))?$/i;
+    const knownSpecNames = new Set();
+    const nonWeightSpecs = weightPresentation.specs.filter((s) => {
+        const name = String(s?.nombre || '').trim();
+        const value = String(s?.valor || '').trim();
+        const key = name.toLocaleLowerCase('es-PE');
+        if (!name || !value || weightKeyRegex.test(name) || knownSpecNames.has(key)) return false;
+        knownSpecNames.add(key);
+        return true;
+    });
+    const resolvedWeightSpec = {
+        nombre: 'Peso',
+        valor:
+            !weightPresentation.conflict && weightPresentation.resolvedWeight
+                ? `${weightPresentation.resolvedWeight} kg`
+                : 'Peso no disponible',
+    };
     const baseSpecs = [
         producto?.marca ? { nombre: 'Marca', valor: producto.marca } : null,
         producto?.sku ? { nombre: 'Código / SKU', valor: producto.sku } : null,
         detalles?.subcategoria?.nombre
             ? { nombre: 'Línea de producto', valor: detalles.subcategoria.nombre }
             : detalles?.categoria_principal?.nombre
-            ? { nombre: 'Categoría', valor: detalles.categoria_principal.nombre }
-            : null,
-        producto?.peso ? { nombre: 'Peso aproximado', valor: `${producto.peso} kg` } : null,
+              ? { nombre: 'Categoría', valor: detalles.categoria_principal.nombre }
+              : null,
     ].filter(Boolean);
 
-    const existingNames = new Set(rawSpecs.map((s) => String(s.nombre || '').toLowerCase()));
+    const existingNames = new Set(nonWeightSpecs.map((s) => String(s.nombre || '').toLowerCase()));
     const mergedSpecs = [
         ...baseSpecs.filter((b) => !existingNames.has(b.nombre.toLowerCase())),
-        ...rawSpecs,
+        ...nonWeightSpecs,
+        resolvedWeightSpec,
         {
             nombre: 'Disponibilidad en almacén',
             valor: producto?.stock > 0 ? `${producto.stock} unidades disponibles` : 'Agotado',
         },
     ];
 
-    const quickHighlightSpecs = mergedSpecs.slice(0, 4);
+    // La marca, el SKU y la disponibilidad ya aparecen en la cabecera de la ficha.
+    // Evitar repetirlos permite dar prioridad a las características del producto.
+    const seenHighlights = new Set(
+        [producto?.marca, producto?.sku].filter(Boolean).map((value) => String(value).trim().toLowerCase())
+    );
+    const quickHighlightSpecs = mergedSpecs.filter((spec) => {
+        const value = String(spec?.valor || '').trim();
+        const normalized = value.toLowerCase();
+        if (!value || value === 'Peso no disponible' || seenHighlights.has(normalized)
+            || /^(disponibilidad|línea de producto|categoría)/i.test(String(spec?.nombre || ''))) return false;
+        seenHighlights.add(normalized);
+        return true;
+    }).sort((a, b) => {
+        const isTechnical = (s) => /potencia|voltaje|tensi[oó]n|di[aá]metro|capacidad|velocidad|peso|bater[ií]a/i.test(String(s.nombre || ''));
+        return Number(isTechnical(b)) - Number(isTechnical(a));
+    }).slice(0, 4);
+    const deliveryArea = commercePolicy?.delivery_area || 'Lima Metropolitana';
+    const minDeliveryDays = commercePolicy?.delivery_min_business_days ?? 1;
+    const maxDeliveryDays = commercePolicy?.delivery_max_business_days ?? 4;
 
     const catPrincipal = detalles?.categoria_principal;
     const subCat = detalles?.subcategoria;
@@ -660,7 +689,7 @@ export default function Producto() {
                     <div className="kimura-gallery-col">
                         <div className="kimura-gallery-stage">
                             {images.length > 1 && (
-                                <div className="kimura-thumbs-rail" role="tablist" aria-label="Miniaturas del producto">
+                                <div className="kimura-thumbs-rail" role="group" aria-label="Miniaturas del producto">
                                     {images.map((imgUrl, idx) => (
                                         <button
                                             key={idx}
@@ -671,14 +700,13 @@ export default function Producto() {
                                                 setIsZooming(false);
                                             }}
                                             aria-label={`Ver imagen ${idx + 1}`}
+                                            aria-pressed={activeIndex === idx}
                                         >
                                             <img
-                                                src={imgUrl}
+                                                {...productImageProps(imgUrl, 320, '80px')}
+                                                loading="lazy"
                                                 alt={`${producto?.nombre} vista ${idx + 1}`}
-                                                onError={(e) => {
-                                                    e.currentTarget.onerror = null;
-                                                    e.currentTarget.src = DEFAULT_IMAGE;
-                                                }}
+                                                onError={imageFallback}
                                             />
                                         </button>
                                     ))}
@@ -737,10 +765,20 @@ export default function Producto() {
                                     onMouseMove={isZooming ? handleMouseMove : undefined}
                                     onClick={() => setIsZooming(!isZooming)}
                                     onMouseLeave={() => setIsZooming(false)}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label={isZooming ? 'Cerrar ampliación de imagen' : 'Ampliar imagen del producto'}
+                                    aria-pressed={isZooming}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Enter' || event.key === ' ') {
+                                            event.preventDefault();
+                                            setIsZooming((current) => !current);
+                                        }
+                                    }}
                                     style={{
                                         width: '100%',
                                         height: '100%',
-                                        backgroundImage: isZooming ? `url(${activeImage})` : 'none',
+                                        backgroundImage: isZooming ? `url(${productImageProps(activeImage, 1600).src})` : 'none',
                                         backgroundPosition: `${zoomPos.x}% ${zoomPos.y}%`,
                                         backgroundSize: '165%',
                                         backgroundRepeat: 'no-repeat',
@@ -751,12 +789,11 @@ export default function Producto() {
                                     }}
                                 >
                                     <img
-                                        src={activeImage}
+                                        {...productImageProps(activeImage, 960, '(max-width: 768px) 100vw, 55vw')}
+                                        loading="eager"
+                                        fetchPriority="high"
                                         alt={producto?.nombre}
-                                        onError={(e) => {
-                                            e.currentTarget.onerror = null;
-                                            e.currentTarget.src = DEFAULT_IMAGE;
-                                        }}
+                                        onError={imageFallback}
                                         style={{
                                             width: '100%',
                                             height: '100%',
@@ -782,34 +819,12 @@ export default function Producto() {
                             </div>
                         </div>
 
-                        {/* Sello de respaldo comercial */}
-                        <div className="kimura-trust-strip">
-                            <div className="kimura-trust-item">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                                </svg>
-                                <span>Garantía oficial en Perú</span>
-                            </div>
-                            <div className="kimura-trust-item">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                    <polyline points="14 2 14 8 20 8" />
-                                </svg>
-                                <span>Ticket interno de compra</span>
-                            </div>
-                            <div className="kimura-trust-item">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
-                                </svg>
-                                <span>Soporte técnico Kimora</span>
-                            </div>
-                        </div>
                     </div>
 
                     {/* Derecha: Información y Caja de Compra */}
                     <div className="kimura-buybox-col">
                         <div className="kimura-meta-row">
-                            {producto?.marca ? (
+                            {producto?.marca && !/^(sin marca|gen[eé]rico)$/i.test(producto.marca) ? (
                                 <Link
                                     href={`/catalogo?marca=${encodeURIComponent(producto.marca)}`}
                                     className="kimura-brand-pill"
@@ -820,7 +835,7 @@ export default function Producto() {
                                 <span className="kimura-brand-pill">KIMORA</span>
                             )}
 
-                            {producto?.stock > 5 ? (
+                            {producto?.stock > 2 ? (
                                 <span className="kimura-stock-badge in-stock">
                                     <span className="kimura-stock-dot" />
                                     En stock ({producto.stock} disponibles)
@@ -828,12 +843,12 @@ export default function Producto() {
                             ) : producto?.stock > 0 ? (
                                 <span className="kimura-stock-badge low-stock">
                                     <span className="kimura-stock-dot" />
-                                    ¡Últimas {producto.stock} unidades!
+                                    Últimas {producto.stock} {producto.stock === 1 ? 'unidad disponible' : 'unidades disponibles'}
                                 </span>
                             ) : (
                                 <span className="kimura-stock-badge out-stock">
                                     <span className="kimura-stock-dot" />
-                                     Temporalmente sin stock
+                                    Temporalmente sin stock
                                 </span>
                             )}
                         </div>
@@ -851,13 +866,31 @@ export default function Producto() {
                             </a>
                         )}
 
-                        {/* Panel de Precio */}
+                        <nav className="kimura-product-shortcuts" aria-label="Explorar información del producto">
+                            <a href="#product-details" onClick={() => setActiveTab('specs')}>Ficha técnica <span aria-hidden="true">↗</span></a>
+                            <a href="#product-delivery">Entrega y retiro <span aria-hidden="true">↗</span></a>
+                            <a href="#product-reviews-section">Opiniones {totalReviews > 0 && `(${totalReviews})`} <span aria-hidden="true">↗</span></a>
+                        </nav>
+
+                        {/* Atributos principales y precio */}
+                        {quickHighlightSpecs.length > 0 && (
+                            <div className="kimura-quick-specs" aria-label="Características principales">
+                                {quickHighlightSpecs.map((sp, i) => (
+                                    <div key={i} className="kimura-quick-spec-item">
+                                        <span className="kimura-quick-spec-label">{sp.nombre}</span>
+                                        <span className="kimura-quick-spec-val" title={sp.valor}>{sp.valor}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
                         <div className="kimura-price-panel">
+                            <div className="kimura-price-label">Precio online</div>
                             <div className="kimura-price-main-row">
                                 <span className="kimura-price-now">
                                     S/ {formatPrice(producto?.precio_actual)}
                                 </span>
-                                {producto?.precio_anterior > producto?.precio_actual && (
+                                {precioAnterior > precioActual && (
                                     <span className="kimura-price-before">
                                         S/ {formatPrice(producto.precio_anterior)}
                                     </span>
@@ -869,23 +902,9 @@ export default function Producto() {
                                 )}
                             </div>
                             <div className="kimura-price-tax-note">
-                                Precio incluye IGV · Despacho inmediato a Lima y todo el Perú
+                                Incluye IGV
                             </div>
                         </div>
-
-                        {/* Mini resumen rápido de atributos clave */}
-                        {quickHighlightSpecs.length > 0 && (
-                            <div className="kimura-quick-specs">
-                                {quickHighlightSpecs.map((sp, i) => (
-                                    <div key={i} className="kimura-quick-spec-item">
-                                        <span className="kimura-quick-spec-label">{sp.nombre}</span>
-                                        <span className="kimura-quick-spec-val" title={sp.valor}>
-                                            {sp.valor}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
 
                         {flash?.error && (
                             <div
@@ -926,9 +945,18 @@ export default function Producto() {
                             </div>
                         )}
 
+                        <div id="product-delivery" className="kimura-delivery-section">
+                            <h2 className="kimura-delivery-heading">Entrega</h2>
+                            <div className="kimura-delivery-lines">
+                                <p><strong>Envío:</strong> {producto?.envio_domicilio ? `${deliveryArea} · ${minDeliveryDays} a ${maxDeliveryDays} días hábiles` : 'No disponible'}</p>
+                                <p><strong>Retiro:</strong> {producto?.retiro_tienda ? 'Gratis en tienda' : 'No disponible'}</p>
+                                {producto?.retiro_tienda && pickupLocations[0]?.address && <details><summary>Ver dirección de retiro</summary><p>{pickupLocations[0].address}</p></details>}
+                            </div>
+                        </div>
+
                         {/* Controles de compra */}
                         {producto?.stock > 0 ? (
-                            <div className="kimura-purchase-controls">
+                            <div ref={purchaseControlsRef} className="kimura-purchase-controls">
                                 <div className="kimura-qty-and-cart">
                                     <div className="kimura-qty-stepper" aria-label="Selector de cantidad">
                                         <button
@@ -985,7 +1013,7 @@ export default function Producto() {
                                 </button>
                             </div>
                         ) : (
-                            <div className="kimura-purchase-controls">
+                            <div ref={purchaseControlsRef} className="kimura-purchase-controls">
                                 <button
                                     type="button"
                                     className="kimura-btn-buy-now"
@@ -999,6 +1027,27 @@ export default function Producto() {
 
                         {/* Acciones secundarias */}
                         <div className="kimura-secondary-actions">
+                            <a
+                                href={`${
+                                    (globalConfig?.whatsapp_url ||
+                                        commercePolicy?.support_whatsapp_url ||
+                                        'https://wa.me/51988262351').split('?')[0]
+                                }?text=${encodeURIComponent(
+                                    `Hola KIMORA, deseo cotizar ${
+                                        producto?.stock > 0 ? `${quantity} unid. de` : 'disponibilidad de'
+                                    } ${producto?.nombre || 'este equipo'}${
+                                        producto?.sku ? ` (SKU: ${producto.sku})` : ''
+                                    }.`
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="kimura-sec-link"
+                            >
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                                </svg>
+                                Cotizar por WhatsApp
+                            </a>
                             <button
                                 type="button"
                                 className="kimura-sec-link"
@@ -1032,53 +1081,30 @@ export default function Producto() {
                             </button>
                         </div>
 
-                        {/* Opciones de entrega organizadas en 2 columnas */}
-                        <div className="kimura-logistics-grid">
-                            <div className="kimura-logistics-card">
-                                <div className="kimura-logistics-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                        <rect x="1" y="3" width="15" height="13" rx="2" />
-                                        <path d="M16 8h4l3 3v5h-7V8z" />
-                                        <circle cx="5.5" cy="18.5" r="2.5" />
-                                        <circle cx="18.5" cy="18.5" r="2.5" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <div className="kimura-logistics-title">Envío a domicilio</div>
-                                    <div className={`kimura-logistics-sub ${producto?.envio_domicilio ? '' : 'is-muted'}`}>
-                                        {producto?.envio_domicilio
-                                            ? 'Disponible · Lima y provincias'
-                                            : 'No disponible'}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="kimura-logistics-card">
-                                <div className="kimura-logistics-icon">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                                        <polyline points="9 22 9 12 15 12 15 22" />
-                                    </svg>
-                                </div>
-                                <div>
-                                    <div className="kimura-logistics-title">Retiro en tienda</div>
-                                    <div className={`kimura-logistics-sub ${producto?.retiro_tienda ? '' : 'is-muted'}`}>
-                                        {producto?.retiro_tienda
-                                            ? 'Disponible gratis en sede'
-                                            : 'Solo despacho a domicilio'}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </section>
 
                 {/* Pestañas de Información Técnica */}
-                <section className="kimura-pdp-tabs" aria-label="Información detallada del producto">
-                    <div className="kimura-tabs-nav" role="tablist">
+                <section id="product-details" className="kimura-pdp-tabs" aria-label="Información detallada del producto">
+                    <div className="kimura-details-heading"><div><span>CONOCE TU PRODUCTO</span><h2>Información del producto</h2></div><p>Revisa sus características, garantía y condiciones.</p></div>
+                    <div className="kimura-tabs-nav" role="tablist" aria-label="Información del producto" onKeyDown={(event) => {
+                        const tabs = ['desc', 'specs', 'warranty'];
+                        let index = tabs.indexOf(activeTab);
+                        if (event.key === 'ArrowRight') index = (index + 1) % tabs.length;
+                        else if (event.key === 'ArrowLeft') index = (index + tabs.length - 1) % tabs.length;
+                        else if (event.key === 'Home') index = 0;
+                        else if (event.key === 'End') index = tabs.length - 1;
+                        else return;
+                        event.preventDefault();
+                        setActiveTab(tabs[index]);
+                        document.getElementById(`product-tab-${tabs[index]}`)?.focus();
+                    }}>
                         <button
                             type="button"
                             role="tab"
+                            id="product-tab-desc"
+                            aria-controls="product-info-panel"
+                            tabIndex={activeTab === 'desc' ? 0 : -1}
                             aria-selected={activeTab === 'desc'}
                             onClick={() => setActiveTab('desc')}
                             className={`kimura-tab-trigger ${activeTab === 'desc' ? 'is-active' : ''}`}
@@ -1088,6 +1114,9 @@ export default function Producto() {
                         <button
                             type="button"
                             role="tab"
+                            id="product-tab-specs"
+                            aria-controls="product-info-panel"
+                            tabIndex={activeTab === 'specs' ? 0 : -1}
                             aria-selected={activeTab === 'specs'}
                             onClick={() => setActiveTab('specs')}
                             className={`kimura-tab-trigger ${activeTab === 'specs' ? 'is-active' : ''}`}
@@ -1098,6 +1127,9 @@ export default function Producto() {
                         <button
                             type="button"
                             role="tab"
+                            id="product-tab-warranty"
+                            aria-controls="product-info-panel"
+                            tabIndex={activeTab === 'warranty' ? 0 : -1}
                             aria-selected={activeTab === 'warranty'}
                             onClick={() => setActiveTab('warranty')}
                             className={`kimura-tab-trigger ${activeTab === 'warranty' ? 'is-active' : ''}`}
@@ -1106,11 +1138,11 @@ export default function Producto() {
                         </button>
                     </div>
 
-                    <div className="kimura-tab-panel">
+                    <div id="product-info-panel" className="kimura-tab-panel" role="tabpanel" aria-labelledby={`product-tab-${activeTab}`} tabIndex={0}>
                         {activeTab === 'desc' && (
                             <ProductDescription
                                 className="kimura-rich-desc product-description"
-                                value={producto?.descripcion || 'Equipo de uso profesional distribuido por Inversiones Kimora con respaldo técnico y repuestos garantizados.'}
+                                value={weightPresentation.description || 'Consulta las características de este producto con nuestro equipo.'}
                             />
                         )}
 
@@ -1131,33 +1163,25 @@ export default function Producto() {
                             <div>
                                 <div className="kimura-warranty-cards">
                                     <div className="kimura-warranty-box">
-                                        <h4>Garantía de Fábrica</h4>
+                                        <h4>Garantía del producto</h4>
                                         <p>
-                                            Cobertura directa ante defectos de fabricación con respaldo técnico autorizado en el Perú.
+                                            {producto?.garantias || 'Consulta las condiciones aplicables a este producto con nuestro equipo.'}
                                         </p>
                                     </div>
                                     <div className="kimura-warranty-box">
-                                        <h4>Cambios en 7 días</h4>
+                                        <h4>Cambios y devoluciones</h4>
                                         <p>
-                                            Solicita cambio o revisión presentando tu comprobante y el equipo con su empaque original.
+                                            Consulta las condiciones y el plazo aplicable en nuestra <Link href="/devoluciones">política de devoluciones</Link>.
                                         </p>
                                     </div>
                                     <div className="kimura-warranty-box">
                                         <h4>Servicio Postventa</h4>
                                         <p>
-                                            Asesoría para puesta en marcha, consumibles compatibles y repuestos originales.
+                                            Contáctanos si necesitas orientación después de tu compra.
                                         </p>
                                     </div>
                                 </div>
 
-                                {producto?.garantias && (
-                                    <div
-                                        className="kimura-rich-desc"
-                                        style={{ whiteSpace: 'pre-line', paddingTop: '8px' }}
-                                    >
-                                        {producto.garantias}
-                                    </div>
-                                )}
                             </div>
                         )}
                     </div>
@@ -1179,7 +1203,7 @@ export default function Producto() {
                 <ProductReviews productId={producto.id} />
             </div>
 
-            {isMobile && (
+            {isMobile && showStickyCta && producto?.stock > 0 && (
                 <div className="sticky-bottom-cta">
                     <div
                         style={{
@@ -1190,15 +1214,16 @@ export default function Producto() {
                         }}
                     >
                         <div>
-                            <div style={{ fontSize: '18px', fontWeight: '800', color: '#004797' }}>
+                            <div style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                                 S/ {formatPrice(producto?.precio_actual)}
                             </div>
-                            {producto?.precio_anterior > producto?.precio_actual && (
+                            {precioAnterior > precioActual && (
                                 <div
                                     style={{
-                                        fontSize: '12px',
+                                        fontSize: '11.5px',
                                         textDecoration: 'line-through',
                                         color: '#94a3b8',
+                                        fontVariantNumeric: 'tabular-nums',
                                     }}
                                 >
                                     S/ {formatPrice(producto?.precio_anterior)}
@@ -1210,9 +1235,9 @@ export default function Producto() {
                             onClick={handleAddToCart}
                             className="kimura-btn-buy-now"
                             disabled={!producto?.stock || producto.stock <= 0 || isAdding || addSuccess}
-                            style={{ width: 'auto', flex: '1', maxWidth: '220px', height: '44px' }}
+                            style={{ width: 'auto', flex: '1', maxWidth: '210px', height: '42px', fontSize: '13.5px' }}
                         >
-                            {isAdding ? 'Agregando...' : 'Agregar al carrito'}
+                            {isAdding ? 'Agregando…' : addSuccess ? '✓ Agregado' : 'Agregar al carrito'}
                         </button>
                     </div>
                 </div>
@@ -1235,10 +1260,38 @@ export default function Producto() {
                 onSuccessCallback={() => handleAddToCart()}
             />
 
+            <QuickViewModal
+                isOpen={isQuickViewOpen}
+                onClose={() => setIsQuickViewOpen(false)}
+                product={quickViewProduct}
+                onAddToCart={(target, qty, _ev, buyNow = false) => {
+                    cartPost(
+                        '/cart/add',
+                        {
+                            producto_id: target.id,
+                            variante_id: target.variante_id,
+                            cantidad: qty,
+                            precio: target.precio_actual,
+                        },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                setIsQuickViewOpen(false);
+                                if (buyNow) router.visit('/checkout');
+                                else window.dispatchEvent(new CustomEvent('open-cart'));
+                            },
+                        }
+                    );
+                }}
+            />
+
             <AddToListModal
                 isOpen={isListModalOpen}
-                onClose={() => setIsListModalOpen(false)}
-                producto={producto}
+                onClose={() => {
+                    setIsListModalOpen(false);
+                    setListModalProduct(null);
+                }}
+                product={listModalProduct || producto}
             />
         </div>
     );

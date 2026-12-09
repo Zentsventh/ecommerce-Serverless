@@ -30,12 +30,86 @@ class CommerceLogicTest extends TestCase
         return [$warehouse,$variant,$product];
     }
     private function cart(int $product,int $variant): array { return [['id'=>$product,'variante_id'=>$variant,'cantidad'=>1,'precio'=>99999]]; }
+    public function test_catalog_resolves_category_links_by_slug_and_does_not_show_unrelated_products(): void
+    {
+        [,, $first] = $this->fixture();
+        [,, $second] = $this->fixture();
+        $root = DB::table('categoria')->insertGetId(['nombre' => 'Herramientas eléctricas', 'slug' => 'herramientas-electricas', 'activa' => true]);
+        $child = DB::table('categoria')->insertGetId(['nombre' => 'Taladros', 'slug' => 'taladros', 'categoria_padre_id' => $root, 'activa' => true]);
+        $other = DB::table('categoria')->insertGetId(['nombre' => 'Soldadura', 'slug' => 'soldadura', 'activa' => true]);
+        DB::table('producto_categoria')->insert([
+            ['producto_id' => $first, 'categoria_id' => $child],
+            ['producto_id' => $second, 'categoria_id' => $other],
+        ]);
+        $service = app(\App\Services\Catalog\CatalogQueryService::class);
+        foreach ([['categoria' => 'herramientas-electricas'], ['categoria' => 'herramientas-electricas', 'subcategoria' => 'taladros'], ['categoria' => 'Herramientas eléctricas', 'subcategoria' => 'Taladros']] as $filters) {
+            $this->assertSame([$first], $service->getCatalogData($filters)['productos']['data']->pluck('id')->all());
+        }
+        foreach ([['categoria' => 'no-existe'], ['categoria' => 'herramientas-electricas', 'subcategoria' => 'soldadura']] as $filters) {
+            $this->assertCount(0, $service->getCatalogData($filters)['productos']['data']);
+        }
+    }
+    public function test_available_filter_accounts_for_active_reservations_and_variants(): void
+    {
+        [,$variantA,$productA] = $this->fixture();
+        [,$variantB,$productB] = $this->fixture();
+        $category = DB::table('categoria')->insertGetId(['nombre' => 'Prueba', 'slug' => 'prueba', 'activa' => true]);
+        foreach ([$productA, $productB] as $id) DB::table('producto_categoria')->insert(['producto_id' => $id, 'categoria_id' => $category]);
+        DB::table('reservas_stock')->insert(['session_id' => 'another-session', 'variante_id' => $variantA, 'cantidad' => 3, 'expires_at' => now()->addHour()]);
+        $result = app(\App\Services\Catalog\CatalogQueryService::class)->getCatalogData(['disponibles' => true]);
+        $this->assertSame([$productB], $result['productos']['data']->pluck('id')->all());
+        DB::table('reservas_stock')->where('variante_id', $variantA)->update(['expires_at' => now()->subMinute()]);
+        $result = app(\App\Services\Catalog\CatalogQueryService::class)->getCatalogData(['disponibles' => true]);
+        $this->assertEqualsCanonicalizing([$productA, $productB], $result['productos']['data']->pluck('id')->all());
+    }
+    public function test_storefront_metrics_record_only_approved_aggregate_events(): void
+    {
+        \App\Services\Analytics\StorefrontMetrics::record('search');
+        \App\Services\Analytics\StorefrontMetrics::record('search');
+        \App\Services\Analytics\StorefrontMetrics::record('unapproved event');
+        $this->assertDatabaseHas('storefront_daily_metrics', ['day' => now()->toDateString(), 'event' => 'search', 'total' => 2]);
+        $this->assertDatabaseCount('storefront_daily_metrics', 1);
+        $this->postJson('/api/checkout/step-metric', ['event' => 'other'])->assertUnprocessable();
+        $this->postJson('/api/checkout/step-metric', ['event' => 'checkout_payment'])->assertOk();
+        $this->assertDatabaseCount('storefront_daily_metrics', 1);
+        $this->assertSame(2, \App\Services\Analytics\StorefrontMetrics::lastThirtyDays()['search']);
+    }
+    public function test_shipping_estimate_rejects_items_not_available_for_delivery(): void
+    {
+        [,$variant,$product] = $this->fixture();
+        app(CartService::class)->addProducto($product, 1, session()->getId(), $variant);
+        DB::table('producto')->where('id', $product)->update(['envio_domicilio' => false]);
+        $this->postJson('/api/shipping/calculate', ['address' => ['departamento' => 'LIMA', 'provincia' => 'LIMA', 'distrito' => 'Ate']])
+            ->assertUnprocessable()->assertJsonValidationErrors('deliveryType');
+    }
     private function order(int $variant,int $warehouse,string $state='completado',?Usuario $user=null): Pedido
     {
         $order=Pedido::create(['usuario_id'=>$user?->id,'codigo'=>'TEST-'.Str::uuid(),'estado'=>$state,'subtotal'=>100,'total'=>100,'costo_envio'=>0,
             'stock_consumed_at'=>now(),'fulfilled_at'=>$state==='completado' ? now():null,'direccion_envio_snapshot'=>['email'=>'guest@example.com']]);
         $order->items()->create(['variante_id'=>$variant,'almacen_id'=>$warehouse,'cantidad'=>1,'precio_unitario'=>100,'producto_nombre'=>'Artículo prueba','net_total'=>100]);
         return $order;
+    }
+    public function test_best_sellers_use_real_completed_sales_instead_of_creation_date(): void
+    {
+        [$warehouseA, $variantA, $productA] = $this->fixture();
+        [$warehouseB, $variantB, $productB] = $this->fixture();
+        [,, $unsold] = $this->fixture();
+        $category = DB::table('categoria')->insertGetId(['nombre' => 'Herramientas', 'slug' => 'herramientas', 'activa' => true]);
+        foreach ([$productA, $productB, $unsold] as $product) {
+            DB::table('producto_categoria')->insert(['producto_id' => $product, 'categoria_id' => $category]);
+        }
+        $this->order($variantA, $warehouseA);
+        $order = $this->order($variantB, $warehouseB);
+        $order->items()->update(['cantidad' => 3]);
+        $cancelled = $this->order($variantA, $warehouseA, 'cancelado');
+        $cancelled->items()->update(['cantidad' => 20]);
+        $ticket = DB::table('ventas_pos')->insertGetId(['codigo_ticket' => 'POS-'.Str::uuid()]);
+        DB::table('venta_pos_items')->insert(['venta_pos_id' => $ticket, 'variante_id' => $variantA, 'producto_nombre' => 'Producto A', 'cantidad' => 1, 'precio_unitario' => 100, 'subtotal' => 100]);
+
+        $result = app(\App\Services\Catalog\CatalogQueryService::class)->getCatalogData(['mas_vendidos' => true]);
+        $this->assertSame([$productB, $productA], $result['productos']['data']->pluck('id')->all());
+        $home = app(\App\Services\Catalog\CatalogQueryService::class)->getHomeData();
+        $this->assertSame([$productB, $productA], $home['masVendidos']->pluck('id')->all());
     }
     public function test_json_cart_updates_authoritative_totals_without_redirecting(): void
     {

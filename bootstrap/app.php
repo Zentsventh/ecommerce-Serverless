@@ -19,8 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
-
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('admin') || $request->is('admin/*')) {
                 return route('admin.login');
@@ -45,7 +43,6 @@ return Application::configure(basePath: dirname(__DIR__))
             '/api/checkout/niubiz/authorize',
             '/api/documento/consultar',
             '/api/webhooks/*',
-            '/logout',
             '/chatbot/*',
         ]);
         $middleware->alias([

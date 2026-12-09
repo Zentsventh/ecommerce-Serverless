@@ -29,7 +29,7 @@ class CartService
     }
     private function line(Variante $variant, int $quantity): array
     {
-        return ['id' => $variant->producto_id, 'line_id' => 'v-'.$variant->id, 'nombre' => $variant->producto->nombre,
+        return ['id' => $variant->producto_id, 'slug' => $variant->producto->slug ?? null, 'line_id' => 'v-'.$variant->id, 'nombre' => $variant->producto->nombre,
             'cantidad' => $quantity, 'precio' => \App\Services\Storefront\VariantPricing::quote($variant)['price'], 'imagen' => $variant->producto->imagenes->first()?->url,
             'variante_id' => $variant->id, 'codigo' => $variant->sku];
     }

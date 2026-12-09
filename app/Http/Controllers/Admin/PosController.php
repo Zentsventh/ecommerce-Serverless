@@ -75,16 +75,74 @@ class PosController extends Controller
         ]);
     }
 
+    public function heldSales(Request $request)
+    {
+        $sales = DB::table('pos_held_sales')->where('usuario_id', $request->user('admin')->id)
+            ->orderByDesc('id')->get(['id', 'snapshot', 'created_at'])
+            ->map(fn ($row) => ['id' => $row->id, 'snapshot' => json_decode($row->snapshot, true), 'created_at' => $row->created_at]);
+
+        return response()->json(['data' => $sales]);
+    }
+
+    public function holdSale(Request $request)
+    {
+        $data = $request->validate([
+            'operation_key' => 'required|string|max:80|regex:/^[a-zA-Z0-9_-]+$/',
+            'snapshot' => 'required|array',
+            'snapshot.carrito' => 'required|array|min:1|max:200',
+            'snapshot.carrito.*.variante_id' => 'required|integer|min:1',
+            'snapshot.carrito.*.producto_nombre' => 'required|string|max:255',
+            'snapshot.carrito.*.precio_unitario' => 'required|numeric|min:0',
+            'snapshot.carrito.*.cantidad' => 'required|integer|min:1',
+            'snapshot.carrito.*.stock' => 'required|integer|min:0',
+            'snapshot.carrito.*.sku' => 'nullable|string|max:255',
+            'snapshot.carrito.*.imagen' => 'nullable|string|max:2048',
+            'snapshot.clienteDoc' => 'nullable|string|max:20',
+            'snapshot.clienteTipo' => 'nullable|in:DNI,CE,PAS,RUC,OTRO',
+            'snapshot.clienteNombre' => 'nullable|string|max:255',
+            'snapshot.clienteApellidos' => 'nullable|string|max:100',
+            'snapshot.clienteTelefono' => 'nullable|string|max:50',
+            'snapshot.clienteCorreo' => 'nullable|email|max:150',
+            'snapshot.clienteDireccion' => 'nullable|string|max:500',
+            'snapshot.descuentoTipo' => 'required|in:fijo,porcentaje',
+            'snapshot.descuentoValor' => 'nullable|numeric|min:0',
+            'snapshot.metodoPagoId' => 'nullable|integer',
+            'snapshot.total' => 'required|numeric|min:0',
+            'snapshot.saleOperationKey' => 'nullable|uuid',
+        ]);
+        $userId = (int) $request->user('admin')->id;
+        $data['snapshot']['saleOperationKey'] ??= \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL, 'kimora-held:'.$userId.':'.$data['operation_key'])->toString();
+        $now = now();
+        DB::table('pos_held_sales')->insertOrIgnore([
+            'usuario_id' => $userId, 'operation_key' => $data['operation_key'],
+            'snapshot' => json_encode($data['snapshot'], JSON_THROW_ON_ERROR), 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $row = DB::table('pos_held_sales')->where('usuario_id', $userId)->where('operation_key', $data['operation_key'])->first();
+
+        abort_unless($row && json_decode($row->snapshot, true) == $data['snapshot'], 409);
+
+        return response()->json(['id' => $row->id]);
+    }
+
+    public function deleteHeldSale(Request $request, int $id)
+    {
+        $deleted = DB::table('pos_held_sales')->where('usuario_id', $request->user('admin')->id)->where('id', $id)->delete();
+        abort_unless($deleted, 404);
+
+        return response()->noContent();
+    }
+
     public function registrarVenta(ProcessPosSaleRequest $request)
     {
         try {
             $result = $this->posService->processSale($request->validated(), auth()->id());
 
             return redirect()->back()->with('success', "Venta {$result['codigo_ticket']} registrada. Total: S/ {$result['total']}")->with('venta_id', $result['venta_id']);
-        } catch (\Exception $e) {
-            Log::error('POS Error: '.$e->getMessage());
-
-            return redirect()->back()->withErrors(['cliente' => $e->getMessage()])->with('error', 'Error al procesar la venta: '.$e->getMessage());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->withErrors(['venta' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            Log::error('POS sale failed', ['exception' => $e]);
+            return redirect()->back()->withErrors(['venta' => 'No se pudo registrar la venta. Verifica los datos e intenta nuevamente.']);
         }
     }
 
@@ -122,6 +180,7 @@ class PosController extends Controller
         return view('admin.pos.ticket', [
             'venta' => $venta,
             'items' => $items,
+            'igvPorcentaje' => $snapshot['igv_porcentaje'] ?? 18,
             'logoUrl' => ConfiguracionSitio::obtener('logo_url'),
             'nombreTienda' => ConfiguracionSitio::obtener('nombre_tienda') ?: 'KIMORA STORE',
         ]);

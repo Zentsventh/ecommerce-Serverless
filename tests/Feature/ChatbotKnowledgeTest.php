@@ -30,69 +30,38 @@ class ChatbotKnowledgeTest extends TestCase
         return $user;
     }
 
-    public function test_knowledge_requires_active_authorized_staff(): void
+    public function test_admin_knowledge_endpoint_is_retired(): void
     {
-        $this->getJson('/admin/api/chatbot-knowledge')->assertUnauthorized();
-        $this->actingAs($this->worker('asesor'), 'admin')->postJson('/admin/api/chatbot-knowledge', [])->assertForbidden();
-        $admin = $this->worker();
-        $admin->update(['estado' => 'inactivo']);
-        $this->actingAs($admin, 'admin')->getJson('/admin/api/chatbot-knowledge')->assertForbidden();
+        $this->getJson('/admin/api/chatbot-knowledge')->assertNotFound();
+        $this->actingAs($this->worker(), 'admin')->getJson('/admin/api/chatbot-knowledge')->assertNotFound();
     }
 
-    public function test_text_drafts_activation_edit_and_delete_change_retrieval(): void
+    public function test_admin_knowledge_mutations_are_retired(): void
     {
         $this->actingAs($this->worker(), 'admin');
-        $data = ['title' => 'Garantías Kimora', 'content' => 'La garantía de refrigeradoras cubre fallas de fabricación durante doce meses.', 'enabled' => false];
-        $id = $this->postJson('/admin/api/chatbot-knowledge', $data)->assertCreated()->json('id');
-        $this->postJson('/admin/api/chatbot-knowledge/preview', ['question' => 'garantia refrigeradoras'])->assertOk()->assertJsonCount(0, 'sources');
-        $this->putJson('/admin/api/chatbot-knowledge/'.$id, array_replace($data, ['enabled' => true]))->assertOk();
-        $this->postJson('/admin/api/chatbot-knowledge/preview', ['question' => 'garantia refrigeradoras'])->assertOk()->assertJsonPath('sources.0.source_id', $id);
-        $this->putJson('/admin/api/chatbot-knowledge/'.$id, array_replace($data, ['enabled' => true, 'title' => 'Entregas', 'content' => 'Los envíos se coordinan con el cliente antes de despachar a su domicilio.']))->assertOk();
-        $this->postJson('/admin/api/chatbot-knowledge/preview', ['question' => 'refrigeradoras'])->assertJsonCount(0, 'sources');
-        $this->deleteJson('/admin/api/chatbot-knowledge/'.$id)->assertNoContent();
-        $this->assertDatabaseCount('chatbot_knowledge_chunks', 0);
+        $this->postJson('/admin/api/chatbot-knowledge', [])->assertNotFound();
+        $this->putJson('/admin/api/chatbot-knowledge/1', [])->assertNotFound();
+        $this->deleteJson('/admin/api/chatbot-knowledge/1')->assertNotFound();
     }
 
-    public function test_plain_text_document_is_extracted_and_reviewable(): void
+    public function test_admin_knowledge_text_upload_is_retired(): void
     {
-        $this->actingAs($this->worker(), 'admin');
-        $id = $this->post('/admin/api/chatbot-knowledge', ['title' => 'Entregas', 'enabled' => '0', 'file' => UploadedFile::fake()->createWithContent('entregas.txt', 'Coordinamos las entregas en Lima de lunes a viernes con cita previa.')], ['Accept' => 'application/json'])->assertCreated()->json('id');
-        $this->getJson('/admin/api/chatbot-knowledge/'.$id)->assertOk()->assertJsonPath('type', 'txt')->assertJsonPath('enabled', 0)->assertJsonPath('content', 'Coordinamos las entregas en Lima de lunes a viernes con cita previa.');
+        $this->actingAs($this->worker(), 'admin')->postJson('/admin/api/chatbot-knowledge', ['title' => 'Entregas', 'content' => 'Prueba'])->assertNotFound();
     }
 
-    public function test_docx_paragraphs_are_extracted(): void
+    public function test_admin_knowledge_docx_upload_is_retired(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'knowledge');
-        $zip = new ZipArchive;
-        $zip->open($path, ZipArchive::OVERWRITE);
-        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
-        $zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Garantía de doce meses para refrigeradoras.</w:t></w:r></w:p></w:body></w:document>');
-        $zip->close();
-        try {
-            $this->actingAs($this->worker(), 'admin')->post('/admin/api/chatbot-knowledge', ['title' => 'Manual', 'enabled' => '0', 'file' => new UploadedFile($path, 'manual.docx', null, null, true)], ['Accept' => 'application/json'])->assertCreated();
-            $this->assertDatabaseHas('chatbot_knowledge_sources', ['content' => 'Garantía de doce meses para refrigeradoras.']);
-        } finally {
-            @unlink($path);
-        }
+        $this->actingAs($this->worker(), 'admin')->post('/admin/api/chatbot-knowledge', ['file' => UploadedFile::fake()->create('manual.docx')], ['Accept' => 'application/json'])->assertNotFound();
     }
 
-    public function test_invalid_documents_and_empty_text_are_rejected(): void
+    public function test_admin_knowledge_invalid_input_endpoint_is_retired(): void
     {
-        $this->actingAs($this->worker(), 'admin');
-        foreach (['archivo.php', 'archivo.pdf', 'archivo.docx', 'archivo.txt'] as $name) {
-            $this->post('/admin/api/chatbot-knowledge', ['title' => 'Archivo', 'enabled' => '0', 'file' => UploadedFile::fake()->createWithContent($name, 'invalid')], ['Accept' => 'application/json'])->assertUnprocessable();
-        }
-        $this->postJson('/admin/api/chatbot-knowledge', ['title' => 'Vacío', 'content' => str_repeat(' ', 30), 'enabled' => true])->assertUnprocessable();
-        $this->assertDatabaseCount('chatbot_knowledge_sources', 0);
+        $this->actingAs($this->worker(), 'admin')->postJson('/admin/api/chatbot-knowledge', ['title' => '', 'content' => ''])->assertNotFound();
     }
 
-    public function test_pdf_text_is_extracted(): void
+    public function test_admin_knowledge_pdf_upload_is_retired(): void
     {
-        $pdf = new Dompdf;
-        $pdf->loadHtml('<p>La garantia cubre fallas de fabrica durante doce meses.</p>');
-        $pdf->render();
-        $this->actingAs($this->worker(), 'admin')->post('/admin/api/chatbot-knowledge', ['title' => 'Garantía', 'enabled' => '0', 'file' => UploadedFile::fake()->createWithContent('manual.pdf', $pdf->output())], ['Accept' => 'application/json'])->assertCreated();
-        $this->assertStringContainsString('doce meses', DB::table('chatbot_knowledge_sources')->value('content'));
+        $this->actingAs($this->worker(), 'admin')->post('/admin/api/chatbot-knowledge', ['file' => UploadedFile::fake()->create('manual.pdf')], ['Accept' => 'application/json'])->assertNotFound();
     }
 
     public function test_gemini_receives_only_relevant_active_sources_and_no_fixed_policies(): void
@@ -122,15 +91,10 @@ class ChatbotKnowledgeTest extends TestCase
         $this->assertSame([], app(KnowledgeService::class)->search('zzzzzz'));
     }
 
-    public function test_settings_are_validated_persisted_and_do_not_expose_keys(): void
+    public function test_admin_knowledge_settings_are_retired(): void
     {
-        config(['services.gemini.key' => 'private-key']);
-        $this->actingAs($this->worker(), 'admin');
-        $this->getJson('/admin/api/chatbot-knowledge/settings')->assertOk()->assertJsonPath('configured', true)->assertDontSee('private-key');
-        $data = ['model' => 'gemini-2.5-flash', 'temperature' => 0.2, 'max_output_tokens' => 1200, 'instructions' => 'Habla en español.', 'fallback' => 'Solicita un asesor.', 'semantic_search' => false];
-        $this->putJson('/admin/api/chatbot-knowledge/settings', $data)->assertOk()->assertJsonPath('settings.instructions', 'Habla en español.');
-        $this->getJson('/admin/api/chatbot-knowledge/settings')->assertJsonPath('settings.temperature', 0.2);
-        $this->putJson('/admin/api/chatbot-knowledge/settings', array_replace($data, ['model' => '../secret']))->assertUnprocessable();
+        $this->actingAs($this->worker(), 'admin')->getJson('/admin/api/chatbot-knowledge/settings')->assertNotFound();
+        $this->putJson('/admin/api/chatbot-knowledge/settings', [])->assertNotFound();
     }
 
     public function test_indexing_is_queued_and_stale_jobs_cannot_index_new_content(): void
@@ -199,16 +163,10 @@ class ChatbotKnowledgeTest extends TestCase
             ($message['role'] ?? '') === 'tool' && ($message['tool_call_id'] ?? '') === 'call_search'));
     }
 
-    public function test_simulator_requires_configuration_and_runs_without_creating_conversations(): void
+    public function test_admin_knowledge_simulator_is_retired(): void
     {
-        $this->actingAs($this->worker(), 'admin');
-        config(['services.gemini.key' => null, 'services.gemini.secondary_key' => null,
-            'services.groq.key' => null, 'services.groq.secondary_key' => null]);
-        $body = ['messages' => [['role' => 'user', 'text' => 'Hola']]];
-        $this->postJson('/admin/api/chatbot-knowledge/test', $body)->assertStatus(503);
-        config(['services.gemini.key' => 'fake']);
-        Http::fake(['*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => 'Bienvenido a Kimora.']]]]]])]);
-        $this->postJson('/admin/api/chatbot-knowledge/test', $body)->assertOk()->assertJsonPath('reply', 'Bienvenido a Kimora.');
+        $this->actingAs($this->worker(), 'admin')->postJson('/admin/api/chatbot-knowledge/test', ['question' => 'Hola'])->assertNotFound();
         $this->assertDatabaseCount('omnichannel_conversations', 0);
     }
+
 }

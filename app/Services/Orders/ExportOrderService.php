@@ -10,9 +10,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportOrderService
 {
-    public function exportDownload(): StreamedResponse
+    public function __construct(
+        private readonly OrderQueryService $orderQueryService
+    ) {}
+
+    public function exportDownload(array $filters = []): StreamedResponse
     {
-        $rows = Pedido::with('usuario')->lazyById(500)->map(fn ($p) => [
+        $rows = $this->orderQueryService->getExportOrdersQuery($filters)->lazyById(500)->map(fn ($p) => [
             $p->id, $p->codigo, $p->usuario ? $p->usuario->nombres.' '.$p->usuario->apellidos : 'N/A',
             $p->usuario->email ?? '', $p->total, $p->estado, $p->created_at,
         ]);

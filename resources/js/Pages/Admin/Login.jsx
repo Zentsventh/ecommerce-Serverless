@@ -24,7 +24,7 @@ export default function AdminLogin() {
             alignItems: 'center', 
             justifyContent: 'center', 
             background: 'radial-gradient(circle at 20% 30%, #064b9c 0%, #021a42 60%, #010f26 100%)',
-            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontFamily: 'Manrope Variable, system-ui, sans-serif',
             padding: '20px'
         }}>
             <Head title="Login - Administrador" />

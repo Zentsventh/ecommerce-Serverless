@@ -1,37 +1,263 @@
 /* ==========================================================================
-   KIMURA — Portada Ejecutiva Compacta (Inspirada en Falabella / Sodimac / Efe)
-   Paleta estricta: #004797 + neutros arquitectónicos (#f4f7fb, #ffffff, #0f172a)
+   KIMORA — Portada Técnica Sobria
+   Identidad: #004797 + blancos limpios y neutros arquitectónicos (#f4f6f9, #dce4ee, #0f172a)
    ========================================================================== */
 
 .efe-home {
-    background-color: #f4f7fb;
+    background-color: #f4f6f9;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
 }
 
+.kimura-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 .kimura-home-shell {
     width: 100%;
-    max-width: 1400px;
+    max-width: 1360px;
     margin-inline: auto;
-    padding-inline: clamp(14px, 2.5vw, 28px);
+    padding-inline: clamp(12px, 2.5vw, 28px);
     box-sizing: border-box;
 }
 
-/* Banner principal con la proporción de la referencia. */
+/* ── 1. HERO ── */
 .kimora-preview-hero {
     position: relative;
     overflow: hidden;
 }
 
 .kimora-preview-hero .efe-hero-slide {
-    aspect-ratio: 2367 / 728;
-    height: auto;
+    aspect-ratio: auto;
+    height: clamp(270px, 23vw, 370px);
 }
 
-/* Categorías favoritas debajo del banner. */
+.kimura-mobile-hero-wrap {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .kimora-preview-hero.has-mobile-hero .efe-hero-carousel {
+        display: none;
+    }
+
+    .kimura-mobile-hero-wrap {
+        display: block;
+        padding-top: 12px;
+    }
+
+    .kimura-mobile-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 114px;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 14px;
+        background: #004797;
+        color: #ffffff;
+        box-shadow: 0 4px 16px rgba(0, 45, 98, 0.14);
+    }
+
+    .kimura-mobile-hero-copy {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .kimura-mobile-hero-kicker {
+        display: inline-flex;
+        align-self: flex-start;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.15);
+        color: #e2eeff;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+    }
+
+    .kimura-mobile-hero-kicker.is-offer {
+        background: var(--color-promo, #f59e0b);
+        color: var(--color-promo-ink, #102a43);
+    }
+
+    .kimura-mobile-hero h2 {
+        margin: 0;
+        font-size: 16.5px;
+        font-weight: 700;
+        line-height: 1.25;
+        color: #ffffff;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .kimura-mobile-hero-pricing {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .kimura-mobile-hero-price {
+        font-size: 19px;
+        font-weight: 800;
+        color: #ffffff;
+    }
+
+    .kimura-mobile-hero-old {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.72);
+        text-decoration: line-through;
+    }
+
+    .kimura-mobile-hero-sub {
+        margin: 0;
+        font-size: 12.5px;
+        color: rgba(255, 255, 255, 0.85);
+        line-height: 1.35;
+    }
+
+    .kimura-mobile-hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 4px;
+        flex-wrap: wrap;
+    }
+
+    .kimura-mobile-hero-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 38px;
+        padding: 0 13px;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #004797;
+        font-size: 12.5px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .kimura-mobile-hero-secondary {
+        font-size: 12px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.88);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .kimura-mobile-hero-stage {
+        width: 114px;
+        height: 114px;
+        border-radius: 10px;
+        background: #ffffff;
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .kimura-mobile-hero-stage img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+@media (max-width: 350px) {
+    .kimura-mobile-hero {
+        grid-template-columns: 1fr;
+    }
+    .kimura-mobile-hero-stage {
+        width: 100%;
+        height: 120px;
+        order: -1;
+    }
+}
+
+/* ── FRANJA DE CONDICIONES VERIFICABLES ── */
+.kimura-value-bar {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 22px;
+}
+
+.kimura-value-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    padding-block: 12px;
+}
+
+.kimura-value-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    color: #0f172a;
+}
+
+.kimura-value-item svg {
+    color: #004797;
+    flex-shrink: 0;
+}
+
+.kimura-value-item strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: #0f172a;
+    line-height: 1.25;
+}
+
+.kimura-value-item span {
+    display: block;
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.25;
+}
+
+@media (max-width: 767px) {
+    .kimura-value-bar {
+        margin-top: 12px;
+        border-top: 1px solid #e2e8f0;
+        margin-bottom: 18px;
+    }
+    .kimura-value-grid {
+        display: flex;
+        overflow-x: auto;
+        gap: 18px;
+        padding-block: 10px;
+        scrollbar-width: none;
+    }
+    .kimura-value-grid::-webkit-scrollbar {
+        display: none;
+    }
+    .kimura-value-item {
+        flex: 0 0 auto;
+    }
+}
+
+/* ── ENCABEZADOS DE SECCIÓN ── */
 .kimura-home-section {
-    margin-bottom: 28px;
+    margin-bottom: 24px;
 }
 
 .kimura-sec-head {
@@ -46,263 +272,287 @@
 .kimura-sec-eyebrow {
     display: block;
     font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #004797;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
 }
 
 .kimura-sec-title {
     margin: 0;
-    font-size: clamp(18px, 2vw, 22px);
-    font-weight: 800;
+    font-size: clamp(17px, 1.9vw, 21px);
+    font-weight: 700;
     color: #0f172a;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.02em;
 }
 
 .kimura-sec-link {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 12.5px;
+    font-weight: 650;
     color: #004797;
     text-decoration: none;
-    padding: 6px 13px;
-    border-radius: 999px;
-    background: rgba(0, 71, 151, 0.08);
-    transition: all 0.18s ease;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 71, 151, 0.18);
+    background: #ffffff;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .kimura-sec-link:hover {
     background: #004797;
+    border-color: #004797;
     color: #ffffff;
 }
 
-.kimura-favorite-section {
-    padding-block: 24px 30px;
-    background: #f7f7f8;
+/* La vitrina de preferidos tiene una identidad propia dentro de la portada. */
+.kimura-bestsellers-box {
+    border-top: 4px solid #004797;
+    background: linear-gradient(180deg, #edf5ff 0, #fff 115px);
 }
 
-.kimura-favorite-title {
-    margin: 0 0 28px;
-    color: #173047;
-    text-align: center;
-    font-size: clamp(20px, 2.1vw, 26px);
-    font-weight: 400;
-}
-
-.kimura-favorite-title strong {
-    font-weight: 800;
-}
-
+/* ── 2. CATEGORÍAS PRINCIPALES (Proporcionadas y legibles en móvil y escritorio) ── */
 .kimura-cat-strip {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: clamp(12px, 2vw, 22px);
-    max-width: 1180px;
-    margin-inline: auto;
-}
-
-@media (max-width: 1160px) {
-    .kimura-cat-strip {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 640px) {
-    .kimura-cat-strip {
-        display: flex;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        padding-bottom: 6px;
-        scrollbar-width: none;
-    }
-    .kimura-cat-strip::-webkit-scrollbar {
-        display: none;
-    }
-    .kimura-cat-tile {
-        min-width: 112px;
-        flex-shrink: 0;
-        scroll-snap-align: start;
-    }
+    gap: 12px;
 }
 
 .kimura-cat-tile {
-    background: linear-gradient(180deg, #717579 0%, #d8dadd 76%, #eef0f2 100%);
-    border-radius: 14px;
-    padding: 16px 10px 0;
+    background: #ffffff;
+    border: 1px solid #dce4ee;
+    border-radius: 12px;
+    padding: 12px;
     text-decoration: none;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
-    aspect-ratio: 0.77;
-    overflow: hidden;
-    transition: all 0.22s ease;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .kimura-cat-tile:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.18);
+    border-color: #004797;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
 }
 
 .kimura-cat-avatar {
     width: 100%;
-    min-height: 0;
-    flex: 1;
+    height: 88px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    padding: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
 }
 
 .kimura-cat-avatar img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    object-position: center bottom;
 }
 
 .kimura-cat-label {
-    min-height: 2.4em;
-    font-size: clamp(10px, 1vw, 13px);
-    font-weight: 800;
-    color: #ffffff;
-    line-height: 1.2;
-    text-transform: uppercase;
-    text-align: center;
-}
-
-/* ── 3. BLOQUE ESTRELLA: OFERTAS DE LA SEMANA (Fondo suave #004797) ── */
-.kimura-deals-box {
-    background: linear-gradient(180deg, rgba(0, 71, 151, 0.065) 0%, rgba(0, 71, 151, 0.02) 100%);
-    border: 1px solid rgba(0, 71, 151, 0.14);
-    border-radius: 22px;
-    padding: clamp(16px, 2.2vw, 24px);
-}
-
-.kimura-deals-badge {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: #004797;
-    color: #ffffff;
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 5px;
+    font-size: 13px;
+    font-weight: 650;
+    color: #0f172a;
+    line-height: 1.28;
+    min-width: 0;
 }
 
-/* ── 4. MOSAICO COMERCIAL BENTO (3 Tarjetas Promocionales Cortas) ── */
-.kimura-bento-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+.kimura-cat-label span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
-@media (max-width: 920px) {
-    .kimura-bento-grid {
+.kimura-cat-label svg {
+    color: #64748b;
+    flex-shrink: 0;
+}
+
+.kimura-cat-tile:hover .kimura-cat-label,
+.kimura-cat-tile:hover .kimura-cat-label svg {
+    color: #004797;
+}
+
+@media (max-width: 1080px) {
+    .kimura-cat-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Móvil: 2 tarjetas horizontales por fila, 6 categorías visibles sin ocupar toda la pantalla */
+@media (max-width: 639px) {
+    .kimura-cat-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .kimura-cat-tile {
+        flex-direction: row;
+        align-items: center;
+        padding: 8px 10px;
+        gap: 9px;
+        min-height: 64px;
+        border-radius: 10px;
+    }
+
+    .kimura-cat-avatar {
+        width: 46px;
+        height: 46px;
+        padding: 5px;
+        border-radius: 7px;
+    }
+
+    .kimura-cat-label {
+        flex: 1;
+        font-size: 12px;
+        line-height: 1.22;
+    }
+}
+
+@media (max-width: 339px) {
+    .kimura-cat-strip {
         grid-template-columns: 1fr;
     }
 }
 
+/* ── 3. OFERTAS DE LA SEMANA ── */
+.kimura-deals-box {
+    background: #ffffff;
+    border: 1px solid #dce4ee;
+    border-radius: 14px;
+    padding: clamp(14px, 2vw, 22px);
+}
+
+.kimura-offers-highlight {
+    border-color: #c7d9ee;
+    border-top: 3px solid #004797;
+    box-shadow: 0 6px 20px rgba(0, 71, 151, 0.05);
+}
+
+.kimura-offers-head-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.kimura-offers-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #004797;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.kimura-offers-box {
+    border-top: 4px solid var(--color-promo, #f59e0b);
+    background: linear-gradient(180deg, var(--color-promo-soft, #fff4df), #fff 110px);
+}
+
+.kimura-available-box {
+    border-top: 3px solid #004797;
+}
+
+/* ── 4. LÍNEAS TÉCNICAS SOBRIAS (sin degradados estridentes) ── */
+.kimura-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
 .kimura-bento-card {
-    position: relative;
-    overflow: hidden;
-    border-radius: 18px;
-    min-height: 182px;
-    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #dce4ee;
+    border-radius: 14px;
+    padding: 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     text-decoration: none;
-    color: #ffffff;
-    transition: transform 0.24s ease, box-shadow 0.24s ease;
-}
-
-.kimura-bento-card.tone-1 {
-    background: linear-gradient(135deg, #002d62 0%, #004797 100%);
-}
-
-.kimura-bento-card.tone-2 {
-    background: linear-gradient(135deg, #0b243e 0%, #004797 100%);
-}
-
-.kimura-bento-card.tone-3 {
-    background: linear-gradient(135deg, #003a7c 0%, #0055b3 100%);
+    color: #0f172a;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .kimura-bento-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 14px 28px rgba(0, 71, 151, 0.22);
+    border-color: #004797;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
 }
 
 .kimura-bento-copy {
-    position: relative;
-    z-index: 2;
-    max-width: 62%;
+    min-width: 0;
+    flex: 1;
 }
 
 .kimura-bento-tag {
     display: inline-block;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    margin-bottom: 8px;
+    color: #004797;
+    background: rgba(0, 71, 151, 0.08);
+    padding: 3px 8px;
+    border-radius: 5px;
+    margin-bottom: 6px;
 }
 
 .kimura-bento-copy h3 {
-    margin: 0 0 6px 0;
-    font-size: 18px;
-    font-weight: 800;
-    line-height: 1.2;
-    color: #ffffff;
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #0f172a;
 }
 
 .kimura-bento-copy p {
-    margin: 0 0 12px 0;
+    margin: 0 0 10px 0;
     font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.84);
-    line-height: 1.38;
+    color: #475569;
+    line-height: 1.4;
 }
 
 .kimura-bento-cta {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     font-size: 12.5px;
     font-weight: 700;
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.16);
-    padding: 6px 12px;
-    border-radius: 8px;
+    color: #004797;
 }
 
 .kimura-bento-art {
-    width: 118px;
-    height: 118px;
-    border-radius: 16px;
-    background: #ffffff;
-    padding: 10px;
+    width: 88px;
+    height: 88px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    padding: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
-    transition: transform 0.28s ease;
-}
-
-.kimura-bento-card:hover .kimura-bento-art {
-    transform: scale(1.05);
 }
 
 .kimura-bento-art img {
@@ -311,22 +561,37 @@
     object-fit: contain;
 }
 
-/* ── 5. VITRINA INTERACTIVA POR PESTAÑAS (Reemplaza 8 carruseles apilados) ── */
+@media (max-width: 920px) {
+    .kimura-bento-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .kimura-bento-card {
+        padding: 14px;
+    }
+
+    .kimura-bento-art {
+        width: 72px;
+        height: 72px;
+    }
+}
+
+/* ── 5. VITRINA POR CATEGORÍAS ── */
 .kimura-tabs-showcase {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 22px;
-    padding: clamp(18px, 2.5vw, 28px);
-    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.03);
+    border: 1px solid #dce4ee;
+    border-radius: 14px;
+    padding: clamp(14px, 2.2vw, 24px);
 }
 
 .kimura-cat-tabs-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     overflow-x: auto;
-    padding-bottom: 12px;
-    margin-bottom: 14px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
     border-bottom: 1px solid #edf2f7;
     scrollbar-width: none;
 }
@@ -339,68 +604,67 @@
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 9px 16px;
-    border-radius: 999px;
-    border: 1px solid #e2e8f0;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid #dce4ee;
     background: #f8fafc;
     color: #334155;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 12.5px;
+    font-weight: 650;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: all 0.16s ease;
 }
 
 .kimura-cat-tab-btn:hover {
-    border-color: rgba(0, 71, 151, 0.4);
+    border-color: #004797;
     color: #004797;
-    background: rgba(0, 71, 151, 0.05);
 }
 
 .kimura-cat-tab-btn.is-active {
     background: #004797;
     border-color: #004797;
     color: #ffffff;
-    box-shadow: 0 4px 12px rgba(0, 71, 151, 0.22);
 }
 
-/* Subcategorías rápidas de la pestaña activa */
 .kimura-subcat-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 18px;
-    flex-wrap: wrap;
+    margin-bottom: 14px;
 }
 
 .kimura-subcat-chips {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.kimura-subcat-chips::-webkit-scrollbar {
+    display: none;
 }
 
 .kimura-subcat-chip {
+    flex-shrink: 0;
     font-size: 12px;
-    font-weight: 600;
-    color: #004797;
-    background: rgba(0, 71, 151, 0.07);
-    padding: 5px 12px;
-    border-radius: 999px;
+    font-weight: 550;
+    color: #334155;
+    background: #f1f5f9;
+    padding: 5px 11px;
+    border-radius: 6px;
     text-decoration: none;
-    transition: all 0.18s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .kimura-subcat-chip:hover {
-    background: rgba(0, 71, 151, 0.15);
+    background: rgba(0, 71, 151, 0.1);
+    color: #004797;
 }
 
-/* Grilla compacta de 5 columnas x 2 filas (10 productos por pestaña) */
 .kimura-showcase-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 16px;
+    gap: 14px;
 }
 
 @media (max-width: 1200px) {
@@ -415,15 +679,25 @@
     }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 639px) {
     .kimura-showcase-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
     }
+
+    .kimura-home-section {
+        margin-bottom: 18px;
+    }
+}
+
+@media (max-width: 339px) {
+    .kimura-showcase-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .kimura-showcase-footer {
-    margin-top: 20px;
+    margin-top: 18px;
     display: flex;
     justify-content: center;
 }
@@ -431,26 +705,178 @@
 .kimura-view-more-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 11px 26px;
-    border-radius: 999px;
-    border: 1.5px solid #004797;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 20px;
+    border-radius: 8px;
+    border: 1px solid #004797;
     background: #ffffff;
     color: #004797;
-    font-size: 13.5px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 650;
     text-decoration: none;
-    transition: all 0.2s ease;
+    transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .kimura-view-more-btn:hover {
     background: #004797;
     color: #ffffff;
-    box-shadow: 0 6px 18px rgba(0, 71, 151, 0.2);
 }
 
-@media (max-width: 767px) {
-    .kimora-preview-hero .efe-hero-slide {
-        height: auto;
+/* ── MARCAS OFICIALES Y RESPALDO B2B / SEDE FÍSICA ── */
+.kimura-brands-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px 22px;
+}
+
+.kimura-brands-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.kimura-brand-tile {
+    height: 46px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid #dce4ee;
+    background: #f8fafc;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.kimura-brand-tile:hover {
+    border-color: #004797;
+    background: #ffffff;
+    color: #004797;
+}
+
+.kimura-b2b-banner {
+    background: #ffffff;
+    border: 1px solid #dce6f2;
+    border-radius: 14px;
+    padding: 22px 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) auto;
+    align-items: center;
+    gap: 20px;
+}
+
+.kimura-b2b-copy h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    font-weight: 750;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+}
+
+.kimura-b2b-copy p {
+    margin: 0;
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.kimura-b2b-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.kimura-b2b-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.kimura-b2b-pill svg {
+    color: #004797;
+    flex-shrink: 0;
+}
+
+.kimura-b2b-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.kimura-b2b-wa {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 18px;
+    border-radius: 9px;
+    background: #004797;
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: background-color 0.16s ease;
+}
+
+.kimura-b2b-wa:hover {
+    background: #003675;
+}
+
+.kimura-b2b-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0 16px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.kimura-b2b-secondary:hover {
+    border-color: #004797;
+    color: #004797;
+}
+
+@media (max-width: 900px) {
+    .kimura-brands-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .kimura-b2b-banner {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 639px) {
+    .kimura-brands-box,
+    .kimura-b2b-banner {
+        padding: 16px;
+    }
+    .kimura-brands-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .kimura-b2b-actions > * {
+        flex: 1 1 auto;
     }
 }

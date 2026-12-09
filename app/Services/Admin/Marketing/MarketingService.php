@@ -9,7 +9,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class MarketingService
 {
@@ -21,7 +20,7 @@ class MarketingService
     public function createBanner(array $data, ?UploadedFile $image): void
     {
         $position = $data['posicion'] ?? 'hero';
-        $imageUrl = $image ? $this->storeBannerImage($image) : '';
+        $imageUrl = $image ? $this->storeBannerImage($image, $data['titulo']) : '';
 
         DB::table('banners')->insert([
             'titulo' => $data['titulo'],
@@ -60,7 +59,7 @@ class MarketingService
                 $update['activo'] = $data['activo'];
             }
             if ($image) {
-                $update['imagen_url'] = $this->storeBannerImage($image);
+                $update['imagen_url'] = $this->storeBannerImage($image, $data['titulo']);
             }
         }
 
@@ -96,14 +95,9 @@ class MarketingService
         $coupon->delete();
     }
 
-    private function storeBannerImage(UploadedFile $image): string
+    private function storeBannerImage(UploadedFile $image, string $title): string
     {
-        $disk = config('filesystems.default') === 'azure' ? 'azure' : 'public';
-        $path = $image->storeAs('banners', Str::uuid().'.'.$image->extension(), $disk);
-        if (! is_string($path) || $path === '') {
-            throw new \RuntimeException('No se pudo guardar la imagen del banner.');
-        }
-
-        return $disk === 'azure' ? Storage::disk($disk)->url($path) : '/storage/'.$path;
+        $path = app(\App\Services\Media\OptimizedImageService::class)->store($image, 'banners', $title, false);
+        return Storage::disk('public')->url($path);
     }
 }

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Schema;
 class AnalyticsService
 {
     private array $errors = [];
+    private array $failedMetrics = [];
 
     /**
      * Returns all metrics needed for the Analíticas dashboard.
@@ -23,34 +24,32 @@ class AnalyticsService
     public function getDashboardMetrics(): array
     {
         $this->errors = [];
+        $this->failedMetrics = [];
         // ----- Ventas mensuales (últimos 6 meses) -----
-        $chartVentas = $this->safe(fn () => $this->buildChartVentas(), []);
+        $chartVentas = $this->safe('chartVentas', fn () => $this->buildChartVentas(), []);
 
         // ----- Distribución de estados de pedidos -----
-        $chartEstados = $this->safe(fn () => $this->buildChartEstados(), []);
+        $chartEstados = $this->safe('chartEstados', fn () => $this->buildChartEstados(), []);
 
         // ----- Top 5 productos por ventas -----
-        $topProductos = $this->safe(fn () => $this->buildTopProductos(), []);
+        $topProductos = $this->safe('topProductos', fn () => $this->buildTopProductos(), []);
 
         // ----- KPIs básicos -----
-        $kpis = $this->safe(fn () => $this->buildKpis(), [
-            'ingresosHistorico' => 0,
-            'pedidosMes' => 0,
-            'ticketPromedio' => 0,
-        ]);
+        $kpis = $this->safe('kpis', fn () => $this->buildKpis(), null);
 
         // ----- Métricas avanzadas -----
-        $retention = $this->safe(fn () => $this->getRetentionMetrics(), ['repeatRate' => 0, 'clv' => 0]);
-        $productProfit = $this->safe(fn () => $this->getProductProfitability(), []);
-        $returnRates = $this->safe(fn () => $this->getReturnRates(), []);
-        $categoryAnalysis = $this->safe(fn () => $this->getTopCategories(), []);
-        $cartAbandon = $this->safe(fn () => $this->getCartAbandonmentRate(), ['totalCarts' => 0, 'abandoned' => 0, 'rate' => 0]);
-        $channelComp = $this->safe(fn () => $this->getChannelComparison(), ['web' => ['total' => 0, 'pct' => 0], 'pos' => ['total' => 0, 'pct' => 0]]);
-        $geoHeat = $this->safe(fn () => $this->getGeographicHeatmap(), []);
-        $peakHeat = $this->safe(fn () => $this->getPeakHoursHeatmap(), []);
+        $retention = $this->safe('retention', fn () => $this->getRetentionMetrics(), null);
+        $productProfit = $this->safe('productProfit', fn () => $this->getProductProfitability(), []);
+        $returnRates = $this->safe('returnRates', fn () => $this->getReturnRates(), []);
+        $categoryAnalysis = $this->safe('categoryAnalysis', fn () => $this->getTopCategories(), []);
+        $cartAbandon = $this->safe('cartAbandonment', fn () => $this->getCartAbandonmentRate(), null);
+        $channelComp = $this->safe('channelComparison', fn () => $this->getChannelComparison(), null);
+        $geoHeat = $this->safe('geographicHeatmap', fn () => $this->getGeographicHeatmap(), []);
+        $peakHeat = $this->safe('peakHoursHeatmap', fn () => $this->getPeakHoursHeatmap(), []);
 
         return [
             'metricErrors' => $this->errors,
+            'failedMetrics' => $this->failedMetrics,
             'chartVentas' => $chartVentas,
             'chartEstados' => $chartEstados,
             'topProductos' => $topProductos,
@@ -63,6 +62,7 @@ class AnalyticsService
             'channelComparison' => $channelComp,
             'geographicHeatmap' => $geoHeat,
             'peakHoursHeatmap' => $peakHeat,
+            'storefrontActivity' => $this->safe('storefrontActivity', fn () => StorefrontMetrics::lastThirtyDays(), null),
         ];
     }
 
@@ -70,11 +70,12 @@ class AnalyticsService
     //  Helper: ejecuta un closure con fallback seguro
     // ─────────────────────────────────────────────
 
-    private function safe(callable $fn, mixed $default): mixed
+    private function safe(string $key, callable $fn, mixed $default): mixed
     {
         try {
             return $fn();
         } catch (\Throwable $e) {
+            $this->failedMetrics[] = $key;
             $this->errors[] = 'Una métrica no pudo calcularse. Sus valores no están disponibles.';
             Log::warning('AnalyticsService partial error: '.$e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
@@ -92,11 +93,14 @@ class AnalyticsService
     {
         $chartVentas = [];
         for ($i = 5; $i >= 0; $i--) {
-            $mes = Carbon::now()->subMonths($i);
+            $mes = Carbon::now()->startOfMonth()->subMonths($i);
             $totalMes = Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)
                 ->whereYear('created_at', $mes->year)
                 ->whereMonth('created_at', $mes->month)
                 ->sum('total');
+            if (Schema::hasTable('ventas_pos')) {
+                $totalMes += DB::table('ventas_pos')->whereYear('created_at', $mes->year)->whereMonth('created_at', $mes->month)->sum('total');
+            }
             $chartVentas[] = [
                 'mes' => ucfirst($mes->translatedFormat('M Y')),
                 'total' => (float) $totalMes,
@@ -155,7 +159,23 @@ class AnalyticsService
 
     private function buildKpis(): array
     {
-        $totalIngresosHistorico = (float) Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)->sum('total');
+        // Refunded orders are cancelled by the refund workflow, but their
+        // original sale must remain in gross revenue before the refund is deducted.
+        $ingresosWeb = (float) Pedido::where(function ($query) {
+            $query->whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES);
+            if (Schema::hasTable('refund_requests')) {
+                $query->orWhereExists(fn ($refunds) => $refunds->selectRaw('1')->from('refund_requests')
+                    ->whereColumn('refund_requests.pedido_id', 'pedido.id')->where('refund_requests.status', 'confirmed'));
+            }
+        })->sum('total');
+        $ingresosPos = 0.0;
+        if (Schema::hasTable('ventas_pos')) {
+            $ingresosPos = (float) DB::table('ventas_pos')->sum('total');
+        }
+        $ingresosBrutos = $ingresosWeb + $ingresosPos;
+        $reembolsosConfirmados = Schema::hasTable('refund_requests')
+            ? (float) DB::table('refund_requests')->where('status', 'confirmed')->sum('amount')
+            : 0.0;
 
         $totalPedidosMesActual = Pedido::whereMonth('created_at', Carbon::now()->month)
             ->whereYear('created_at', Carbon::now()->year)
@@ -174,7 +194,9 @@ class AnalyticsService
             : 0;
 
         return [
-            'ingresosHistorico' => round($totalIngresosHistorico, 2),
+            'ingresosBrutos' => round($ingresosBrutos, 2),
+            'reembolsosConfirmados' => round($reembolsosConfirmados, 2),
+            'ventasNetas' => round($ingresosBrutos - $reembolsosConfirmados, 2),
             'pedidosMes' => $totalPedidosMesActual,
             'ticketPromedio' => round($ticketPromedio, 2),
         ];
@@ -194,6 +216,7 @@ class AnalyticsService
             ->count('usuario_id');
 
         $repeatCustomers = Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)
+            ->whereNotNull('usuario_id')
             ->select('usuario_id')
             ->groupBy('usuario_id')
             ->havingRaw('COUNT(*) > 1')->toBase();
@@ -202,6 +225,7 @@ class AnalyticsService
         $repeatRate = $totalCustomers > 0 ? ($repeatCustomers / $totalCustomers) * 100 : 0;
 
         $totalRevenuePerCustomer = Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)
+            ->whereNotNull('usuario_id')
             ->select('usuario_id', DB::raw('SUM(total) as revenue'))
             ->groupBy('usuario_id')
             ->pluck('revenue');
@@ -215,7 +239,7 @@ class AnalyticsService
     }
 
     /**
-     * Rentabilidad (ingresos netos descontando promociones/cupones) por producto - top 5.
+     * Ingresos netos de descuentos por producto; no incluye costos ni es margen.
      */
     private function getProductProfitability(): array
     {
@@ -247,26 +271,21 @@ class AnalyticsService
     }
 
     /**
-     * Tasa de devoluciones y reembolsos reales sobre tablas `refund_requests` y `storefront_return_requests`.
+     * Pedidos con reembolso confirmado sobre pedidos cobrados o reembolsados.
      */
     private function getReturnRates(): array
     {
-        $orderIds = collect();
-        if (Schema::hasTable('refund_requests')) {
-            $orderIds = $orderIds->merge(
-                DB::table('refund_requests')->where('status', 'confirmed')->pluck('pedido_id')
-            );
-        }
-        if (Schema::hasTable('storefront_return_requests')) {
-            $orderIds = $orderIds->merge(
-                DB::table('storefront_return_requests')->pluck('pedido_id')
-            );
-        }
+        $hasRefunds = Schema::hasTable('refund_requests');
+        $confirmed = fn ($query) => $query->selectRaw('1')->from('refund_requests')
+            ->whereColumn('refund_requests.pedido_id', 'pedido.id')->where('refund_requests.status', 'confirmed');
+        // Include returned orders in the denominator even after cancellation.
+        $orders = Pedido::where(function ($query) use ($hasRefunds, $confirmed) {
+            $query->whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES);
+            if ($hasRefunds) $query->orWhereExists($confirmed);
+        })->count();
+        $returned = $hasRefunds ? Pedido::whereExists($confirmed)->count() : 0;
 
-        $returned = $orderIds->filter()->unique()->count();
-        $orders = Pedido::whereRaw('LOWER(estado) IN (?, ?, ?, ?)', OrderTransitions::REVENUE_STATES)->count();
-
-        return [['nombre' => 'Pedidos con devolución registrada', 'devoluciones' => $returned, 'porcentaje' => $orders ? round($returned / $orders * 100, 2) : 0]];
+        return [['nombre' => 'Pedidos con reembolso confirmado', 'devoluciones' => $returned, 'porcentaje' => $orders ? round($returned / $orders * 100, 2) : 0]];
     }
 
     /**

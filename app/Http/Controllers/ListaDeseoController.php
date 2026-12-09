@@ -11,12 +11,20 @@ use App\Models\Usuario;
 use App\Services\Profile\WishlistService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ListaDeseoController extends Controller
 {
     public function __construct(
         private readonly WishlistService $wishlistService
     ) {}
+
+    public function index(): Response
+    {
+        return Inertia::render('Wishlist');
+    }
 
     public function storeLista(StoreWishlistRequest $request): RedirectResponse
     {
@@ -68,11 +76,24 @@ class ListaDeseoController extends Controller
         return back()->with('success', $message);
     }
 
+    public function storeListaItem(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'lista_id' => ['required', 'integer', 'min:1'],
+            'producto_id' => ['required', 'integer', 'exists:producto,id'],
+        ]);
+
+        $lista = $this->currentUser()->listas()->findOrFail((int) $data['lista_id']);
+        $lista->items()->firstOrCreate(['producto_id' => (int) $data['producto_id']]);
+
+        return back()->with('success', 'Producto agregado a la lista.');
+    }
+
     public function destroyListaItem(int $id): RedirectResponse
     {
-        $item = \App\Models\UsuarioListaItem::findOrFail($id);
-        
-        if ($item->lista->usuario_id !== $this->currentUser()->id) {
+        $item = \App\Models\UsuarioListaItem::with('lista')->findOrFail($id);
+
+        if (! $item->lista || $item->lista->usuario_id !== $this->currentUser()->id) {
             abort(403);
         }
 

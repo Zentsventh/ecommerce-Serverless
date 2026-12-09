@@ -5,12 +5,24 @@ declare(strict_types=1);
 namespace App\Services\Admin\Roles;
 
 use App\Models\Rol;
+use App\Models\Permiso;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class RolePermissionService
 {
+    public const PANEL_PERMISSIONS = [
+        'ver_analiticas', 'ver_productos', 'crear_producto', 'editar_producto', 'eliminar_producto',
+        'gestionar_categorias', 'inventario.gestionar', 'pos.vender', 'pos.descontar',
+        'ver_pedidos', 'editar_pedido', 'ver_usuarios', 'editar_usuario', 'usuarios.gestionar',
+        'gestionar_omnichannel', 'trabajadores.ver',
+    ];
+
+    public function panelPermissions()
+    {
+        return Permiso::whereIn('nombre', self::PANEL_PERMISSIONS)->orderBy('nombre')->get();
+    }
     public function getRoles(array $filters): LengthAwarePaginator
     {
         $query = Rol::withCount('usuarios')->where('nombre', '!=', 'cliente');
@@ -60,7 +72,8 @@ class RolePermissionService
             ]);
 
             if ($rol->nombre !== 'admin') {
-                $rol->permisos()->sync($data['permisos'] ?? []);
+                $legacy = $rol->permisos()->whereNotIn('nombre', self::PANEL_PERMISSIONS)->pluck('permiso.id')->all();
+                $rol->permisos()->sync(array_unique(array_merge($legacy, $data['permisos'] ?? [])));
             }
             \App\Services\Operations\OperationEvents::record('role.permissions_changed', 'rol', $rol->id, ['permissions' => array_values($data['permisos'] ?? [])]);
 

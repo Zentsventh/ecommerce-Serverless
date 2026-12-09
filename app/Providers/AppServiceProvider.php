@@ -34,8 +34,48 @@ class AppServiceProvider extends ServiceProvider
         }
         $caBundle = config('http.ca_bundle');
         if ($caBundle && is_file($caBundle)) {
-            \Illuminate\Support\Facades\Http::globalOptions(['verify'=>$caBundle]);
+            \Illuminate\Support\Facades\Http::globalOptions(['verify' => $caBundle]);
         }
+
+        \Illuminate\Support\Facades\Mail::extend('smtp', function (array $config) use ($caBundle) {
+            $factory = new \Symfony\Component\Mailer\Transport\Smtp\EsmtpTransportFactory;
+            $scheme = $config['scheme'] ?? null;
+            if (! $scheme) {
+                $scheme = (($config['port'] ?? null) == 465) ? 'smtps' : 'smtp';
+            }
+
+            $dsnOptions = $config;
+            unset($dsnOptions['stream'], $dsnOptions['transport']);
+
+            $transport = $factory->create(new \Symfony\Component\Mailer\Transport\Dsn(
+                $scheme,
+                (string) ($config['host'] ?? '127.0.0.1'),
+                $config['username'] ?? null,
+                $config['password'] ?? null,
+                isset($config['port']) ? (int) $config['port'] : null,
+                $dsnOptions
+            ));
+
+            $stream = $transport->getStream();
+            if ($stream instanceof \Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream) {
+                if (isset($config['source_ip'])) {
+                    $stream->setSourceIp($config['source_ip']);
+                }
+                if (isset($config['timeout'])) {
+                    $stream->setTimeout((float) $config['timeout']);
+                }
+                $streamOptions = $stream->getStreamOptions();
+                if (! empty($config['stream']['ssl']) && is_array($config['stream']['ssl'])) {
+                    $streamOptions['ssl'] = array_merge($streamOptions['ssl'] ?? [], $config['stream']['ssl']);
+                }
+                if ($caBundle && is_file($caBundle) && (empty($streamOptions['ssl']['cafile']) || ! is_file((string) $streamOptions['ssl']['cafile']))) {
+                    $streamOptions['ssl']['cafile'] = $caBundle;
+                }
+                $stream->setStreamOptions($streamOptions);
+            }
+
+            return $transport;
+        });
         foreach (['inbox-send' => 30] as $name => $maximum) {
             \Illuminate\Support\Facades\RateLimiter::for($name, fn (\Illuminate\Http\Request $request) => \Illuminate\Cache\RateLimiting\Limit::perMinute($maximum)
                 ->by($name.':'.(auth('admin')->id() ?? $request->ip())));

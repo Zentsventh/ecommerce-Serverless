@@ -1,5 +1,34 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 
+function StarRow({ filledCount = 0, active = false, size = 16 }) {
+    return (
+        <span
+            className={`kimura-stars-svg ${active ? 'is-rated' : 'is-empty'}`}
+            aria-hidden="true"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
+        >
+            {[1, 2, 3, 4, 5].map((idx) => {
+                const isFilled = active && idx <= filledCount;
+                return (
+                    <svg
+                        key={idx}
+                        width={size}
+                        height={size}
+                        viewBox="0 0 24 24"
+                        fill={isFilled ? '#f59e0b' : 'none'}
+                        stroke={isFilled ? '#f59e0b' : '#cbd5e1'}
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                );
+            })}
+        </span>
+    );
+}
+
 export default function ProductReviews({ productId }) {
     const { reviews, promedioEstrellas, totalReviews, canReview, ownReview, auth, flash } =
         usePage().props;
@@ -9,7 +38,9 @@ export default function ProductReviews({ productId }) {
     });
 
     const hasReviews = Number(totalReviews || 0) > 0;
-    const roundedStars = hasReviews ? Math.round(Number(promedioEstrellas || 5)) : 5;
+    const roundedStars = hasReviews
+        ? Math.max(0, Math.min(5, Math.round(Number(promedioEstrellas) || 0)))
+        : 0;
 
     return (
         <section
@@ -18,7 +49,7 @@ export default function ProductReviews({ productId }) {
         >
             <div className="kimura-section-head">
                 <div>
-                    <span className="kimura-section-eyebrow">Experiencia verificada</span>
+                    <span className="kimura-section-eyebrow">Compras verificadas</span>
                     <h2 id="product-reviews-title" className="kimura-section-title">
                         Opiniones de compradores
                     </h2>
@@ -29,18 +60,37 @@ export default function ProductReviews({ productId }) {
                 <div className="kimura-reviews-layout">
                     {/* Columna Resumen */}
                     <div className="kimura-reviews-scorebox">
-                        <div className="kimura-score-big">
-                            {hasReviews ? promedioEstrellas : '—'}
-                        </div>
-                        <div className="kimura-score-stars" aria-hidden="true">
-                            {'★'.repeat(roundedStars)}
-                            {'☆'.repeat(5 - roundedStars)}
-                        </div>
-                        <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#64748b' }}>
-                            {hasReviews
-                                ? `Basado en ${totalReviews} ${totalReviews === 1 ? 'compra verificada' : 'compras verificadas'}`
-                                : 'Sé el primero en calificar este equipo'}
-                        </p>
+                        {hasReviews ? (
+                            <>
+                                <div className="kimura-score-big">{promedioEstrellas}</div>
+                                <div style={{ marginBottom: 8 }}>
+                                    <StarRow filledCount={roundedStars} active={true} size={18} />
+                                </div>
+                                <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#64748b' }}>
+                                    Basado en {totalReviews}{' '}
+                                    {totalReviews === 1 ? 'compra verificada' : 'compras verificadas'}
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <div
+                                    style={{
+                                        fontSize: '17px',
+                                        fontWeight: 700,
+                                        color: '#334155',
+                                        marginBottom: '8px',
+                                    }}
+                                >
+                                    Sin opiniones
+                                </div>
+                                <div style={{ marginBottom: 10 }}>
+                                    <StarRow filledCount={0} active={false} size={18} />
+                                </div>
+                                <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#64748b', lineHeight: 1.45 }}>
+                                    Este producto aún no cuenta con calificaciones verificadas.
+                                </p>
+                            </>
+                        )}
 
                         {!canReview && !auth?.user && (
                             <Link
@@ -50,13 +100,14 @@ export default function ProductReviews({ productId }) {
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     width: '100%',
-                                    padding: '10px 16px',
+                                    minHeight: '40px',
+                                    padding: '8px 14px',
                                     backgroundColor: '#004797',
                                     color: '#ffffff',
-                                    borderRadius: '10px',
+                                    borderRadius: '8px',
                                     textDecoration: 'none',
-                                    fontSize: '13.5px',
-                                    fontWeight: 700,
+                                    fontSize: '13px',
+                                    fontWeight: 650,
                                     boxSizing: 'border-box',
                                 }}
                             >
@@ -68,14 +119,14 @@ export default function ProductReviews({ productId }) {
                     {/* Columna Listado + Formulario */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 }}>
                         {hasReviews ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                 {reviews?.data?.map((review) => (
                                     <article
                                         key={review.id}
                                         style={{
-                                            padding: '18px 20px',
+                                            padding: '16px 18px',
                                             backgroundColor: '#f8fafc',
-                                            borderRadius: '14px',
+                                            borderRadius: '12px',
                                             border: '1px solid #e2e8f0',
                                         }}
                                     >
@@ -92,8 +143,8 @@ export default function ProductReviews({ productId }) {
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                 <div
                                                     style={{
-                                                        width: '34px',
-                                                        height: '34px',
+                                                        width: '32px',
+                                                        height: '32px',
                                                         borderRadius: '50%',
                                                         backgroundColor: '#004797',
                                                         color: '#ffffff',
@@ -101,13 +152,13 @@ export default function ProductReviews({ productId }) {
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
                                                         fontWeight: 700,
-                                                        fontSize: '13px',
+                                                        fontSize: '12.5px',
                                                     }}
                                                 >
                                                     {review.nombre?.charAt(0)?.toUpperCase() || 'C'}
                                                 </div>
                                                 <div>
-                                                    <strong style={{ color: '#0f172a', fontSize: '14px', display: 'block' }}>
+                                                    <strong style={{ color: '#0f172a', fontSize: '13.5px', display: 'block' }}>
                                                         {review.nombre}
                                                     </strong>
                                                     <small style={{ color: '#94a3b8', fontSize: '12px' }}>
@@ -115,20 +166,20 @@ export default function ProductReviews({ productId }) {
                                                     </small>
                                                 </div>
                                             </div>
-                                            <span
-                                                aria-label={`${review.calificacion} de 5 estrellas`}
-                                                style={{ color: '#f59e0b', letterSpacing: '1.5px', fontSize: '14px' }}
-                                            >
-                                                {'★'.repeat(review.calificacion)}
-                                                {'☆'.repeat(5 - review.calificacion)}
-                                            </span>
+                                            <div aria-label={`${review.calificacion} de 5 estrellas`}>
+                                                <StarRow
+                                                    filledCount={Number(review.calificacion || 0)}
+                                                    active={true}
+                                                    size={15}
+                                                />
+                                            </div>
                                         </div>
                                         <p
                                             style={{
                                                 whiteSpace: 'pre-wrap',
                                                 color: '#334155',
-                                                fontSize: '14px',
-                                                lineHeight: 1.6,
+                                                fontSize: '13.5px',
+                                                lineHeight: 1.55,
                                                 margin: 0,
                                             }}
                                         >
@@ -140,48 +191,68 @@ export default function ProductReviews({ productId }) {
                         ) : (
                             <div
                                 style={{
-                                    padding: '24px',
+                                    padding: '20px',
                                     backgroundColor: '#f8fafc',
-                                    borderRadius: '14px',
-                                    border: '1px dashed #cbd5e1',
+                                    borderRadius: '12px',
+                                    border: '1px solid #e2e8f0',
                                 }}
                             >
-                                <strong style={{ display: 'block', color: '#1e293b', fontSize: '15px', marginBottom: '4px' }}>
-                                    Aún no hay reseñas publicadas para este producto
+                                <strong style={{ display: 'block', color: '#0f172a', fontSize: '14px', marginBottom: '4px' }}>
+                                    Todavía no hay opiniones publicadas
                                 </strong>
-                                <p style={{ color: '#64748b', fontSize: '13.5px', margin: 0, lineHeight: 1.55 }}>
+                                <p style={{ color: '#64748b', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
                                     {auth?.user
-                                        ? 'Una vez completada tu compra de este equipo podrás compartir tu valoración técnica aquí.'
-                                        : 'Las reseñas corresponden únicamente a clientes con compras confirmadas en Inversiones Kimora.'}
+                                        ? 'Cuando completes la compra de este equipo podrás registrar tu calificación aquí.'
+                                        : 'Solo los clientes con compras confirmadas pueden publicar calificaciones.'}
                                 </p>
                             </div>
                         )}
 
                         {reviews?.links && reviews.links.length > 3 && (
-                            <nav
-                                aria-label="Páginas de opiniones"
-                                style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}
-                            >
-                                {reviews.links
-                                    .filter((link) => link.url)
-                                    .map((link, i) => (
+                            <nav aria-label="Páginas de reseñas" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {reviews.links.map((link, index) =>
+                                    link.url ? (
                                         <Link
-                                            key={i}
+                                            key={index}
                                             href={link.url}
                                             preserveScroll
                                             style={{
-                                                padding: '7px 14px',
+                                                padding: '7px 12px',
                                                 borderRadius: '8px',
-                                                backgroundColor: link.active ? '#004797' : '#f1f5f9',
-                                                color: link.active ? '#ffffff' : '#475569',
+                                                border: '1px solid #cbd5e1',
                                                 textDecoration: 'none',
                                                 fontSize: '13px',
-                                                fontWeight: link.active ? 700 : 500,
+                                                fontWeight: 600,
+                                                backgroundColor: link.active ? '#004797' : '#ffffff',
+                                                color: link.active ? '#ffffff' : '#0f172a',
                                             }}
-                                            dangerouslySetInnerHTML={{ __html: link.label }}
-                                        />
-                                    ))}
+                                        >
+                                            {index === 0
+                                                ? 'Anterior'
+                                                : index === reviews.links.length - 1
+                                                  ? 'Siguiente'
+                                                  : link.label}
+                                        </Link>
+                                    ) : null
+                                )}
                             </nav>
+                        )}
+
+                        {flash?.review_notice && (
+                            <p
+                                role="status"
+                                style={{
+                                    padding: '12px 16px',
+                                    backgroundColor: 'rgba(0, 71, 151, 0.08)',
+                                    color: '#004797',
+                                    borderRadius: '10px',
+                                    margin: 0,
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                {flash.review_notice}
+                            </p>
                         )}
 
                         {canReview && (
@@ -191,121 +262,112 @@ export default function ProductReviews({ productId }) {
                                     post(`/producto/${productId}/resenas`, { preserveScroll: true });
                                 }}
                                 style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '14px',
-                                    paddingTop: hasReviews ? '16px' : '0',
-                                    borderTop: hasReviews ? '1px solid #e2e8f0' : 'none',
+                                    padding: '20px',
+                                    backgroundColor: '#f8fafc',
+                                    borderRadius: '12px',
+                                    border: '1px solid #e2e8f0',
                                 }}
                             >
-                                <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                                    {ownReview ? 'Actualizar tu opinión' : 'Comparte tu experiencia con este equipo'}
+                                <h3 style={{ margin: '0 0 14px 0', fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
+                                    {ownReview ? 'Actualizar tu opinión' : 'Calificar este producto'}
                                 </h3>
 
-                                {ownReview && !ownReview.aprobado && (
-                                    <div
+                                <div style={{ marginBottom: '14px' }}>
+                                    <label
+                                        htmlFor="review-rating"
                                         style={{
-                                            backgroundColor: '#fffbeb',
-                                            border: '1px solid #fef3c7',
-                                            color: '#b45309',
-                                            padding: '10px 14px',
-                                            borderRadius: '10px',
+                                            display: 'block',
+                                            fontWeight: 600,
                                             fontSize: '13px',
+                                            color: '#334155',
+                                            marginBottom: '6px',
                                         }}
                                     >
-                                        Tu opinión está pendiente de moderación.
-                                    </div>
-                                )}
-
-                                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 220px)', gap: '6px' }}>
-                                    <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
                                         Calificación
                                     </label>
                                     <select
+                                        id="review-rating"
                                         value={data.calificacion}
-                                        onChange={(e) => setData('calificacion', Number(e.target.value))}
+                                        onChange={(event) => setData('calificacion', Number(event.target.value))}
                                         style={{
-                                            padding: '10px 12px',
-                                            borderRadius: '10px',
+                                            padding: '9px 12px',
+                                            borderRadius: '8px',
                                             border: '1px solid #cbd5e1',
                                             backgroundColor: '#ffffff',
-                                            color: '#0f172a',
-                                            fontSize: '14px',
+                                            fontSize: '13.5px',
                                             fontWeight: 600,
+                                            color: '#0f172a',
                                         }}
                                     >
-                                        {[5, 4, 3, 2, 1].map((n) => (
-                                            <option key={n} value={n}>
-                                                {n} de 5 estrellas
+                                        {[5, 4, 3, 2, 1].map((value) => (
+                                            <option key={value} value={value}>
+                                                {value} {value === 1 ? 'estrella' : 'estrellas'}
                                             </option>
                                         ))}
                                     </select>
+                                    {errors.calificacion && (
+                                        <p style={{ color: '#b91c1c', fontSize: '12.5px', marginTop: '4px' }}>
+                                            {errors.calificacion}
+                                        </p>
+                                    )}
                                 </div>
 
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                <div style={{ marginBottom: '14px' }}>
+                                    <label
+                                        htmlFor="review-comment"
+                                        style={{
+                                            display: 'block',
+                                            fontWeight: 600,
+                                            fontSize: '13px',
+                                            color: '#334155',
+                                            marginBottom: '6px',
+                                        }}
+                                    >
                                         Comentario
                                     </label>
                                     <textarea
+                                        id="review-comment"
+                                        rows={4}
                                         value={data.comentario}
-                                        minLength={10}
-                                        maxLength={2000}
-                                        required
-                                        onChange={(e) => setData('comentario', e.target.value)}
+                                        onChange={(event) => setData('comentario', event.target.value)}
+                                        placeholder="Comparte tu experiencia de uso con este equipo..."
                                         style={{
-                                            padding: '12px 14px',
-                                            borderRadius: '10px',
+                                            width: '100%',
+                                            padding: '10px 12px',
+                                            borderRadius: '8px',
                                             border: '1px solid #cbd5e1',
-                                            backgroundColor: '#ffffff',
-                                            color: '#0f172a',
-                                            fontSize: '14px',
-                                            minHeight: '96px',
+                                            fontSize: '13.5px',
+                                            fontFamily: 'inherit',
+                                            boxSizing: 'border-box',
                                             resize: 'vertical',
                                         }}
-                                        placeholder="Cuéntanos cómo te funcionó el equipo en tu trabajo o proyecto..."
                                     />
+                                    {errors.comentario && (
+                                        <p style={{ color: '#b91c1c', fontSize: '12.5px', marginTop: '4px' }}>
+                                            {errors.comentario}
+                                        </p>
+                                    )}
                                 </div>
 
-                                {(errors.comentario || errors.calificacion) && (
-                                    <div role="alert" style={{ color: '#dc2626', fontSize: '13px' }}>
-                                        {errors.comentario || errors.calificacion}
-                                    </div>
-                                )}
-
                                 <button
+                                    type="submit"
                                     disabled={processing}
                                     style={{
-                                        alignSelf: 'flex-start',
-                                        padding: '11px 22px',
-                                        backgroundColor: processing ? '#94a3b8' : '#004797',
+                                        minHeight: '40px',
+                                        padding: '0 18px',
+                                        backgroundColor: '#004797',
                                         color: '#ffffff',
                                         border: 'none',
-                                        borderRadius: '10px',
-                                        fontSize: '14px',
-                                        fontWeight: 700,
+                                        borderRadius: '8px',
+                                        fontWeight: 650,
+                                        fontSize: '13.5px',
                                         cursor: processing ? 'not-allowed' : 'pointer',
+                                        opacity: processing ? 0.7 : 1,
                                     }}
                                 >
-                                    {processing ? 'Enviando...' : 'Publicar opinión'}
+                                    {processing ? 'Guardando...' : 'Publicar opinión'}
                                 </button>
                             </form>
-                        )}
-
-                        {flash?.success && (
-                            <div
-                                role="status"
-                                style={{
-                                    padding: '12px 16px',
-                                    backgroundColor: '#f0fdf4',
-                                    border: '1px solid #bbf7d0',
-                                    color: '#166534',
-                                    borderRadius: '10px',
-                                    fontSize: '13.5px',
-                                    fontWeight: 600,
-                                }}
-                            >
-                                {flash.success}
-                            </div>
                         )}
                     </div>
                 </div>

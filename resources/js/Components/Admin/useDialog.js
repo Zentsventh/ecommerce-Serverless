@@ -15,6 +15,8 @@ export default function useDialog(open, ref, onClose) {
     document.body.style.overflow = "hidden";
     (focusable()[0] || dialog)?.focus();
     const keydown = (event) => {
+      const alert = document.querySelector('[role="alertdialog"][aria-modal="true"]');
+      if (alert && alert !== dialog && !dialog?.contains(alert)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();

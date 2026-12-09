@@ -3,10 +3,15 @@
 
 :root {
     /* Premium 3-Color Corporate Palette */
-    --color-primary-dark: #003670;
+    --color-primary-dark: #004797;
     --color-primary: #004797;
-    --color-accent: #004797;       /* Secondary actions use primary for consistency */
-    --color-accent-hover: #003670;
+    --color-accent: #F59E0B;
+    --color-accent-hover: #F59E0B;
+    /* El ámbar identifica promociones; las acciones principales siguen en azul. */
+    --color-promo: #F59E0B;
+    --color-promo-hover: #F59E0B;
+    --color-promo-soft: #F8FAFC;
+    --color-promo-ink: #004797;
     --color-bg-light: #F8FAFC;     /* Ice Gray / Premium background */
     --color-bg-alt: #ffffff;
     --color-white: #ffffff;
@@ -15,11 +20,11 @@
     --color-text-muted: #64748B;
     --color-border: #E2E8F0;
     --color-track-bg: #F8FAFC;     /* Banner uses Ice Gray */
-    --font-main: 'Inter', sans-serif;
+    --font-main: 'Manrope Variable', sans-serif;
 
     /* Reusable Gradients & Glows */
-    --gradient-primary: linear-gradient(135deg, #004797, #003670);
-    --gradient-hover: linear-gradient(135deg, #003670, #002851);
+    --gradient-primary: linear-gradient(135deg, #004797, #004797);
+    --gradient-hover: linear-gradient(135deg, #004797, #004797);
     
     --shadow-soft: 0 4px 20px rgba(0, 71, 151, 0.06);
     --shadow-hover: 0 12px 30px rgba(0, 71, 151, 0.12), 0 4px 6px rgba(0, 0, 0, 0.04);
@@ -79,7 +84,7 @@ body {
     padding: 16px 30px;
     font-size: 14px;
     color: #6b7280;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
 }
 
 .is-success, .btn-success-anim {

@@ -1,337 +1,542 @@
 import React, { useState, useEffect } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { createPortal } from 'react-dom';
+import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { ArrowLeftRight, Search, ArrowUpRight, ArrowDownRight, RefreshCcw, Package, Plus, X } from 'lucide-react';
+import '../../../../css/admin/products-catalog.css';
+import '../../../../css/admin/inventory-dashboard.css';
+import {
+    ArrowDownRight,
+    ArrowLeft,
+    ArrowRight,
+    ArrowUpRight,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    ClipboardList,
+    Home,
+    Package,
+    Plus,
+    RefreshCcw,
+    Search,
+    X,
+} from 'lucide-react';
 
-export default function Movimientos({ movimientos, filters, logoUrl, usuario_nombre, flash }) {
+const TYPE_TABS = [
+    { key: 'todos', label: 'Todos' },
+    { key: 'entrada', label: 'Entradas' },
+    { key: 'salida', label: 'Salidas' },
+    { key: 'ajuste', label: 'Ajustes' },
+];
+
+export default function Movimientos({ movimientos, filters, selectedVariant }) {
     const [selectedTipo, setSelectedTipo] = useState(filters?.tipo || 'todos');
-
-    // Modal State
     const [showModal, setShowModal] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
     const [formData, setFormData] = useState({
         variante_id: '',
         tipo: 'entrada',
         operacion_ajuste: 'suma',
         cantidad: 1,
         motivo: '',
-        operation_key: crypto.randomUUID()
+        operation_key: crypto.randomUUID(),
     });
 
     const [searchResults, setSearchResults] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
 
+    const rows = movimientos?.data || [];
+
     useEffect(() => {
-        if (searchQuery.length < 2) {
+        if (searchQuery.length < 2 || formData.variante_id) {
             setSearchResults([]);
             return;
         }
         const timer = setTimeout(() => {
             fetch(`/admin/selectores/variantes?q=${encodeURIComponent(searchQuery)}`)
-                .then(res => res.json())
-                .then(data => {
+                .then((res) => res.json())
+                .then((data) => {
                     setSearchResults(data.data || []);
-                });
-        }, 300);
+                })
+                .catch(() => {});
+        }, 280);
         return () => clearTimeout(timer);
-    }, [searchQuery]);
+    }, [searchQuery, formData.variante_id]);
 
-    const handleFilterChange = (key, value) => {
-        const newFilters = {
-            tipo: selectedTipo,
-            [key]: value
-        };
-
-        if (key === 'tipo') setSelectedTipo(value);
-
-        router.get('/admin/inventario/movimientos', newFilters, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true
-        });
+    const handleTipoChange = (value) => {
+        setSelectedTipo(value);
+        router.get(
+            '/admin/inventario/movimientos',
+            { ...(value && value !== 'todos' ? { tipo: value } : {}), ...(filters?.variante_id ? { variante_id: filters.variante_id } : {}) },
+            { preserveState: true, preserveScroll: true, replace: true }
+        );
     };
 
     const submitMovimiento = (e) => {
         e.preventDefault();
+        if (!formData.variante_id || submitting) return;
+        setSubmitting(true);
         router.post('/admin/inventario/movimientos', formData, {
+            preserveScroll: true,
             onSuccess: () => {
                 setShowModal(false);
-                setFormData({ ...formData, variante_id: '', cantidad: 1, motivo: '', operation_key: crypto.randomUUID() });
+                setFormData({
+                    variante_id: '',
+                    tipo: 'entrada',
+                    operacion_ajuste: 'suma',
+                    cantidad: 1,
+                    motivo: '',
+                    operation_key: crypto.randomUUID(),
+                });
                 setSearchQuery('');
                 setSearchResults([]);
-            }
+            },
+            onFinish: () => setSubmitting(false),
         });
     };
 
-    const getTypeBadge = (tipo) => {
+    const renderTypeBadge = (tipo) => {
         switch (tipo) {
-            case 'entrada': return <span style={{ background: '#ECFDF5', color: '#059669', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><ArrowDownRight size={14} /> Entrada</span>;
-            case 'salida': return <span style={{ background: '#FEF2F2', color: '#DC2626', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><ArrowUpRight size={14} /> Salida</span>;
-            case 'ajuste': return <span style={{ background: '#EFF6FF', color: '#2563EB', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '4px' }}><RefreshCcw size={14} /> Ajuste</span>;
-            default: return <span style={{ background: '#F1F5F9', color: '#475569', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600' }}>{tipo}</span>;
+            case 'entrada':
+                return (
+                    <span className="mac-status mac-status--ok">
+                        <ArrowDownRight size={12.5} />
+                        Entrada
+                    </span>
+                );
+            case 'salida':
+                return (
+                    <span className="mac-status mac-status--danger">
+                        <ArrowUpRight size={12.5} />
+                        Salida
+                    </span>
+                );
+            case 'ajuste':
+                return (
+                    <span className="mac-status mac-status--neutral" style={{ color: 'var(--mac-accent)', background: 'var(--mac-accent-soft)' }}>
+                        <RefreshCcw size={12} />
+                        Ajuste
+                    </span>
+                );
+            default:
+                return <span className="mac-status mac-status--neutral">{tipo}</span>;
         }
     };
 
     const formatDate = (dateString) => {
-        if (!dateString) return '';
-        const d = new Date(dateString);
-        return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        if (!dateString) return '—';
+        return new Date(dateString).toLocaleDateString('es-PE', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    };
+
+    const parsePageLabel = (raw) => {
+        const str = String(raw || '');
+        if (/previous|anterior|&laquo;/i.test(str)) return { type: 'prev' };
+        if (/next|siguiente|&raquo;/i.test(str)) return { type: 'next' };
+        return { type: 'text', text: str.replace(/&laquo;|&raquo;/g, '').trim() };
     };
 
     return (
-        <AdminLayout logoUrl={logoUrl} usuario_nombre={usuario_nombre}>
-            <Head title="Kardex de Inventario - Kimora" />
+        <AdminLayout title="Kardex">
+            <Head title="Kardex" />
 
-            <div style={{ padding: '32px', maxWidth: '1400px', margin: '0 auto', fontFamily: '"Inter", sans-serif' }}>
-                
-                {flash?.success && (
-                    <div style={{ background: '#ECFDF5', color: '#065F46', padding: '16px', borderRadius: '12px', marginBottom: '24px', fontWeight: '500', border: '1px solid #A7F3D0' }}>
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div style={{ background: '#FEF2F2', color: '#991B1B', padding: '16px', borderRadius: '12px', marginBottom: '24px', fontWeight: '500', border: '1px solid #FECACA' }}>
-                        {flash.error}
-                    </div>
-                )}
+            <div className="mac-products inventory-dashboard">
+                <nav className="catalog-breadcrumbs" aria-label="Ruta de navegación">
+                    <Link href="/admin/inventario">
+                        <Home size={13} />
+                        <span>Inventario</span>
+                    </Link>
+                    <ChevronRight size={12} />
+                    <span>Kardex</span>
+                </nav>
 
                 {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-                            <div style={{ background: '#004797', color: 'white', padding: '10px', borderRadius: '12px' }}>
-                                <ArrowLeftRight size={24} />
-                            </div>
-                            <h1 style={{ fontSize: '28px', fontWeight: '800', color: '#1E293B', margin: 0, letterSpacing: '-0.02em' }}>Historial de Movimientos (Kardex)</h1>
+                <header className="catalog-header">
+                    <div className="catalog-heading">
+                        <div className="catalog-heading-icon" aria-hidden="true">
+                            <ClipboardList size={22} />
                         </div>
-                        <p style={{ color: '#64748B', fontSize: '15px', margin: 0 }}>Registro inmutable de movimientos y auditoría del inventario central.</p>
+                        <div>
+                            <h1>Kardex</h1>
+                            <p>{movimientos?.total ?? rows.length} movimientos registrados.</p>
+                        </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '12px' }}>
-                        <button onClick={() => setShowModal(true)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#004797', color: 'white', border: 'none', borderRadius: '12px', padding: '10px 20px', fontSize: '14px', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0, 71, 151, 0.2)' }}>
-                            <Plus size={18} /> Registrar Movimiento
+                    <div className="mac-toolbar-actions">
+                        <Link href="/admin/inventario" className="mac-btn">
+                            <ArrowLeft size={14.5} />
+                            <span>Inventario</span>
+                        </Link>
+                        <button
+                            type="button"
+                            className="mac-btn mac-btn--primary"
+                            onClick={() => setShowModal(true)}
+                        >
+                            <Plus size={15} />
+                            <span>Movimiento</span>
                         </button>
                     </div>
-                </div>
+                </header>
 
-                {/* Filters */}
-                <div style={{ background: '#ffffff', borderRadius: '20px', padding: '20px', border: '1px solid #E2E8F0', boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)', marginBottom: '24px', display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <div style={{ maxWidth: '320px', width: '100%' }}>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Tipo de Movimiento</label>
-                        <select 
-                            value={selectedTipo}
-                            onChange={e => handleFilterChange('tipo', e.target.value)}
-                            style={{ width: '100%', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', borderRadius: '10px', padding: '10px 16px', outline: 'none', fontSize: '14px', fontWeight: '500' }}
-                        >
-                            <option value="todos">Todos los tipos</option>
-                            <option value="entrada">Entrada</option>
-                            <option value="salida">Salida</option>
-                            <option value="ajuste">Ajuste</option>
-                        </select>
+                {filters?.variante_id && <div className="inventory-kardex-filter">
+                    <div><strong>Historial del producto</strong><span>{selectedVariant?.producto?.nombre || 'Variante seleccionada'} · SKU {selectedVariant?.sku || filters.variante_id}</span></div>
+                    <Link href={selectedTipo === 'todos' ? '/admin/inventario/movimientos' : `/admin/inventario/movimientos?tipo=${encodeURIComponent(selectedTipo)}`} className="mac-btn">Ver todos los movimientos</Link>
+                </div>}
+
+                {/* Segmented Type Filter */}
+                <div>
+                    <div className="mac-seg-bar" role="tablist" aria-label="Tipo de movimiento">
+                        {TYPE_TABS.map((tab) => (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={selectedTipo === tab.key}
+                                className={`mac-seg-item ${selectedTipo === tab.key ? 'is-active' : ''}`}
+                                onClick={() => handleTipoChange(tab.key)}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
                     </div>
                 </div>
 
-                {/* Table */}
-                <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #E2E8F0', boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)', overflow: 'hidden' }}>
-                    <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                {/* Movements Table */}
+                <section className="mac-table-surface">
+                    <div className="mac-table-scroll">
+                        <table className="mac-table">
                             <thead>
-                                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                    <th style={{ padding: '16px 24px', fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Fecha y Hora</th>
-                                    <th style={{ padding: '16px 24px', fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Producto / SKU</th>
-                                    <th style={{ padding: '16px 24px', fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Tipo</th>
-                                    <th style={{ padding: '16px 24px', fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cant.</th>
-                                    <th style={{ padding: '16px 24px', fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Stock Final</th>
-                                    <th style={{ padding: '16px 24px', fontSize: '12px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Motivo</th>
+                                <tr>
+                                    <th>Fecha y hora</th>
+                                    <th>Producto y SKU</th>
+                                    <th>Operación</th>
+                                    <th style={{ textAlign: 'right' }}>Variación</th>
+                                    <th>Transición de stock</th>
+                                    <th>Motivo y responsable</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {movimientos.data.length === 0 ? (
+                                {rows.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" style={{ padding: '40px', textAlign: 'center', color: '#94A3B8' }}>
-                                            <Package size={48} style={{ opacity: 0.2, margin: '0 auto 16px auto', display: 'block' }} />
-                                            <p style={{ margin: 0, fontSize: '15px' }}>No hay movimientos registrados con estos filtros.</p>
+                                        <td colSpan={6}>
+                                            <div className="mac-empty-state">
+                                                <div className="mac-empty-icon">
+                                                    <Package size={20} />
+                                                </div>
+                                                <h3 className="mac-empty-title">Sin movimientos registrados</h3>
+                                                <p className="mac-empty-desc">
+                                                    No existen asientos de Kardex para el tipo de operación filtrado.
+                                                </p>
+                                            </div>
                                         </td>
                                     </tr>
                                 ) : (
-                                    movimientos.data.map((mov) => (
-                                        <tr key={mov.id} style={{ borderBottom: '1px solid #F1F5F9', transition: 'background 0.2s' }} onMouseOver={e => e.currentTarget.style.background = '#F8FAFC'} onMouseOut={e => e.currentTarget.style.background = 'transparent'}>
-                                            <td style={{ padding: '16px 24px', fontSize: '14px', color: '#475569', fontWeight: '500' }}>
-                                                {formatDate(mov.created_at)}
-                                            </td>
-                                            <td style={{ padding: '16px 24px' }}>
-                                                <div style={{ fontSize: '14px', fontWeight: '600', color: '#1E293B', marginBottom: '4px' }}>{mov.variante?.producto?.nombre || 'Producto Desconocido'}</div>
-                                                <div style={{ fontSize: '12px', color: '#94A3B8', fontFamily: 'monospace' }}>{mov.variante?.sku}</div>
-                                            </td>
-                                            <td style={{ padding: '16px 24px' }}>
-                                                {getTypeBadge(mov.tipo)}
-                                            </td>
-                                            <td style={{ padding: '16px 24px', fontSize: '15px', fontWeight: '700', color: mov.cantidad > 0 ? '#059669' : '#DC2626' }}>
-                                                {mov.cantidad > 0 ? `+${mov.cantidad}` : mov.cantidad}
-                                            </td>
-                                            <td style={{ padding: '16px 24px' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                                                    <span style={{ color: '#94A3B8', textDecoration: 'line-through' }}>{mov.stock_anterior ?? "Sin dato"}</span>
-                                                    <ArrowRight size={12} color="#CBD5E1" />
-                                                    <span style={{ fontWeight: '700', color: '#1E293B' }}>{mov.stock_nuevo ?? "Sin dato"}</span>
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: '16px 24px' }}>
-                                                <div style={{ fontSize: '13px', color: '#1E293B' }}>{mov.motivo}</div>
-                                                {mov.usuario && <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>Por: {mov.usuario.nombres}</div>}
-                                            </td>
-                                        </tr>
-                                    ))
+                                    rows.map((mov) => {
+                                        const positive = Number(mov.cantidad) > 0;
+                                        return (
+                                            <tr key={mov.id}>
+                                                <td style={{ color: 'var(--mac-text-secondary)', whiteSpace: 'nowrap' }}>
+                                                    {formatDate(mov.created_at)}
+                                                </td>
+                                                <td>
+                                                    <div className="mac-product-meta">
+                                                        <span style={{ fontWeight: 560, fontSize: 13 }}>
+                                                            {mov.variante?.producto?.nombre || 'Producto'}
+                                                        </span>
+                                                        <span className="mac-product-sub" style={{ fontFamily: 'var(--mac-mono)' }}>
+                                                            {mov.variante?.sku || '—'}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td>{renderTypeBadge(mov.tipo)}</td>
+                                                <td
+                                                    className="mac-col-num"
+                                                    style={{
+                                                        fontWeight: 650,
+                                                        color: positive ? 'var(--mac-success)' : 'var(--mac-danger)',
+                                                    }}
+                                                >
+                                                    {positive ? `+${mov.cantidad}` : mov.cantidad}
+                                                </td>
+                                                <td>
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums', fontSize: 12.5 }}>
+                                                        <span style={{ color: 'var(--mac-text-tertiary)' }}>
+                                                            {mov.stock_anterior ?? '—'}
+                                                        </span>
+                                                        <ArrowRight size={12.5} style={{ color: 'var(--mac-text-quaternary)' }} />
+                                                        <strong style={{ color: 'var(--mac-text-primary)' }}>
+                                                            {mov.stock_nuevo ?? '—'}
+                                                        </strong>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div className="mac-product-meta">
+                                                        <span style={{ fontSize: 12.5 }}>{mov.motivo}</span>
+                                                        {mov.usuario && (
+                                                            <span className="mac-product-sub">
+                                                                Registrado por {mov.usuario.nombres}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>
                     </div>
-                    
-                    {/* Pagination */}
-                    {movimientos.links && movimientos.links.length > 3 && (
-                        <div style={{ padding: '16px 24px', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'center', gap: '4px' }}>
-                            {movimientos.links.map((link, i) => (
-                                <button 
-                                    key={i}
-                                    onClick={() => link.url && router.get(link.url)}
-                                    disabled={!link.url}
-                                    style={{ 
-                                        padding: '8px 12px', 
-                                        border: '1px solid', 
-                                        borderColor: link.active ? '#004797' : '#E2E8F0',
-                                        background: link.active ? '#004797' : (link.url ? '#ffffff' : '#F8FAFC'),
-                                        color: link.active ? '#ffffff' : (link.url ? '#475569' : '#CBD5E1'),
-                                        borderRadius: '8px',
-                                        fontSize: '13px',
-                                        fontWeight: '600',
-                                        cursor: link.url ? 'pointer' : 'default',
-                                        transition: 'all 0.2s'
-                                    }}
-                                    dangerouslySetInnerHTML={{ __html: link.label.replace('Previous', 'Anterior').replace('Next', 'Siguiente') }}
-                                />
-                            ))}
-                        </div>
+
+                    {(rows.length > 0 || (movimientos?.links && movimientos.links.length > 3)) && (
+                        <footer className="mac-table-footer">
+                            <span className="mac-pagination-summary">
+                                {movimientos?.from && movimientos?.to
+                                    ? `Mostrando ${movimientos.from}–${movimientos.to} de ${movimientos.total} asientos`
+                                    : `${rows.length} asiento${rows.length === 1 ? '' : 's'}`}
+                            </span>
+
+                            {movimientos?.links && movimientos.links.length > 3 && (
+                                <nav className="mac-pagination" aria-label="Paginación de Kardex">
+                                    {movimientos.links.map((link, idx) => {
+                                        const parsed = parsePageLabel(link.label);
+                                        return (
+                                            <Link
+                                                key={idx}
+                                                href={link.url || '#'}
+                                                preserveScroll
+                                                className={`mac-page-link ${link.active ? 'is-active' : ''} ${
+                                                    !link.url ? 'is-disabled' : ''
+                                                }`}
+                                            >
+                                                {parsed.type === 'prev' ? (
+                                                    <ChevronLeft size={14} />
+                                                ) : parsed.type === 'next' ? (
+                                                    <ChevronRight size={14} />
+                                                ) : (
+                                                    parsed.text
+                                                )}
+                                            </Link>
+                                        );
+                                    })}
+                                </nav>
+                            )}
+                        </footer>
                     )}
-                </div>
+                </section>
+            </div>
 
-                {/* Registrar Movimiento Modal */}
-                {showModal && (
-                    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(4px)' }}>
-                        <div style={{ background: '#ffffff', borderRadius: '24px', width: '100%', maxWidth: '600px', padding: '32px', boxShadow: '0 20px 40px rgba(0,0,0,0.1)', position: 'relative' }}>
-                            <button onClick={() => setShowModal(false)} style={{ position: 'absolute', top: '24px', right: '24px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#94A3B8' }}>
-                                <X size={24} />
-                            </button>
-                            
-                            <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#1E293B', margin: '0 0 8px 0' }}>Registrar Movimiento</h2>
-                            <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '24px' }}>Ajusta el stock del inventario central. Todo movimiento queda auditado.</p>
+            {/* Registrar Movimiento Liquid Glass Modal */}
+            {showModal &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="mac-modal-backdrop"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget) setShowModal(false);
+                        }}
+                    >
+                        <div
+                            className="mac-quicklook"
+                            style={{ maxWidth: 480, overflow: 'visible' }}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Registrar movimiento en Kardex"
+                        >
+                            <header className="mac-quicklook-bar">
+                                <span className="mac-quicklook-title">Registrar asiento de Kardex</span>
+                                <button
+                                    type="button"
+                                    className="mac-icon-action"
+                                    onClick={() => setShowModal(false)}
+                                    aria-label="Cerrar"
+                                >
+                                    <X size={15} />
+                                </button>
+                            </header>
 
-                            <form onSubmit={submitMovimiento}>
-                                <div style={{ marginBottom: '20px', position: 'relative' }}>
-                                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#1E293B', marginBottom: '8px' }}>Buscar Producto/Variante *</label>
-                                    <div style={{ position: 'relative' }}>
-                                        <Search size={16} color="#94A3B8" style={{ position: 'absolute', left: '12px', top: '14px' }} />
-                                        <input 
-                                            type="text" 
-                                            placeholder="Busca por nombre o SKU..."
+                            <form onSubmit={submitMovimiento} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                                <div className="mac-field" style={{ position: 'relative' }}>
+                                    <span className="mac-label">Producto o variante *</span>
+                                    <div className="mac-search-field" style={{ minWidth: 0 }}>
+                                        <span className="mac-search-icon">
+                                            <Search size={14.5} />
+                                        </span>
+                                        <input
+                                            type="text"
+                                            placeholder="Buscar por nombre o código SKU…"
                                             value={searchQuery}
-                                            onChange={e => setSearchQuery(e.target.value)}
-                                            style={{ width: '100%', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', borderRadius: '12px', padding: '12px 16px 12px 36px', outline: 'none', fontSize: '14px' }}
+                                            onChange={(e) => {
+                                                setSearchQuery(e.target.value);
+                                                if (formData.variante_id) {
+                                                    setFormData((prev) => ({ ...prev, variante_id: '' }));
+                                                }
+                                            }}
+                                            className="mac-search-input"
+                                            required
                                         />
+                                        {searchQuery && (
+                                            <button
+                                                type="button"
+                                                className="mac-search-clear"
+                                                onClick={() => {
+                                                    setSearchQuery('');
+                                                    setFormData((prev) => ({ ...prev, variante_id: '' }));
+                                                    setSearchResults([]);
+                                                }}
+                                            >
+                                                <X size={13} />
+                                            </button>
+                                        )}
                                     </div>
-                                    
+
                                     {searchResults.length > 0 && (
-                                        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#ffffff', border: '1px solid #E2E8F0', borderRadius: '12px', marginTop: '4px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', zIndex: 10, maxHeight: '200px', overflowY: 'auto' }}>
-                                            {searchResults.map(res => (
-                                                <div 
-                                                    key={res.id} 
+                                        <div
+                                            style={{
+                                                position: 'absolute',
+                                                top: '100%',
+                                                left: 0,
+                                                right: 0,
+                                                marginTop: 4,
+                                                zIndex: 50,
+                                                background: 'var(--mac-surface-elevated)',
+                                                border: '1px solid var(--mac-border-strong)',
+                                                borderRadius: 10,
+                                                boxShadow: 'var(--mac-shadow-popover)',
+                                                maxHeight: 200,
+                                                overflowY: 'auto',
+                                                padding: 4,
+                                            }}
+                                        >
+                                            {searchResults.map((res) => (
+                                                <button
+                                                    key={res.id}
+                                                    type="button"
                                                     onClick={() => {
                                                         setFormData({ ...formData, variante_id: res.id });
                                                         setSearchQuery(`${res.nombre} (${res.sku})`);
                                                         setSearchResults([]);
                                                     }}
-                                                    style={{ padding: '12px 16px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer', transition: 'background 0.2s' }}
-                                                    onMouseOver={e => e.currentTarget.style.background = '#F8FAFC'}
-                                                    onMouseOut={e => e.currentTarget.style.background = 'transparent'}
+                                                    style={{
+                                                        width: '100%',
+                                                        padding: '8px 10px',
+                                                        border: 0,
+                                                        borderRadius: 7,
+                                                        background: 'transparent',
+                                                        textAlign: 'left',
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        justifyContent: 'space-between',
+                                                        alignItems: 'center',
+                                                        gap: 8,
+                                                        color: 'var(--mac-text-primary)',
+                                                    }}
                                                 >
-                                                    <div style={{ fontWeight: '600', fontSize: '14px', color: '#1E293B' }}>{res.nombre}</div>
-                                                    <div style={{ fontSize: '12px', color: '#64748B' }}>SKU: {res.sku}</div>
-                                                </div>
+                                                    <span style={{ fontSize: 12.5, fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                        {res.nombre}
+                                                    </span>
+                                                    <span className="mac-tag" style={{ fontFamily: 'var(--mac-mono)', flexShrink: 0 }}>
+                                                        {res.sku} · {res.stock ?? 0} u.
+                                                    </span>
+                                                </button>
                                             ))}
                                         </div>
                                     )}
                                 </div>
 
-                                <div style={{ display: 'flex', gap: '20px', marginBottom: '20px' }}>
-                                    <div style={{ flex: 1 }}>
-                                        <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#1E293B', marginBottom: '8px' }}>Tipo de Movimiento *</label>
-                                        <select 
-                                            required
-                                            value={formData.tipo}
-                                            onChange={e => setFormData({ ...formData, tipo: e.target.value })}
-                                            style={{ width: '100%', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', borderRadius: '12px', padding: '12px 16px', outline: 'none', fontSize: '14px' }}
-                                        >
-                                            <option value="entrada">Entrada (+)</option>
-                                            <option value="salida">Salida (-)</option>
-                                            <option value="ajuste">Ajuste de Inventario</option>
-                                        </select>
-                                    </div>
-                                    {formData.tipo === 'ajuste' && (
-                                        <div style={{ flex: 1 }}>
-                                            <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#1E293B', marginBottom: '8px' }}>Operación</label>
-                                            <select 
-                                                value={formData.operacion_ajuste}
-                                                onChange={e => setFormData({ ...formData, operacion_ajuste: e.target.value })}
-                                                style={{ width: '100%', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', borderRadius: '12px', padding: '12px 16px', outline: 'none', fontSize: '14px' }}
+                                <div className="mac-form-grid">
+                                    <div className="mac-field">
+                                        <span className="mac-label">Tipo de operación *</span>
+                                        <div className="mac-select-wrap" style={{ width: '100%' }}>
+                                            <select
+                                                value={formData.tipo}
+                                                onChange={(e) => setFormData({ ...formData, tipo: e.target.value })}
+                                                className="mac-select"
                                             >
-                                                <option value="suma">Suma (+)</option>
-                                                <option value="resta">Resta (-)</option>
+                                                <option value="entrada">Entrada de mercadería</option>
+                                                <option value="salida">Salida operativa</option>
+                                                <option value="ajuste">Ajuste de inventario</option>
                                             </select>
+                                            <span className="mac-select-chevron">
+                                                <ChevronDown size={13.5} />
+                                            </span>
                                         </div>
-                                    )}
-                                    <div style={{ flex: 1 }}>
-                                        <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#1E293B', marginBottom: '8px' }}>Cantidad Absoluta *</label>
-                                        <input 
-                                            type="number" 
+                                    </div>
+
+                                    <label className="mac-field">
+                                        <span className="mac-label">Cantidad (unidades) *</span>
+                                        <input
+                                            type="number"
                                             min="1"
                                             required
                                             value={formData.cantidad}
-                                            onChange={e => setFormData({ ...formData, cantidad: parseInt(e.target.value) })}
-                                            style={{ width: '100%', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', borderRadius: '12px', padding: '12px 16px', outline: 'none', fontSize: '14px', fontWeight: '700' }}
+                                            onChange={(e) =>
+                                                setFormData({
+                                                    ...formData,
+                                                    cantidad: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                                })
+                                            }
+                                            className="mac-input"
                                         />
+                                    </label>
+                                </div>
+
+                                {formData.tipo === 'ajuste' && (
+                                    <div className="mac-field">
+                                        <span className="mac-label">Sentido del ajuste</span>
+                                        <div className="mac-seg-bar">
+                                            <button
+                                                type="button"
+                                                className={`mac-seg-item ${formData.operacion_ajuste === 'suma' ? 'is-active' : ''}`}
+                                                onClick={() => setFormData({ ...formData, operacion_ajuste: 'suma' })}
+                                            >
+                                                Incrementar stock (+)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`mac-seg-item ${formData.operacion_ajuste === 'resta' ? 'is-active' : ''}`}
+                                                onClick={() => setFormData({ ...formData, operacion_ajuste: 'resta' })}
+                                            >
+                                                Descontar stock (−)
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
+                                )}
 
-                                <div style={{ marginBottom: '32px' }}>
-                                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#1E293B', marginBottom: '8px' }}>Motivo / Justificación *</label>
-                                    <input 
-                                        type="text" 
+                                <label className="mac-field">
+                                    <span className="mac-label">Motivo o sustento documentario *</span>
+                                    <input
+                                        type="text"
                                         required
-                                        placeholder="Ej. Ingreso inicial, Ajuste por merma, Producto dañado..."
+                                        maxLength={255}
+                                        placeholder="Ej. Guía de remisión #001-452, conteo cíclico…"
                                         value={formData.motivo}
-                                        onChange={e => setFormData({ ...formData, motivo: e.target.value })}
-                                        style={{ width: '100%', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#1E293B', borderRadius: '12px', padding: '12px 16px', outline: 'none', fontSize: '14px' }}
+                                        onChange={(e) => setFormData({ ...formData, motivo: e.target.value })}
+                                        className="mac-input"
                                     />
-                                </div>
+                                </label>
 
-                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                                    <button type="button" onClick={() => setShowModal(false)} style={{ background: '#ffffff', color: '#475569', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}>
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                                    <button type="button" className="mac-btn" onClick={() => setShowModal(false)}>
                                         Cancelar
                                     </button>
-                                    <button type="submit" disabled={!formData.variante_id} style={{ background: formData.variante_id ? '#004797' : '#94A3B8', color: 'white', border: 'none', borderRadius: '12px', padding: '12px 32px', fontSize: '14px', fontWeight: '600', cursor: formData.variante_id ? 'pointer' : 'not-allowed', transition: 'all 0.2s', boxShadow: formData.variante_id ? '0 4px 12px rgba(0, 71, 151, 0.2)' : 'none' }}>
-                                        Guardar Movimiento
+                                    <button
+                                        type="submit"
+                                        disabled={!formData.variante_id || submitting}
+                                        className="mac-btn mac-btn--primary"
+                                    >
+                                        {submitting ? 'Registrando…' : 'Confirmar movimiento'}
                                     </button>
                                 </div>
                             </form>
                         </div>
-                    </div>
+                    </div>,
+                    document.body
                 )}
-            </div>
         </AdminLayout>
     );
 }
-
-const ArrowRight = ({ size, color }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="5" y1="12" x2="19" y2="12"></line>
-        <polyline points="12 5 19 12 12 19"></polyline>
-    </svg>
-);

@@ -1,7 +1,14 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { canAccess } from '../../../Components/Admin/navigation';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import RemoteSelect from '../../../Components/Admin/RemoteSelect';
+import useDialog from '../../../Components/Admin/useDialog';
+import InventoryCards from './InventoryCards';
+import { productImageProps, imageFallback } from '../../../utils/productImages';
+import '../../../../css/admin/products-catalog.css';
+import '../../../../css/admin/inventory-dashboard.css';
 import {
     ResponsiveContainer,
     ComposedChart,
@@ -15,34 +22,108 @@ import {
     Legend,
     Treemap,
     Cell,
+    LabelList,
 } from 'recharts';
 import {
-    Package,
+    AlertOctagon,
+    AlertTriangle,
     ArrowRightLeft,
-    Filter,
+    BarChart3,
+    Boxes,
+    Check,
+    CheckCircle2,
+    ChevronDown,
+    ChevronRight,
+    ClipboardList,
+    DollarSign,
+    Home,
+    Layers,
+    LayoutGrid,
+    List,
+    Package,
+    Plus,
     RefreshCcw,
     Search,
-    ExternalLink,
-    CheckCircle2,
-    AlertTriangle,
-    AlertOctagon,
-    TrendingUp,
-    Clock,
-    Layers,
-    DollarSign,
-    Plus,
-    X,
     SlidersHorizontal,
+    TrendingUp,
+    X,
 } from 'lucide-react';
 
-const TREEMAP_COLORS = ['#1e3a8a', '#1d4ed8', '#2563eb', '#3b82f6', '#4338ca', '#4f46e5', '#6366f1', '#0284c7', '#0ea5e9', '#38bdf8'];
+const KIMORA_SCALE = [
+    '#002757',
+    '#004797',
+    '#0e5bb5',
+    '#1d6fd1',
+    '#2563eb',
+    '#3b82f6',
+    '#60a5fa',
+    '#0284c7',
+];
+
+const tooltipStyle = {
+    background: '#ffffff',
+    border: '1px solid #dce6f2',
+    borderRadius: '10px',
+    color: '#0f172a',
+    boxShadow: '0 10px 26px rgba(15, 23, 42, 0.12)',
+    padding: '9px 12px',
+    fontSize: '12px',
+};
+
+function GaugeIcon({ size = 18 }) {
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M12 14 15.5 9.5" />
+            <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+        </svg>
+    );
+}
+
+function ExistenceBadgeLabel({ x, y, value }) {
+    if (value === null || value === undefined) return null;
+    const text = Number(value || 0).toLocaleString('es-PE');
+    const width = Math.max(28, text.length * 6.8 + 10);
+    return (
+        <g transform={`translate(${x - width / 2}, ${Math.max(2, y - 22)})`}>
+            <rect width={width} height={17} rx={4} fill="#004797" />
+            <text
+                x={width / 2}
+                y={12}
+                textAnchor="middle"
+                fill="#ffffff"
+                fontSize={10}
+                fontWeight={700}
+                fontFamily="Manrope Variable, system-ui, sans-serif"
+            >
+                {text}
+            </text>
+        </g>
+    );
+}
+
+function inventoryImageUrl(path) {
+    if (!path || typeof path !== 'string') return '';
+    if (/^https?:\/\//i.test(path) || path.startsWith('/')) return path;
+    if (path.startsWith('images/') || path.startsWith('storage/')) return `/${path}`;
+    return `/storage/${path}`;
+}
 
 function TreemapNode(props) {
     const { x, y, width, height, index, name, existencias, onSelectNode } = props;
     if (!width || !height || width < 4 || height < 4) return null;
-    const fill = TREEMAP_COLORS[index % TREEMAP_COLORS.length];
-    const showText = width > 68 && height > 38;
-    const maxChars = Math.max(6, Math.floor((width - 16) / 6.8));
+    const fill = KIMORA_SCALE[index % KIMORA_SCALE.length];
+    const showText = width > 56 && height > 34;
+    const maxChars = Math.max(5, Math.floor((width - 12) / 6.6));
     const rawName = String(name || '');
     const displayName = rawName.length > maxChars ? `${rawName.slice(0, maxChars - 1)}…` : rawName;
 
@@ -64,29 +145,29 @@ function TreemapNode(props) {
             {showText && (
                 <>
                     <text
-                        x={x + 8}
-                        y={y + 19}
+                        x={x + 7}
+                        y={y + height - (height > 44 ? 19 : 8)}
                         fill="#ffffff"
                         stroke="none"
-                        fontFamily="Inter, system-ui, -apple-system, sans-serif"
-                        fontSize={11.5}
-                        fontWeight={600}
+                        fontFamily="Manrope Variable, system-ui, sans-serif"
+                        fontSize={11}
+                        fontWeight={650}
                         style={{ pointerEvents: 'none' }}
                     >
                         {displayName}
                     </text>
-                    {height > 46 && (
+                    {height > 44 && (
                         <text
-                            x={x + 8}
-                            y={y + 36}
-                            fill="#e2e8f0"
+                            x={x + 7}
+                            y={y + height - 6}
+                            fill="rgba(255, 255, 255, 0.88)"
                             stroke="none"
-                            fontFamily="Inter, system-ui, -apple-system, sans-serif"
-                            fontSize={11}
-                            fontWeight={500}
+                            fontFamily="Manrope Variable, system-ui, sans-serif"
+                            fontSize={10.5}
+                            fontWeight={600}
                             style={{ pointerEvents: 'none' }}
                         >
-                            {Number(existencias || 0).toLocaleString('es-PE')} u.
+                            {Number(existencias || 0).toLocaleString('es-PE')}
                         </text>
                     )}
                 </>
@@ -96,8 +177,8 @@ function TreemapNode(props) {
 }
 
 export default function Dashboard({
-    logoUrl,
     productos,
+    cardCounts = {},
     categorias = [],
     marcas = [],
     flowKpis,
@@ -107,9 +188,67 @@ export default function Dashboard({
     slicerCategories = [],
     slicerProducts = [],
     filters = {},
-    usuario_nombre,
 }) {
-    const { flash, errors: pageErrors } = usePage().props;
+    const adjustmentPending = useRef(false);
+    const modalRef = useRef(null);
+    const searchInputRef = useRef(null);
+    const [adjustError, setAdjustError] = useState('');
+    const page = usePage();
+    const canViewProducts = canAccess(page.props.auth?.user, 'ver_productos');
+
+    const resolveSectionFromUrl = (urlStr) => {
+        try {
+            const qIndex = String(urlStr || '').indexOf('?');
+            const search = qIndex >= 0 ? String(urlStr).slice(qIndex) : '';
+            const params = new URLSearchParams(search);
+            if (params.get('vista') === 'existencias' || params.get('estado')) {
+                return 'existencias';
+            }
+        } catch {}
+        return 'analisis';
+    };
+
+    const [activeSection, setActiveSection] = useState(() =>
+        resolveSectionFromUrl(typeof window !== 'undefined' ? window.location.search : page.url)
+    );
+    const activeSectionRef = useRef(activeSection);
+
+    useEffect(() => {
+        activeSectionRef.current = activeSection;
+    }, [activeSection]);
+
+    // When clicking "Inventario" (/admin/inventario) in the sidebar, always reset cleanly to Análisis
+    useEffect(() => {
+        const nextSection = resolveSectionFromUrl(page.url);
+        setActiveSection(nextSection);
+    }, [page.url]);
+
+    const switchSection = (section) => {
+        activeSectionRef.current = section;
+        setActiveSection(section);
+        try {
+            window.sessionStorage.removeItem('kimora.inventory.section');
+            const url = new URL(window.location.href);
+            if (section === 'existencias') {
+                url.searchParams.set('vista', 'existencias');
+            } else {
+                url.searchParams.delete('vista');
+            }
+            window.history.replaceState(window.history.state, '', url.toString());
+        } catch {}
+    };
+
+    const [viewMode, setViewMode] = useState(() => {
+        if (typeof window === 'undefined') return 'grid';
+        return window.localStorage.getItem('kimora.inventory.view') || 'grid';
+    });
+
+    const changeViewMode = (mode) => {
+        setViewMode(mode);
+        try {
+            window.localStorage.setItem('kimora.inventory.view', mode);
+        } catch {}
+    };
 
     const [form, setForm] = useState({
         categoria_id: filters.categoria_id || '',
@@ -118,38 +257,103 @@ export default function Dashboard({
         q: filters.q || '',
         periodo: filters.periodo || 'mes_actual',
         orden_top: filters.orden_top || 'existencias',
-        agrupacion: filters.agrupacion || 'categoria',
+        agrupacion: filters.agrupacion || 'producto',
+        estado: filters.estado || '',
+        per_page: String(filters.per_page || 12),
     });
 
-    // Modal de ajuste rápido de Kardex desde el mismo panel
     const [adjustModal, setAdjustModal] = useState({
         open: false,
         variante_id: '',
         label: '',
         tipo: 'entrada',
+        disponible: null,
         operacion_ajuste: 'suma',
         cantidad: 1,
         motivo: '',
         submitting: false,
     });
 
+    const closeAdjustModal = useCallback(() => {
+        if (!adjustmentPending.current) setAdjustModal((prev) => ({ ...prev, open: false }));
+    }, []);
+    useDialog(adjustModal.open, modalRef, closeAdjustModal);
+
+    useEffect(() => {
+        setForm({
+            categoria_id: filters.categoria_id || '',
+            marca_id: filters.marca_id || '',
+            variante_id: filters.variante_id || '',
+            q: filters.q || '',
+            periodo: filters.periodo || 'mes_actual',
+            orden_top: filters.orden_top || 'existencias',
+            agrupacion: filters.agrupacion || 'producto',
+            estado: filters.estado || '',
+            per_page: String(filters.per_page || 12),
+        });
+    }, [
+        filters.categoria_id,
+        filters.marca_id,
+        filters.variante_id,
+        filters.q,
+        filters.periodo,
+        filters.orden_top,
+        filters.agrupacion,
+        filters.estado,
+        filters.per_page,
+    ]);
+
+    useEffect(() => {
+        const onKey = (e) => {
+            if (
+                e.key === '/' &&
+                document.activeElement?.tagName !== 'INPUT' &&
+                document.activeElement?.tagName !== 'TEXTAREA' &&
+                document.activeElement?.tagName !== 'SELECT'
+            ) {
+                e.preventDefault();
+                searchInputRef.current?.focus();
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     const money = (value) =>
         Number(value || 0).toLocaleString('es-PE', { style: 'currency', currency: 'PEN' });
+    const signedMoney = (value) => {
+        const num = Number(value || 0);
+        if (num < 0) return `-${money(Math.abs(num))}`;
+        return money(num);
+    };
     const number = (value) => Number(value || 0).toLocaleString('es-PE');
 
-    const navigateWith = (patch) => {
-        const next = { ...form, ...patch };
-        setForm(next);
-        const query = Object.fromEntries(
-            Object.entries(next).filter(([, v]) => v !== '' && v !== null && v !== undefined)
-        );
-        router.get('/admin/inventario', query, { preserveState: true, preserveScroll: true, replace: true });
-    };
+    const navigateWith = useCallback((patch) => {
+        setForm((prev) => {
+            const next = { ...prev, ...patch };
+            const query = Object.fromEntries(
+                Object.entries(next).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+            );
+            if (activeSectionRef.current === 'existencias') {
+                query.vista = 'existencias';
+            }
+            router.get('/admin/inventario', query, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            });
+            return next;
+        });
+    }, []);
 
-    const applySearchForm = (e) => {
-        e.preventDefault();
-        navigateWith({});
-    };
+    useEffect(() => {
+        const currentPropQ = filters.q || '';
+        if (form.q === currentPropQ) return undefined;
+        const timer = setTimeout(() => {
+            navigateWith({ q: form.q });
+        }, 320);
+        return () => clearTimeout(timer);
+    }, [form.q, filters.q, navigateWith]);
 
     const clearFilters = () => {
         const reset = {
@@ -159,18 +363,40 @@ export default function Dashboard({
             q: '',
             periodo: form.periodo,
             orden_top: 'existencias',
-            agrupacion: 'categoria',
+            agrupacion: form.agrupacion,
+            estado: '',
+            per_page: form.per_page,
         };
         setForm(reset);
-        router.get('/admin/inventario', { periodo: form.periodo }, { preserveState: true, preserveScroll: true });
+        const baseQuery = {
+            periodo: form.periodo,
+            agrupacion: form.agrupacion,
+            per_page: form.per_page,
+            ...(activeSectionRef.current === 'existencias' ? { vista: 'existencias' } : {}),
+        };
+        router.get('/admin/inventario', baseQuery, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
     };
 
-    const openAdjustModal = (row = null) => {
+    const openAdjustModal = (row = null, tipo = 'entrada') => {
+        setAdjustError('');
         setAdjustModal({
             open: true,
-            variante_id: row?.id ? String(row.id) : (stockAnalysis?.variante_id ? String(stockAnalysis.variante_id) : ''),
-            label: row ? `${row.producto_nombre} (${row.sku})` : (stockAnalysis?.variante_id ? stockAnalysis.titulo : ''),
-            tipo: 'entrada',
+            variante_id: row?.id
+                ? String(row.id)
+                : stockAnalysis?.variante_id
+                  ? String(stockAnalysis.variante_id)
+                  : '',
+            label: row
+                ? `${row.producto_nombre} (${row.sku})`
+                : stockAnalysis?.variante_id
+                  ? stockAnalysis.titulo
+                  : '',
+            tipo,
+            disponible: row ? Math.max(0, Number(row.stock) - Number(row.reservado || 0)) : null,
             operacion_ajuste: 'suma',
             cantidad: 1,
             motivo: '',
@@ -180,78 +406,96 @@ export default function Dashboard({
 
     const submitQuickAdjust = (e) => {
         e.preventDefault();
-        if (!adjustModal.variante_id) return;
+        if (!adjustModal.variante_id || adjustmentPending.current) return;
+        const movement = {
+            variante_id: adjustModal.variante_id,
+            tipo: adjustModal.tipo,
+            operacion_ajuste: adjustModal.operacion_ajuste,
+            cantidad: adjustModal.cantidad,
+            motivo: adjustModal.motivo,
+        };
+        const fingerprint = JSON.stringify(movement);
+        let pending;
+        try {
+            pending = JSON.parse(sessionStorage.getItem('panel.inventory.pending') || 'null');
+        } catch {
+            pending = null;
+        }
+        const operationKey =
+            pending?.fingerprint === fingerprint ? pending.key : crypto.randomUUID();
+        try {
+            sessionStorage.setItem(
+                'panel.inventory.pending',
+                JSON.stringify({ fingerprint, key: operationKey })
+            );
+        } catch {}
+        adjustmentPending.current = true;
         setAdjustModal((prev) => ({ ...prev, submitting: true }));
         router.post(
             '/admin/inventario/movimientos',
-            {
-                variante_id: adjustModal.variante_id,
-                tipo: adjustModal.tipo,
-                operacion_ajuste: adjustModal.operacion_ajuste,
-                cantidad: adjustModal.cantidad,
-                motivo: adjustModal.motivo,
-                operation_key: crypto.randomUUID(),
-            },
+            { ...movement, operation_key: operationKey },
             {
                 preserveScroll: true,
                 onSuccess: () => {
+                    try {
+                        sessionStorage.removeItem('panel.inventory.pending');
+                    } catch {}
                     setAdjustModal((prev) => ({ ...prev, open: false, submitting: false }));
                 },
-                onError: () => {
+                onError: (errors) => {
+                    setAdjustError(
+                        Object.values(errors).flat().join(' ') ||
+                            'No se pudo registrar el movimiento.'
+                    );
                     setAdjustModal((prev) => ({ ...prev, submitting: false }));
+                },
+                onFinish: () => {
+                    adjustmentPending.current = false;
                 },
             }
         );
     };
 
-    const flowCards = [
+    const salidasUnidades = Math.abs(Number(flowKpis?.salidas?.unidades ?? 0));
+    const salidasValor = Math.abs(Number(flowKpis?.salidas?.valor ?? 0));
+    const ajustesUnidades = Number(flowKpis?.ajustes?.unidades ?? 0);
+    const ajustesValor = Number(flowKpis?.ajustes?.valor ?? 0);
+
+    const biKpis = [
         {
             label: 'Inventario Inicial',
-            units: flowKpis?.inicial?.unidades ?? 0,
-            value: flowKpis?.inicial?.valor ?? 0,
-            accent: 'border-b-indigo-600',
-            textTone: 'text-slate-900',
+            unitsText: number(flowKpis?.inicial?.unidades ?? 0),
+            moneyText: money(flowKpis?.inicial?.valor ?? 0),
         },
         {
-            label: 'Entradas',
-            units: flowKpis?.entradas?.unidades ?? 0,
-            value: flowKpis?.entradas?.valor ?? 0,
-            accent: 'border-b-emerald-600',
-            textTone: 'text-emerald-700',
+            label: 'Entradas (Compras)',
+            unitsText: number(flowKpis?.entradas?.unidades ?? 0),
+            moneyText: money(flowKpis?.entradas?.valor ?? 0),
         },
         {
             label: 'Salidas (Ventas)',
-            units: flowKpis?.salidas?.unidades ?? 0,
-            value: flowKpis?.salidas?.valor ?? 0,
-            accent: 'border-b-rose-600',
-            textTone: 'text-rose-700',
+            unitsText: salidasUnidades > 0 ? `-${number(salidasUnidades)}` : '0',
+            moneyText: salidasValor > 0 ? `-${money(salidasValor)}` : money(0),
         },
         {
-            label: 'Ajustes de Inventario',
-            units: flowKpis?.ajustes?.unidades ?? 0,
-            value: flowKpis?.ajustes?.valor ?? 0,
-            accent: 'border-b-amber-500',
-            textTone: 'text-slate-900',
+            label: 'Ajuste de Inventario',
+            unitsText:
+                ajustesUnidades > 0 ? `+${number(ajustesUnidades)}` : number(ajustesUnidades),
+            moneyText: signedMoney(ajustesValor),
         },
         {
             label: 'Existencias',
-            units: flowKpis?.existencias?.unidades ?? 0,
-            value: flowKpis?.existencias?.valor ?? 0,
-            sub:
-                (flowKpis?.existencias?.reservadas ?? 0) > 0
-                    ? `${number(flowKpis.existencias.disponibles)} disp. · ${number(flowKpis.existencias.reservadas)} res.`
-                    : null,
-            accent: 'border-b-blue-700',
-            textTone: 'text-blue-800',
+            unitsText: number(flowKpis?.existencias?.unidades ?? 0),
+            moneyText: money(flowKpis?.existencias?.valor ?? 0),
         },
     ];
 
-    const sortTabs = [
+    const rankTabs = [
         { id: 'existencias', label: 'Existencias' },
-        { id: 'entradas', label: 'Entradas' },
-        { id: 'salidas', label: 'Salidas (Ventas)' },
-        { id: 'ajustes', label: 'Ajustes' },
-        { id: 'inicial', label: 'Inv. Inicial' },
+        { id: 'entradas', label: 'Compras' },
+        { id: 'salidas', label: 'Salidas' },
+        { id: 'ajustes', label: 'Ajuste de Inv.' },
+        { id: 'inicial', label: 'Inventario Inicial' },
     ];
 
     const periodOptions = [
@@ -262,39 +506,13 @@ export default function Dashboard({
         { id: 'todo', label: 'Todo el historial' },
     ];
 
-    const statusBadge = (() => {
+    const healthBanner = (() => {
         const tone = stockAnalysis?.estado?.tone || 'green';
         const label = stockAnalysis?.estado?.label || 'Stock Óptimo';
-        if (tone === 'red') {
-            return {
-                wrap: 'bg-rose-50 border-rose-200 text-rose-800',
-                iconWrap: 'bg-rose-600 text-white',
-                Icon: AlertOctagon,
-                label,
-            };
-        }
-        if (tone === 'amber') {
-            return {
-                wrap: 'bg-amber-50 border-amber-200 text-amber-800',
-                iconWrap: 'bg-amber-500 text-white',
-                Icon: AlertTriangle,
-                label,
-            };
-        }
-        if (tone === 'blue') {
-            return {
-                wrap: 'bg-sky-50 border-sky-200 text-sky-800',
-                iconWrap: 'bg-sky-600 text-white',
-                Icon: TrendingUp,
-                label,
-            };
-        }
-        return {
-            wrap: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-            iconWrap: 'bg-emerald-600 text-white',
-            Icon: CheckCircle2,
-            label,
-        };
+        if (tone === 'red') return { cls: 'is-red', Icon: AlertOctagon, label };
+        if (tone === 'amber') return { cls: 'is-amber', Icon: AlertTriangle, label };
+        if (tone === 'blue') return { cls: 'is-blue', Icon: TrendingUp, label };
+        return { cls: '', Icon: Check, label };
     })();
 
     const treemapData = comparativa
@@ -320,837 +538,1011 @@ export default function Dashboard({
         }
     };
 
-    const hasActiveFilters = Boolean(form.categoria_id || form.marca_id || form.variante_id || form.q);
+    const hasActiveFilters = Boolean(
+        form.categoria_id || form.marca_id || form.variante_id || form.q || form.estado
+    );
+
+    const previewImage = stockAnalysis?.imagen || topItems[0]?.imagen || '';
+    const HealthIcon = healthBanner.Icon;
 
     return (
-        <AdminLayout logoUrl={logoUrl} usuario_nombre={usuario_nombre}>
-            <Head title="Panel de Control de Inventario" />
-            <main className="p-4 lg:p-6 max-w-[1640px] mx-auto min-h-screen bg-slate-100/80 space-y-5">
-                {(flash?.success || pageErrors?.error || flash?.error) && (
-                    <div
-                        className={`px-4 py-3 rounded-xl border text-sm font-medium ${
-                            flash?.success
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                : 'bg-rose-50 border-rose-200 text-rose-800'
-                        }`}
-                    >
-                        {flash?.success || pageErrors?.error || flash?.error}
-                    </div>
-                )}
+        <AdminLayout title="Inventario">
+            <Head title="Inventario" />
 
-                {/* Fila 1: Banner Título + 5 KPIs de Flujo (Estilo BI) */}
-                <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-                    <div className="xl:col-span-3 bg-gradient-to-br from-[#0f295c] via-[#1e3a8a] to-[#312e81] text-white rounded-2xl p-5 shadow-md flex flex-col justify-between">
-                        <div>
-                            <span className="text-[11px] uppercase tracking-wider font-semibold text-blue-200">
-                                {flowKpis?.periodo_label || 'Periodo actual'}
-                            </span>
-                            <h1 className="text-xl font-bold leading-snug mt-1">
-                                Panel de Control de Inventario
-                            </h1>
+            <div className="mac-products inventory-dashboard">
+                {/* Breadcrumbs */}
+                <nav className="catalog-breadcrumbs" aria-label="Ruta de navegación">
+                    <Link href="/admin">
+                        <Home size={13} />
+                        <span>Catálogo y almacén</span>
+                    </Link>
+                    <ChevronRight size={12} />
+                    <span>Inventario</span>
+                </nav>
+
+                {/* Unified Executive Header */}
+                <header className="catalog-header">
+                    <div className="catalog-heading">
+                        <div className="catalog-heading-icon" aria-hidden="true">
+                            <Boxes size={22} />
                         </div>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                            <select
-                                aria-label="Periodo de análisis"
-                                value={form.periodo}
-                                onChange={(e) => navigateWith({ periodo: e.target.value })}
-                                className="bg-white/15 hover:bg-white/20 text-white text-xs font-medium rounded-lg px-2.5 py-1.5 border border-white/20 focus:outline-none focus:ring-2 focus:ring-white/40"
-                            >
-                                {periodOptions.map((opt) => (
-                                    <option key={opt.id} value={opt.id} className="text-slate-900">
-                                        {opt.label}
-                                    </option>
-                                ))}
-                            </select>
+                        <div>
+                            <h1>Inventario</h1>
+                            <p>Control de existencias y movimientos.</p>
+                        </div>
+                    </div>
+
+                    <div className="mac-toolbar-actions">
+                        <div className="inv-mode-tabs" role="tablist" aria-label="Vista de inventario">
                             <button
                                 type="button"
-                                onClick={() => openAdjustModal(null)}
-                                className="inline-flex items-center gap-1 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                                role="tab"
+                                aria-selected={activeSection === 'analisis'}
+                                className={`inv-mode-tab ${activeSection === 'analisis' ? 'is-active' : ''}`}
+                                onClick={() => switchSection('analisis')}
                             >
-                                <Plus className="w-3.5 h-3.5" /> Ajuste
+                                <BarChart3 size={14} />
+                                <span>Análisis</span>
                             </button>
-                            <Link
-                                href="/admin/inventario/movimientos"
-                                className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg transition-colors"
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeSection === 'existencias'}
+                                className={`inv-mode-tab ${activeSection === 'existencias' ? 'is-active' : ''}`}
+                                onClick={() => switchSection('existencias')}
                             >
-                                <ArrowRightLeft className="w-3.5 h-3.5" /> Kardex
-                            </Link>
+                                <Package size={14} />
+                                <span>Existencias</span>
+                            </button>
                         </div>
-                    </div>
 
-                    <div className="xl:col-span-9 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                        {flowCards.map((card) => (
-                            <div
-                                key={card.label}
-                                className={`bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 border-b-4 ${card.accent} flex flex-col justify-between`}
+                        <Link href="/admin/inventario/movimientos" className="mac-btn">
+                            <ArrowRightLeft size={14.5} />
+                            <span>Kardex</span>
+                        </Link>
+
+                        <button
+                            type="button"
+                            onClick={() => openAdjustModal(null)}
+                            className="mac-btn mac-btn--primary"
+                        >
+                            <Plus size={15} />
+                            <span>Movimiento</span>
+                        </button>
+                    </div>
+                </header>
+
+                {activeSection === 'existencias' ? (
+                    /* =====================================================================
+                       SECTION 1: EXISTENCIAS (Operational Stock Cards / Table)
+                       ===================================================================== */
+                    <>
+                        <section className="catalog-metrics" aria-label="Estado de existencias">
+                            <button
+                                type="button"
+                                className={`catalog-metric ${!form.estado ? 'is-active' : ''}`}
+                                onClick={() => navigateWith({ estado: '' })}
                             >
-                                <span className="text-xs font-semibold text-slate-500">{card.label}</span>
-                                <div className="my-2">
-                                    <div className={`text-2xl lg:text-[26px] font-extrabold tracking-tight ${card.textTone}`}>
-                                        {number(card.units)}
-                                    </div>
-                                    <div className="text-xs font-semibold text-slate-500 mt-0.5">
-                                        {money(card.value)}
-                                    </div>
+                                <div className="catalog-metric-icon">
+                                    <Boxes size={20} />
                                 </div>
-                                {card.sub ? (
-                                    <div className="text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md w-fit">
-                                        {card.sub}
-                                    </div>
-                                ) : (
-                                    <div className="text-[11px] text-slate-400">Unidades / Valor</div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </section>
+                                <div className="catalog-metric-content">
+                                    <span>Total variantes</span>
+                                    <strong>{number(cardCounts.total ?? productos?.total ?? 0)}</strong>
+                                    <span className="inv-metric-sub">
+                                        {money(flowKpis?.existencias?.valor ?? 0)}
+                                    </span>
+                                </div>
+                            </button>
 
-                {/* Barra compacta de filtros avanzados */}
-                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5">
-                    <form onSubmit={applySearchForm} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                        <div className="md:col-span-3">
-                            <label className="text-xs font-semibold text-slate-500 block mb-1">Buscar producto o SKU</label>
-                            <div className="relative">
-                                <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                            <button
+                                type="button"
+                                className={`catalog-metric catalog-metric--green ${form.estado === 'disponible' ? 'is-active' : ''}`}
+                                onClick={() =>
+                                    navigateWith({
+                                        estado: form.estado === 'disponible' ? '' : 'disponible',
+                                    })
+                                }
+                            >
+                                <div className="catalog-metric-icon">
+                                    <CheckCircle2 size={20} />
+                                </div>
+                                <div className="catalog-metric-content">
+                                    <span>Con stock</span>
+                                    <strong>{number(cardCounts.disponible ?? 0)}</strong>
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                className={`catalog-metric catalog-metric--amber ${form.estado === 'bajo' ? 'is-active' : ''}`}
+                                onClick={() =>
+                                    navigateWith({ estado: form.estado === 'bajo' ? '' : 'bajo' })
+                                }
+                            >
+                                <div className="catalog-metric-icon">
+                                    <AlertTriangle size={20} />
+                                </div>
+                                <div className="catalog-metric-content">
+                                    <span>Stock bajo</span>
+                                    <strong>{number(cardCounts.bajo ?? 0)}</strong>
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                className={`catalog-metric catalog-metric--red ${form.estado === 'agotado' ? 'is-active' : ''}`}
+                                onClick={() =>
+                                    navigateWith({
+                                        estado: form.estado === 'agotado' ? '' : 'agotado',
+                                    })
+                                }
+                            >
+                                <div className="catalog-metric-icon">
+                                    <AlertOctagon size={20} />
+                                </div>
+                                <div className="catalog-metric-content">
+                                    <span>Agotados</span>
+                                    <strong>{number(cardCounts.agotado ?? 0)}</strong>
+                                </div>
+                            </button>
+                        </section>
+
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                navigateWith({ q: form.q });
+                            }}
+                            className="mac-filterbar inv-toolbar"
+                            role="search"
+                            aria-label="Filtros de inventario"
+                        >
+                            <div className="mac-search-field">
+                                <span className="mac-search-icon">
+                                    <Search size={14.5} />
+                                </span>
                                 <input
+                                    ref={searchInputRef}
                                     maxLength={100}
                                     value={form.q}
-                                    onChange={(e) => setForm({ ...form, q: e.target.value })}
-                                    className="w-full pl-9 pr-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                    placeholder="Ej: Taladro, GWS..."
+                                    onChange={(e) => setForm((prev) => ({ ...prev, q: e.target.value }))}
+                                    className="mac-search-input"
+                                    placeholder="Buscar por nombre o SKU…"
+                                    aria-label="Buscar producto o SKU"
                                 />
+                                {form.q ? (
+                                    <button
+                                        type="button"
+                                        className="mac-search-clear"
+                                        onClick={() => navigateWith({ q: '' })}
+                                        aria-label="Limpiar búsqueda"
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                ) : (
+                                    <kbd className="mac-kbd">/</kbd>
+                                )}
                             </div>
-                        </div>
-                        <div className="md:col-span-2">
-                            <label className="text-xs font-semibold text-slate-500 block mb-1">Marca</label>
-                            <select
-                                className="w-full py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                                value={form.marca_id}
-                                onChange={(e) => navigateWith({ marca_id: e.target.value, variante_id: '' })}
-                            >
-                                <option value="">Todas las marcas</option>
-                                {marcas.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                        {m.nombre}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="md:col-span-3">
-                            <RemoteSelect
-                                label="Producto específico"
-                                labelClassName="text-xs font-semibold text-slate-500 block mb-1"
-                                endpoint="/admin/selectores/variantes"
-                                value={form.variante_id}
-                                onChange={(value) => navigateWith({ variante_id: value })}
-                                params={{ categoria_id: form.categoria_id, marca_id: form.marca_id }}
-                                getLabel={(row) => `${row.nombre} · ${row.sku}`}
-                            />
-                        </div>
-                        <div className="md:col-span-2">
-                            <label className="text-xs font-semibold text-slate-500 block mb-1">Agrupar gráficos por</label>
-                            <div className="inline-flex w-full rounded-lg border border-slate-300 p-0.5 bg-slate-50">
-                                <button
-                                    type="button"
-                                    onClick={() => navigateWith({ agrupacion: 'categoria' })}
-                                    className={`flex-1 text-xs font-semibold py-1 rounded-md transition-colors cursor-pointer ${
-                                        form.agrupacion === 'categoria'
-                                            ? 'bg-[#1e3a8a] text-white shadow-sm'
-                                            : 'text-slate-600 hover:text-slate-900'
-                                    }`}
+
+                            <div className="mac-select-wrap">
+                                <select
+                                    value={form.categoria_id}
+                                    className="mac-select"
+                                    aria-label="Filtrar por categoría"
+                                    onChange={(e) =>
+                                        navigateWith({
+                                            categoria_id: e.target.value,
+                                            variante_id: '',
+                                            agrupacion: e.target.value ? 'producto' : 'categoria',
+                                        })
+                                    }
                                 >
-                                    Categorías
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => navigateWith({ agrupacion: 'producto' })}
-                                    className={`flex-1 text-xs font-semibold py-1 rounded-md transition-colors cursor-pointer ${
-                                        form.agrupacion === 'producto'
-                                            ? 'bg-[#1e3a8a] text-white shadow-sm'
-                                            : 'text-slate-600 hover:text-slate-900'
-                                    }`}
-                                >
-                                    Productos
-                                </button>
+                                    <option value="">Categorías</option>
+                                    {categorias.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.nombre}
+                                        </option>
+                                    ))}
+                                </select>
+                                <span className="mac-select-chevron">
+                                    <ChevronDown size={13} />
+                                </span>
                             </div>
-                        </div>
-                        <div className="md:col-span-2 flex items-center justify-end gap-2">
+
+                            <div className="mac-select-wrap">
+                                <select
+                                    value={form.marca_id}
+                                    onChange={(e) =>
+                                        navigateWith({ marca_id: e.target.value, variante_id: '' })
+                                    }
+                                    className="mac-select"
+                                    aria-label="Filtrar por marca"
+                                >
+                                    <option value="">Marcas</option>
+                                    {marcas.map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.nombre}
+                                        </option>
+                                    ))}
+                                </select>
+                                <span className="mac-select-chevron">
+                                    <ChevronDown size={13} />
+                                </span>
+                            </div>
+
+                            <div className="mac-select-wrap">
+                                <select
+                                    value={form.estado}
+                                    onChange={(e) => navigateWith({ estado: e.target.value })}
+                                    className="mac-select"
+                                    aria-label="Filtrar por estado"
+                                >
+                                    <option value="">Todos los estados</option>
+                                    <option value="disponible">Con stock</option>
+                                    <option value="bajo">Stock bajo</option>
+                                    <option value="agotado">Agotados</option>
+                                </select>
+                                <span className="mac-select-chevron">
+                                    <ChevronDown size={13} />
+                                </span>
+                            </div>
+
                             {hasActiveFilters && (
                                 <button
                                     type="button"
                                     onClick={clearFilters}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                                    className="mac-btn mac-btn--ghost"
+                                    title="Restablecer filtros"
                                 >
-                                    <RefreshCcw className="w-3.5 h-3.5" /> Limpiar
+                                    <RefreshCcw size={13.5} />
+                                    <span>Limpiar</span>
                                 </button>
                             )}
-                            <button
-                                type="submit"
-                                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg cursor-pointer"
-                            >
-                                <Filter className="w-3.5 h-3.5" /> Aplicar
-                            </button>
-                        </div>
-                    </form>
-                </section>
 
-                {/* Fila 2: Slicer Lateral + Análisis de Stock + Ordenados de Mayor a Menor */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                    {/* Columna 1: Slicer lateral interactivo (estilo botones morados/azules) */}
-                    <aside className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 flex flex-col">
-                        <div className="flex items-center justify-between mb-2.5">
-                            <span className="text-xs font-bold uppercase tracking-wide text-slate-600 flex items-center gap-1.5">
-                                <SlidersHorizontal className="w-3.5 h-3.5 text-blue-700" />
-                                {form.agrupacion === 'producto' ? 'Productos' : 'Categorías'}
-                            </span>
-                            {(form.categoria_id || form.variante_id) && (
+                            <div className="catalog-view-toggle" role="group" aria-label="Modo de vista">
                                 <button
                                     type="button"
-                                    onClick={() => navigateWith({ categoria_id: '', variante_id: '', agrupacion: 'categoria' })}
-                                    className="text-[11px] text-blue-600 hover:underline font-medium cursor-pointer"
+                                    className={viewMode === 'grid' ? 'is-active' : ''}
+                                    onClick={() => changeViewMode('grid')}
+                                    aria-label="Vista en cuadrícula"
+                                    title="Cuadrícula"
                                 >
-                                    Ver todo
+                                    <LayoutGrid size={15} />
                                 </button>
-                            )}
-                        </div>
-                        <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1">
-                            <button
-                                type="button"
-                                onClick={() => navigateWith({ categoria_id: '', variante_id: '' })}
-                                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex justify-between items-center ${
-                                    !form.categoria_id && !form.variante_id
-                                        ? 'bg-[#1e3a8a] text-white shadow-sm'
-                                        : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-800'
-                                }`}
-                            >
-                                <span>Todas</span>
-                            </button>
-
-                            {form.agrupacion === 'producto'
-                                ? slicerProducts.map((item) => {
-                                      const active = String(form.variante_id) === String(item.id);
-                                      return (
-                                          <button
-                                              key={item.id}
-                                              type="button"
-                                              onClick={() => navigateWith({ variante_id: active ? '' : String(item.id) })}
-                                              title={`${item.nombre} (${item.sku})`}
-                                              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex justify-between items-center gap-2 ${
-                                                  active
-                                                      ? 'bg-[#3730a3] text-white shadow-sm'
-                                                      : 'bg-indigo-50/70 text-slate-700 hover:bg-indigo-100'
-                                              }`}
-                                          >
-                                              <span className="truncate">{item.nombre}</span>
-                                              <span className={`text-[10px] px-1.5 py-0.5 rounded ${active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'}`}>
-                                                  {number(item.stock)}
-                                              </span>
-                                          </button>
-                                      );
-                                  })
-                                : slicerCategories.map((cat) => {
-                                      const active = String(form.categoria_id) === String(cat.id);
-                                      return (
-                                          <button
-                                              key={cat.id}
-                                              type="button"
-                                              onClick={() =>
-                                                  navigateWith({
-                                                      categoria_id: active ? '' : String(cat.id),
-                                                      variante_id: '',
-                                                      agrupacion: active ? 'categoria' : 'producto',
-                                                  })
-                                              }
-                                              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex justify-between items-center gap-2 ${
-                                                  active
-                                                      ? 'bg-[#3730a3] text-white shadow-sm'
-                                                      : 'bg-indigo-50/70 text-slate-700 hover:bg-indigo-100'
-                                              }`}
-                                          >
-                                              <span className="truncate">{cat.nombre}</span>
-                                              <span className={`text-[10px] px-1.5 py-0.5 rounded ${active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'}`}>
-                                                  {number(cat.stock)}
-                                              </span>
-                                          </button>
-                                      );
-                                  })}
-                        </div>
-                    </aside>
-
-                    {/* Columna 2: Análisis de Stock de Inventario */}
-                    <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between">
-                        <div>
-                            <div className="flex items-center justify-between gap-2 mb-3">
-                                <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                                    <TrendingUp className="w-4 h-4 text-blue-700" />
-                                    Análisis de Stock de Inventario
-                                </h2>
-                                {stockAnalysis?.producto_id && (
-                                    <Link
-                                        href={`/admin/products/${stockAnalysis.producto_id}`}
-                                        className="text-xs font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
-                                    >
-                                        Ficha <ExternalLink className="w-3 h-3" />
-                                    </Link>
-                                )}
-                            </div>
-
-                            {/* Tarjetas Cantidad y Duración */}
-                            <div className="grid grid-cols-2 gap-3 mb-4">
-                                <div className="border border-slate-200 rounded-xl p-2.5 flex items-center justify-between bg-slate-50/60">
-                                    <span className="text-[11px] font-bold text-[#0f295c] uppercase leading-tight">
-                                        Stock<br />Disponible
-                                    </span>
-                                    <span className="text-xl font-extrabold text-slate-900">
-                                        {number(stockAnalysis?.cantidad ?? 0)}
-                                    </span>
-                                </div>
-                                <div className="border border-slate-200 rounded-xl p-2.5 flex items-center justify-between bg-slate-50/60">
-                                    <span className="text-[11px] font-bold text-[#0f295c] uppercase leading-tight flex items-center gap-1">
-                                        <Clock className="w-3.5 h-3.5 text-blue-700 shrink-0" />
-                                        Duración<br />(días)
-                                    </span>
-                                    <span className="text-xl font-extrabold text-slate-900">
-                                        {stockAnalysis?.duracion_dias !== null && stockAnalysis?.duracion_dias !== undefined
-                                            ? number(stockAnalysis.duracion_dias)
-                                            : '—'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Centro: Imagen + Semáforo */}
-                            <div className="grid grid-cols-12 gap-3 items-center my-2">
-                                <div className="col-span-5 flex flex-col items-center justify-center p-2 bg-slate-50 rounded-xl border border-slate-100">
-                                    {stockAnalysis?.imagen ? (
-                                        <img
-                                            src={stockAnalysis.imagen}
-                                            alt={stockAnalysis.titulo}
-                                            className="w-24 h-24 object-contain rounded-lg"
-                                        />
-                                    ) : (
-                                        <Package className="w-16 h-16 text-slate-300 my-4" />
-                                    )}
-                                    <p className="text-xs font-bold text-slate-800 text-center mt-2 line-clamp-2">
-                                        {stockAnalysis?.titulo}
-                                    </p>
-                                    <span className="text-[11px] text-slate-400 text-center">
-                                        {stockAnalysis?.subtitulo}
-                                    </span>
-                                </div>
-
-                                <div className="col-span-7 space-y-2.5">
-                                    <div className={`border rounded-xl p-3 flex items-center gap-3 ${statusBadge.wrap}`}>
-                                        <div className={`p-2 rounded-lg ${statusBadge.iconWrap}`}>
-                                            <statusBadge.Icon className="w-5 h-5" />
-                                        </div>
-                                        <div>
-                                            <div className="text-[11px] uppercase font-semibold opacity-75">
-                                                Estado actual
-                                            </div>
-                                            <div className="text-base font-extrabold">{statusBadge.label}</div>
-                                        </div>
-                                    </div>
-                                    <div className="text-xs text-slate-500 flex justify-between px-1">
-                                        <span>Stock físico: <strong>{number(stockAnalysis?.fisico ?? 0)}</strong></span>
-                                        <span>Reservado web: <strong>{number(stockAnalysis?.reservado ?? 0)}</strong></span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* 3 métricas inferiores: Máximo, Mínimo, Seguridad */}
-                        <div className="grid grid-cols-3 gap-2.5 mt-4">
-                            <div className="rounded-xl border border-slate-200 overflow-hidden text-center">
-                                <div className="bg-[#0f295c] text-white text-[11px] font-semibold py-1.5 px-1">
-                                    Stock Máximo
-                                </div>
-                                <div className="py-2 text-lg font-extrabold text-slate-800 bg-white">
-                                    {number(stockAnalysis?.stock_maximo ?? 0)}
-                                </div>
-                            </div>
-                            <div className="rounded-xl border border-slate-200 overflow-hidden text-center">
-                                <div className="bg-[#0f295c] text-white text-[11px] font-semibold py-1.5 px-1">
-                                    Stock Mínimo
-                                </div>
-                                <div className="py-2 text-lg font-extrabold text-slate-800 bg-white">
-                                    {number(stockAnalysis?.stock_minimo ?? 0)}
-                                </div>
-                            </div>
-                            <div className="rounded-xl border border-slate-200 overflow-hidden text-center">
-                                <div className="bg-[#0f295c] text-white text-[11px] font-semibold py-1.5 px-1">
-                                    Stock Seguridad
-                                </div>
-                                <div className="py-2 text-lg font-extrabold text-slate-800 bg-white">
-                                    {number(stockAnalysis?.stock_seguridad ?? 0)}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Columna 3: Productos / Categorías Ordenados de Mayor a Menor */}
-                    <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col justify-between">
-                        <div>
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                                <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                                    <Layers className="w-4 h-4 text-indigo-700" />
-                                    {form.agrupacion === 'producto' ? 'Productos' : 'Categorías'} Ordenados de Mayor a Menor
-                                </h2>
-                                <span className="text-[11px] text-slate-400">Haz clic en una tarjeta para filtrar</span>
-                            </div>
-
-                            {/* Selector de criterio (tabs estilo barra morada) */}
-                            <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-xl mb-4">
-                                {sortTabs.map((tab) => {
-                                    const active = form.orden_top === tab.id;
-                                    return (
-                                        <button
-                                            key={tab.id}
-                                            type="button"
-                                            onClick={() => navigateWith({ orden_top: tab.id })}
-                                            className={`flex-1 min-w-[90px] py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                                                active
-                                                    ? 'bg-[#3730a3] text-white shadow-sm'
-                                                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                                            }`}
-                                        >
-                                            {tab.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* Grilla de tarjetas con imagen + cantidad + % */}
-                            {topItems.length > 0 ? (
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-2.5">
-                                    {topItems.map((item) => {
-                                        const isSelected =
-                                            (form.agrupacion === 'producto' && String(form.variante_id) === String(item.variante_id)) ||
-                                            (form.agrupacion === 'categoria' && String(form.categoria_id) === String(item.categoria_id));
-                                        return (
-                                            <button
-                                                key={`${item.id}-${item.nombre}`}
-                                                type="button"
-                                                onClick={() => handleCardOrChartSelect(item)}
-                                                className={`group text-center rounded-xl border p-2.5 transition-all cursor-pointer flex flex-col items-center justify-between ${
-                                                    isSelected
-                                                        ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/30'
-                                                        : 'border-slate-200 bg-slate-50/40 hover:bg-white hover:border-blue-300 hover:shadow-sm'
-                                                }`}
-                                            >
-                                                <div className="w-16 h-16 flex items-center justify-center mb-2">
-                                                    {item.imagen ? (
-                                                        <img
-                                                            src={item.imagen}
-                                                            alt={item.nombre}
-                                                            className="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform"
-                                                        />
-                                                    ) : (
-                                                        <Package className="w-10 h-10 text-slate-300" />
-                                                    )}
-                                                </div>
-                                                <div>
-                                                    <div className="text-base font-extrabold text-slate-900 leading-tight">
-                                                        {number(item.valor)}
-                                                    </div>
-                                                    <div className="text-xs font-bold text-indigo-700 mt-0.5">
-                                                        {item.porcentaje.toFixed(1)}%
-                                                    </div>
-                                                    <div
-                                                        className="text-[11px] font-medium text-slate-600 mt-1 line-clamp-2 leading-tight"
-                                                        title={item.nombre}
-                                                    >
-                                                        {item.nombre}
-                                                    </div>
-                                                </div>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="py-16 text-center text-slate-400 text-sm">
-                                    No hay registros suficientes para el filtro seleccionado.
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </section>
-
-                {/* Fila 3: 3 Gráficos Interactivos (Comparativa + Valor Final + Treemap) */}
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    {/* Gráfico 1: Comparativa de Entradas, Salidas y Existencias */}
-                    <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
-                        <h3 className="text-sm font-bold text-slate-800 mb-2">
-                            Comparativa de Entradas, Salidas y Existencias
-                        </h3>
-                        <div className="h-80">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <ComposedChart data={comparativa} margin={{ top: 6, right: 14, left: 16, bottom: 16 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                    <XAxis
-                                        dataKey="nombre"
-                                        tick={{ fontSize: 10.5, fill: '#475569' }}
-                                        interval={0}
-                                        angle={-25}
-                                        textAnchor="end"
-                                        height={74}
-                                    />
-                                    <YAxis tick={{ fontSize: 11, fill: '#475569' }} width={40} />
-                                    <Tooltip
-                                        formatter={(val, name) => [number(val), name]}
-                                        labelFormatter={(_, payload) => payload?.[0]?.payload?.nombre_completo || ''}
-                                    />
-                                    <Legend verticalAlign="top" align="right" height={30} wrapperStyle={{ fontSize: 11 }} />
-                                    <Bar dataKey="entradas" name="Entradas" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
-                                    <Bar dataKey="salidas" name="Salidas" fill="#1e3a8a" radius={[4, 4, 0, 0]} />
-                                    <Line
-                                        type="monotone"
-                                        dataKey="existencias"
-                                        name="Existencias"
-                                        stroke="#4338ca"
-                                        strokeWidth={2.5}
-                                        dot={{ r: 3.5, fill: '#4338ca' }}
-                                    />
-                                </ComposedChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
-
-                    {/* Gráfico 2: Valor del Inventario Final */}
-                    <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col">
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                                <DollarSign className="w-4 h-4 text-emerald-600" />
-                                Valor del Inventario Final
-                            </h3>
-                            <div className="flex gap-2">
-                                <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 text-right">
-                                    <div className="text-[10px] font-semibold text-emerald-700 uppercase">Valor Total</div>
-                                    <div className="text-xs font-extrabold text-emerald-900">
-                                        {money(flowKpis?.existencias?.valor ?? 0)}
-                                    </div>
-                                </div>
-                                <div className="bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 text-right">
-                                    <div className="text-[10px] font-semibold text-blue-700 uppercase">Unidades</div>
-                                    <div className="text-xs font-extrabold text-blue-900">
-                                        {number(flowKpis?.existencias?.unidades ?? 0)}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="h-72 flex-1">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    layout="vertical"
-                                    data={comparativa.slice(0, 7)}
-                                    margin={{ top: 8, right: 20, left: 6, bottom: 5 }}
-                                >
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                    <XAxis
-                                        type="number"
-                                        tickCount={4}
-                                        tick={{ fontSize: 10.5, fill: '#475569' }}
-                                        tickFormatter={(v) => (v >= 1000 ? `S/${(v / 1000).toFixed(0)}k` : `S/${v}`)}
-                                    />
-                                    <YAxis
-                                        type="category"
-                                        dataKey="nombre"
-                                        width={125}
-                                        tick={{ fontSize: 10.5, fill: '#334155' }}
-                                    />
-                                    <Tooltip
-                                        formatter={(val) => [money(val), 'Valor final']}
-                                        labelFormatter={(_, payload) => payload?.[0]?.payload?.nombre_completo || ''}
-                                    />
-                                    <Bar dataKey="valor_final" name="Valor Final" radius={[0, 6, 6, 0]}>
-                                        {comparativa.slice(0, 7).map((entry, idx) => (
-                                            <Cell
-                                                key={entry.id || idx}
-                                                fill={TREEMAP_COLORS[idx % TREEMAP_COLORS.length]}
-                                                style={{ cursor: 'pointer' }}
-                                                onClick={() => handleCardOrChartSelect(entry)}
-                                            />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
-
-                    {/* Gráfico 3: Composición del Inventario (Treemap) */}
-                    <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col">
-                        <h3 className="text-sm font-bold text-slate-800 mb-3">Composición del Inventario</h3>
-                        <div className="h-72 flex-1">
-                            {treemapData.length > 0 ? (
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <Treemap
-                                        data={treemapData}
-                                        dataKey="size"
-                                        stroke="#fff"
-                                        content={<TreemapNode onSelectNode={handleCardOrChartSelect} />}
-                                    >
-                                        <Tooltip
-                                            formatter={(_, __, item) => [
-                                                `${number(item?.payload?.existencias)} u. · ${money(item?.payload?.valor_final)}`,
-                                                item?.payload?.nombre_completo || item?.payload?.name,
-                                            ]}
-                                        />
-                                    </Treemap>
-                                </ResponsiveContainer>
-                            ) : (
-                                <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-                                    Sin existencias para graficar
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </section>
-
-                {/* Fila 4: Tabla Operativa del Catálogo */}
-                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap justify-between items-center gap-3">
-                        <h2 className="text-base font-bold text-slate-800">
-                            Detalle Operativo del Catálogo{' '}
-                            <span className="text-slate-400 font-normal text-sm ml-1">
-                                ({number(productos.total)} variantes)
-                            </span>
-                        </h2>
-                        <button
-                            type="button"
-                            onClick={() => openAdjustModal(null)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#1e3a8a] hover:bg-blue-900 text-white px-3.5 py-2 rounded-lg cursor-pointer"
-                        >
-                            <Plus className="w-4 h-4" /> Registrar Movimiento
-                        </button>
-                    </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs uppercase tracking-wider">
-                                    <th className="px-5 py-3 font-semibold">Producto</th>
-                                    <th className="px-4 py-3 font-semibold">SKU</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Stock / Disp.</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Mínimo</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Costo</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Precio Venta</th>
-                                    <th className="px-4 py-3 font-semibold text-right">Vendidos</th>
-                                    <th className="px-5 py-3 font-semibold text-right">Acción</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 text-sm">
-                                {productos.data.map((p) => {
-                                    const disp = Math.max(0, Number(p.stock) - Number(p.reservado || 0));
-                                    return (
-                                        <tr key={p.id} className="hover:bg-slate-50/80 transition-colors group">
-                                            <td className="px-5 py-3.5">
-                                                <div className="flex items-center gap-3">
-                                                    {p.imagen ? (
-                                                        <img
-                                                            src={p.imagen}
-                                                            alt={p.producto_nombre}
-                                                            className="w-9 h-9 rounded-lg object-contain border border-slate-200 bg-white p-0.5 shrink-0"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
-                                                            <Package className="w-4 h-4" />
-                                                        </div>
-                                                    )}
-                                                    <div>
-                                                        <Link
-                                                            href={`/admin/products/${p.producto_id}`}
-                                                            className="text-blue-700 font-semibold hover:text-blue-900 inline-flex items-center gap-1"
-                                                        >
-                                                            {p.producto_nombre}
-                                                            <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                        </Link>
-                                                        <div className="text-xs text-slate-400">
-                                                            {p.categoria || 'Sin categoría'} · {p.marca || 'Sin marca'}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3.5 text-slate-600 font-mono text-xs">{p.sku}</td>
-                                            <td className="px-4 py-3.5 text-right">
-                                                <span
-                                                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                                                        disp <= p.stock_minimo
-                                                            ? 'bg-rose-100 text-rose-700'
-                                                            : 'bg-emerald-100 text-emerald-700'
-                                                    }`}
-                                                >
-                                                    {number(p.stock)}
-                                                </span>
-                                                {Number(p.reservado || 0) > 0 && (
-                                                    <div className="text-[11px] text-amber-600 mt-0.5">
-                                                        {number(disp)} disp. ({number(p.reservado)} res.)
-                                                    </div>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-right text-slate-500">{number(p.stock_minimo)}</td>
-                                            <td className="px-4 py-3.5 text-right font-medium text-slate-700">{money(p.precio_compra)}</td>
-                                            <td className="px-4 py-3.5 text-right font-semibold text-slate-900">{money(p.precio)}</td>
-                                            <td className="px-4 py-3.5 text-right text-slate-600">{number(p.unidades_vendidas)}</td>
-                                            <td className="px-5 py-3.5 text-right">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openAdjustModal(p)}
-                                                    className="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg cursor-pointer"
-                                                >
-                                                    Ajustar
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                                {!productos.data.length && (
-                                    <tr>
-                                        <td colSpan="8" className="px-6 py-12 text-center text-slate-500">
-                                            <Package className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                                            <p className="font-semibold">No se encontraron productos</p>
-                                            <p className="text-xs">Prueba limpiando o ajustando los filtros activos.</p>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {productos.links && productos.links.length > 3 && (
-                        <div className="px-6 py-4 border-t border-slate-200 flex justify-center">
-                            <nav className="inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-                                {productos.links.map((link, i) =>
-                                    link.url ? (
-                                        <Link
-                                            key={i}
-                                            href={link.url}
-                                            preserveScroll
-                                            className={`relative inline-flex items-center px-3.5 py-2 border text-xs font-semibold ${
-                                                link.active
-                                                    ? 'z-10 bg-blue-50 border-blue-600 text-blue-700'
-                                                    : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
-                                            } ${i === 0 ? 'rounded-l-md' : ''} ${i === productos.links.length - 1 ? 'rounded-r-md' : ''}`}
-                                        >
-                                            <span dangerouslySetInnerHTML={{ __html: link.label }} />
-                                        </Link>
-                                    ) : (
-                                        <span
-                                            key={i}
-                                            className={`relative inline-flex items-center px-3.5 py-2 border border-slate-300 bg-white text-xs font-medium text-slate-300 ${
-                                                i === 0 ? 'rounded-l-md' : ''
-                                            } ${i === productos.links.length - 1 ? 'rounded-r-md' : ''}`}
-                                        >
-                                            <span dangerouslySetInnerHTML={{ __html: link.label }} />
-                                        </span>
-                                    )
-                                )}
-                            </nav>
-                        </div>
-                    )}
-                </section>
-            </main>
-
-            {/* Modal de Ajuste Rápido de Kardex */}
-            {adjustModal.open && (
-                <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-bold text-slate-900">Registrar Movimiento en Kardex</h3>
-                            <button
-                                type="button"
-                                onClick={() => setAdjustModal((prev) => ({ ...prev, open: false }))}
-                                className="text-slate-400 hover:text-slate-600 cursor-pointer"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-                        <form onSubmit={submitQuickAdjust} className="space-y-4">
-                            {adjustModal.label ? (
-                                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-800">
-                                    {adjustModal.label}
-                                </div>
-                            ) : (
-                                <RemoteSelect
-                                    label="Producto / SKU *"
-                                    labelClassName="text-xs font-semibold text-slate-600 block mb-1"
-                                    endpoint="/admin/selectores/variantes"
-                                    value={adjustModal.variante_id}
-                                    onChange={(value) => setAdjustModal((prev) => ({ ...prev, variante_id: value }))}
-                                    getLabel={(row) => `${row.nombre} · ${row.sku}`}
-                                />
-                            )}
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="text-xs font-semibold text-slate-600 block mb-1">Tipo</label>
-                                    <select
-                                        value={adjustModal.tipo}
-                                        onChange={(e) => setAdjustModal((prev) => ({ ...prev, tipo: e.target.value }))}
-                                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                                    >
-                                        <option value="entrada">Entrada (+)</option>
-                                        <option value="salida">Salida (-)</option>
-                                        <option value="ajuste">Ajuste</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold text-slate-600 block mb-1">Cantidad</label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        required
-                                        value={adjustModal.cantidad}
-                                        onChange={(e) => setAdjustModal((prev) => ({ ...prev, cantidad: e.target.value }))}
-                                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                                    />
-                                </div>
-                            </div>
-
-                            {adjustModal.tipo === 'ajuste' && (
-                                <div>
-                                    <label className="text-xs font-semibold text-slate-600 block mb-1">Operación de ajuste</label>
-                                    <select
-                                        value={adjustModal.operacion_ajuste}
-                                        onChange={(e) => setAdjustModal((prev) => ({ ...prev, operacion_ajuste: e.target.value }))}
-                                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                                    >
-                                        <option value="suma">Sumar al inventario (+)</option>
-                                        <option value="resta">Restar al inventario (-)</option>
-                                    </select>
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="text-xs font-semibold text-slate-600 block mb-1">Motivo *</label>
-                                <input
-                                    type="text"
-                                    required
-                                    maxLength={255}
-                                    placeholder="Ej: Reposición de mercadería / Conteo físico"
-                                    value={adjustModal.motivo}
-                                    onChange={(e) => setAdjustModal((prev) => ({ ...prev, motivo: e.target.value }))}
-                                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
-                                    onClick={() => setAdjustModal((prev) => ({ ...prev, open: false }))}
-                                    className="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                                    className={viewMode === 'list' ? 'is-active' : ''}
+                                    onClick={() => changeViewMode('list')}
+                                    aria-label="Vista en tabla"
+                                    title="Lista"
                                 >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={adjustModal.submitting || !adjustModal.variante_id}
-                                    className="px-4 py-2 text-sm font-semibold text-white bg-[#1e3a8a] hover:bg-blue-900 disabled:opacity-50 rounded-lg cursor-pointer"
-                                >
-                                    {adjustModal.submitting ? 'Guardando...' : 'Guardar en Kardex'}
+                                    <List size={15} />
                                 </button>
                             </div>
                         </form>
+
+                        <InventoryCards
+                            productos={productos}
+                            viewMode={viewMode}
+                            form={form}
+                            navigateWith={navigateWith}
+                            openAdjustModal={openAdjustModal}
+                            number={number}
+                            money={money}
+                            canViewProducts={canViewProducts}
+                            inventoryImageUrl={inventoryImageUrl}
+                        />
+                    </>
+                ) : (
+                    /* =====================================================================
+                       SECTION 2: EXECUTIVE BI ANÁLISIS (Corporate Blue #004797)
+                       ===================================================================== */
+                    <div className="bi-board">
+                        {/* TIER 1: Blue Title Block + 5 Underlined Flow Metrics */}
+                        <section className="bi-top-strip" aria-label="Resumen ejecutivo del periodo">
+                            <div className="bi-brand-banner">
+                                <h2>
+                                    Panel de Control de Inventario ·{' '}
+                                    {flowKpis?.periodo_label || 'Periodo actual'}
+                                </h2>
+
+                                <div className="bi-period-select-wrap">
+                                    <select
+                                        aria-label="Periodo de análisis"
+                                        value={form.periodo}
+                                        onChange={(e) => navigateWith({ periodo: e.target.value })}
+                                        className="bi-period-select"
+                                    >
+                                        {periodOptions.map((opt) => (
+                                            <option key={opt.id} value={opt.id}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <span className="bi-period-chevron">
+                                        <ChevronDown size={13} />
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="bi-kpis-row">
+                                {biKpis.map((kpi) => (
+                                    <div key={kpi.label} className="bi-kpi-col">
+                                        <span className="bi-kpi-label">{kpi.label}</span>
+                                        <strong className="bi-kpi-units">{kpi.unitsText}</strong>
+                                        <span className="bi-kpi-money">{kpi.moneyText}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+
+                        {/* TIER 2: Slicer | Análisis de Stock | Productos Ordenados */}
+                        <div className="bi-middle-grid">
+                            {/* Left Slicer */}
+                            <aside className="bi-panel" aria-label="Selector rápido">
+                                <div className="bi-slicer-head">
+                                    <span className="bi-slicer-title">
+                                        {form.agrupacion === 'producto' ? 'Productos' : 'Categorías'}
+                                    </span>
+                                    <div className="bi-slicer-tools">
+                                        <button
+                                            type="button"
+                                            className={`bi-tool-btn ${form.agrupacion === 'categoria' ? 'is-active' : ''}`}
+                                            title={
+                                                form.agrupacion === 'producto'
+                                                    ? 'Cambiar a Categorías'
+                                                    : 'Cambiar a Productos'
+                                            }
+                                            onClick={() =>
+                                                navigateWith({
+                                                    agrupacion:
+                                                        form.agrupacion === 'producto'
+                                                            ? 'categoria'
+                                                            : 'producto',
+                                                    variante_id: '',
+                                                })
+                                            }
+                                        >
+                                            <SlidersHorizontal size={13} />
+                                        </button>
+                                        {(form.categoria_id || form.variante_id || form.marca_id || form.q) && (
+                                            <button
+                                                type="button"
+                                                className="bi-tool-btn is-active"
+                                                title="Limpiar selección"
+                                                onClick={() =>
+                                                    navigateWith({
+                                                        categoria_id: '',
+                                                        variante_id: '',
+                                                        marca_id: '',
+                                                        q: '',
+                                                    })
+                                                }
+                                            >
+                                                <RefreshCcw size={12.5} />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="bi-slicer-list">
+                                    {form.agrupacion === 'producto'
+                                        ? slicerProducts.map((item) => {
+                                              const hasSel = Boolean(form.variante_id);
+                                              const active = String(form.variante_id) === String(item.id);
+                                              return (
+                                                  <button
+                                                      key={item.id}
+                                                      type="button"
+                                                      onClick={() =>
+                                                          navigateWith({
+                                                              variante_id: active ? '' : String(item.id),
+                                                          })
+                                                      }
+                                                      title={`${item.nombre} (${item.sku})`}
+                                                      className={`bi-slicer-pill ${
+                                                          active
+                                                              ? 'is-active'
+                                                              : hasSel
+                                                                ? 'is-dimmed'
+                                                                : ''
+                                                      }`}
+                                                  >
+                                                      <span>{item.nombre}</span>
+                                                      <small>{number(item.stock)}</small>
+                                                  </button>
+                                              );
+                                          })
+                                        : slicerCategories.map((cat) => {
+                                              const hasSel = Boolean(form.categoria_id);
+                                              const active = String(form.categoria_id) === String(cat.id);
+                                              return (
+                                                  <button
+                                                      key={cat.id}
+                                                      type="button"
+                                                      onClick={() =>
+                                                          navigateWith({
+                                                              categoria_id: active ? '' : String(cat.id),
+                                                              variante_id: '',
+                                                              agrupacion: active ? 'categoria' : 'producto',
+                                                          })
+                                                      }
+                                                      title={cat.nombre}
+                                                      className={`bi-slicer-pill ${
+                                                          active
+                                                              ? 'is-active'
+                                                              : hasSel
+                                                                ? 'is-dimmed'
+                                                                : ''
+                                                      }`}
+                                                  >
+                                                      <span>{cat.nombre}</span>
+                                                      <small>{number(cat.stock)}</small>
+                                                  </button>
+                                              );
+                                          })}
+                                </div>
+                            </aside>
+
+                            {/* Center: Análisis de Stock de Inventario */}
+                            <section className="bi-panel" aria-label="Análisis de Stock de Inventario">
+                                <div className="bi-section-head">
+                                    <h3 className="bi-section-title">
+                                        <GaugeIcon size={17} />
+                                        <span>Análisis de Stock de Inventario</span>
+                                    </h3>
+
+                                    <div className="mac-select-wrap" style={{ minWidth: 128 }}>
+                                        <select
+                                            value={form.marca_id}
+                                            onChange={(e) =>
+                                                navigateWith({
+                                                    marca_id: e.target.value,
+                                                    variante_id: '',
+                                                })
+                                            }
+                                            className="mac-select"
+                                            style={{ height: 28, fontSize: 11.5 }}
+                                            aria-label="Filtrar por marca"
+                                        >
+                                            <option value="">Todas las marcas</option>
+                                            {marcas.map((m) => (
+                                                <option key={m.id} value={m.id}>
+                                                    {m.nombre}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <span className="mac-select-chevron">
+                                            <ChevronDown size={12} />
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="bi-stat-pair">
+                                    <div className="bi-split-metric">
+                                        <div className="bi-navy-tag">Cantidad de Productos</div>
+                                        <div className="bi-framed-val">
+                                            {number(stockAnalysis?.cantidad ?? 0)}
+                                        </div>
+                                    </div>
+                                    <div className="bi-split-metric">
+                                        <div className="bi-navy-tag">Duración de Inventario (días)</div>
+                                        <div className="bi-framed-val">
+                                            {stockAnalysis?.duracion_dias !== null &&
+                                            stockAnalysis?.duracion_dias !== undefined
+                                                ? number(stockAnalysis.duracion_dias)
+                                                : '—'}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bi-inspector-body">
+                                    <div className="bi-product-preview">
+                                        <div className="bi-preview-frame">
+                                            {previewImage ? (
+                                                <img
+                                                    {...productImageProps(
+                                                        inventoryImageUrl(previewImage),
+                                                        240,
+                                                        '88px'
+                                                    )}
+                                                    alt={stockAnalysis?.titulo || ''}
+                                                    loading="lazy"
+                                                    onError={imageFallback}
+                                                />
+                                            ) : (
+                                                <Package size={30} />
+                                            )}
+                                        </div>
+                                        <span className="bi-preview-caption" title={stockAnalysis?.titulo}>
+                                            {stockAnalysis?.titulo || 'Catálogo general'}
+                                        </span>
+                                    </div>
+
+                                    <div className="bi-inspector-right">
+                                        <div className="bi-status-banner">
+                                            <div className={`bi-status-check ${healthBanner.cls}`}>
+                                                <HealthIcon size={20} strokeWidth={2.5} />
+                                            </div>
+                                            <div className="bi-status-text">{healthBanner.label}</div>
+                                        </div>
+
+                                        <div className="bi-thresholds-grid">
+                                            <div className="bi-threshold-box">
+                                                <span className="bi-threshold-cap">Stock Máximo</span>
+                                                <strong className="bi-threshold-num">
+                                                    {number(stockAnalysis?.stock_maximo ?? 0)}
+                                                </strong>
+                                            </div>
+                                            <div className="bi-threshold-box">
+                                                <span className="bi-threshold-cap">Stock Mínimo</span>
+                                                <strong className="bi-threshold-num">
+                                                    {number(stockAnalysis?.stock_minimo ?? 0)}
+                                                </strong>
+                                            </div>
+                                            <div className="bi-threshold-box">
+                                                <span className="bi-threshold-cap">Stock Seguridad</span>
+                                                <strong className="bi-threshold-num">
+                                                    {number(stockAnalysis?.stock_seguridad ?? 0)}
+                                                </strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Right: Cantidad de Productos Ordenados de Mayor a Menor */}
+                            <section className="bi-panel" aria-label="Ranking visual de mayor a menor">
+                                <div className="bi-section-head">
+                                    <h3 className="bi-section-title">
+                                        <Layers size={17} />
+                                        <span>
+                                            Cantidad de{' '}
+                                            {form.agrupacion === 'producto' ? 'Productos' : 'Categorías'}{' '}
+                                            Ordenados de Mayor a Menor
+                                        </span>
+                                    </h3>
+                                </div>
+
+                                <div className="bi-rank-tabs" role="tablist" aria-label="Criterio de orden">
+                                    {rankTabs.map((tab) => (
+                                        <button
+                                            key={tab.id}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={form.orden_top === tab.id}
+                                            className={`bi-rank-tab ${form.orden_top === tab.id ? 'is-active' : ''}`}
+                                            onClick={() => navigateWith({ orden_top: tab.id })}
+                                        >
+                                            {tab.label}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                {topItems.length > 0 ? (
+                                    <div className="bi-showcase-strip">
+                                        {topItems.map((item) => {
+                                            const isSelected =
+                                                (form.agrupacion === 'producto' &&
+                                                    String(form.variante_id) === String(item.variante_id)) ||
+                                                (form.agrupacion === 'categoria' &&
+                                                    String(form.categoria_id) === String(item.categoria_id));
+                                            return (
+                                                <button
+                                                    key={`${item.id}-${item.nombre}`}
+                                                    type="button"
+                                                    onClick={() => handleCardOrChartSelect(item)}
+                                                    title={`${item.nombre} (${number(item.valor)} u. · ${Number(item.porcentaje ?? 0).toFixed(2)}%)`}
+                                                    className={`bi-showcase-item ${isSelected ? 'is-selected' : ''}`}
+                                                >
+                                                    <div className="bi-showcase-thumb">
+                                                        {item.imagen ? (
+                                                            <img
+                                                                {...productImageProps(
+                                                                    inventoryImageUrl(item.imagen),
+                                                                    180,
+                                                                    '56px'
+                                                                )}
+                                                                alt=""
+                                                                loading="lazy"
+                                                                onError={imageFallback}
+                                                            />
+                                                        ) : (
+                                                            <Package size={24} />
+                                                        )}
+                                                    </div>
+                                                    <strong className="bi-showcase-val">
+                                                        {number(item.valor)}
+                                                    </strong>
+                                                    <span className="bi-showcase-pct">
+                                                        {Number(item.porcentaje ?? 0).toFixed(2)}%
+                                                    </span>
+                                                    <span className="bi-showcase-name">{item.nombre}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="inventory-chart-empty" style={{ minHeight: 160 }}>
+                                        Sin registros para este criterio.
+                                    </div>
+                                )}
+                            </section>
+                        </div>
+
+                        {/* TIER 3: 3 Bottom Visual BI Charts */}
+                        <div className="bi-bottom-grid">
+                            {/* Chart 1: Comparativa de Entradas y Salidas */}
+                            <section className="bi-panel">
+                                <div className="bi-section-head">
+                                    <h3 className="bi-section-title">
+                                        <BarChart3 size={17} />
+                                        <span>
+                                            Comparativa de Entradas y Salidas de{' '}
+                                            {form.agrupacion === 'producto' ? 'Productos' : 'Categorías'}
+                                        </span>
+                                    </h3>
+                                </div>
+                                <div style={{ height: 248 }}>
+                                    {comparativa.length ? (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <ComposedChart
+                                                data={comparativa.slice(0, 7)}
+                                                margin={{ top: 22, right: 10, left: -14, bottom: 2 }}
+                                            >
+                                                <CartesianGrid stroke="#edf2f7" vertical={false} />
+                                                <XAxis
+                                                    dataKey="nombre"
+                                                    tick={{ fontSize: 10.5, fill: '#475569' }}
+                                                    interval={0}
+                                                    tickFormatter={(v) =>
+                                                        String(v).length > 11 ? `${String(v).slice(0, 10)}…` : v
+                                                    }
+                                                    height={30}
+                                                />
+                                                <YAxis tick={{ fontSize: 10.5, fill: '#64748b' }} width={36} />
+                                                <Tooltip
+                                                    contentStyle={tooltipStyle}
+                                                    formatter={(val, name) => [number(val), name]}
+                                                    labelFormatter={(_, payload) =>
+                                                        payload?.[0]?.payload?.nombre_completo || ''
+                                                    }
+                                                />
+                                                <Legend
+                                                    verticalAlign="top"
+                                                    align="center"
+                                                    height={26}
+                                                    wrapperStyle={{ fontSize: 11, top: 0 }}
+                                                />
+                                                <Bar
+                                                    dataKey="entradas"
+                                                    name="Suma de Entradas (Inv.)"
+                                                    fill="#cbd5e1"
+                                                    radius={[4, 4, 0, 0]}
+                                                />
+                                                <Bar
+                                                    dataKey="salidas"
+                                                    name="Suma de Salidas (Inv.)"
+                                                    fill="#002d62"
+                                                    radius={[4, 4, 0, 0]}
+                                                />
+                                                <Line
+                                                    type="monotone"
+                                                    dataKey="existencias"
+                                                    name="Suma de Existencia"
+                                                    stroke="#475569"
+                                                    strokeWidth={2}
+                                                    dot={{ r: 3.5, fill: '#004797', stroke: '#ffffff', strokeWidth: 1.5 }}
+                                                    label={<ExistenceBadgeLabel />}
+                                                />
+                                            </ComposedChart>
+                                        </ResponsiveContainer>
+                                    ) : (
+                                        <div className="inventory-chart-empty">Sin datos en este filtro.</div>
+                                    )}
+                                </div>
+                            </section>
+
+                            {/* Chart 2: Valor del Inventario Final */}
+                            <section className="bi-panel">
+                                <div className="bi-section-head" style={{ flexWrap: 'wrap' }}>
+                                    <h3 className="bi-section-title">
+                                        <DollarSign size={17} />
+                                        <span>Valor del Inventario Final</span>
+                                    </h3>
+
+                                    <div className="bi-valuation-callouts">
+                                        <span className="bi-callout-chip" title="Valorización total">
+                                            <span className="bi-callout-icon">
+                                                <DollarSign size={13} />
+                                            </span>
+                                            {money(flowKpis?.existencias?.valor ?? 0)}
+                                        </span>
+                                        <span className="bi-callout-chip" title="Existencias totales">
+                                            <span className="bi-callout-icon bi-callout-icon--blue">
+                                                <ClipboardList size={13} />
+                                            </span>
+                                            {number(flowKpis?.existencias?.unidades ?? 0)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div style={{ height: 248 }}>
+                                    {comparativa.length ? (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart
+                                                layout="vertical"
+                                                data={comparativa.slice(0, 7)}
+                                                margin={{ top: 4, right: 54, left: 2, bottom: 4 }}
+                                            >
+                                                <CartesianGrid stroke="#edf2f7" horizontal={false} />
+                                                <XAxis type="number" hide />
+                                                <YAxis
+                                                    type="category"
+                                                    dataKey="nombre"
+                                                    width={96}
+                                                    tick={{ fontSize: 10.5, fill: '#334155' }}
+                                                    tickFormatter={(v) =>
+                                                        String(v).length > 14 ? `${String(v).slice(0, 13)}…` : v
+                                                    }
+                                                />
+                                                <Tooltip
+                                                    contentStyle={tooltipStyle}
+                                                    formatter={(val) => [money(val), 'Valor Final']}
+                                                    labelFormatter={(_, payload) =>
+                                                        payload?.[0]?.payload?.nombre_completo || ''
+                                                    }
+                                                />
+                                                <Bar
+                                                    dataKey="valor_final"
+                                                    name="Valor Final"
+                                                    radius={[0, 4, 4, 0]}
+                                                    barSize={16}
+                                                >
+                                                    {comparativa.slice(0, 7).map((entry, idx) => (
+                                                        <Cell
+                                                            key={entry.id || idx}
+                                                            fill={idx % 2 === 0 ? '#002d62' : '#004797'}
+                                                            style={{ cursor: 'pointer' }}
+                                                            onClick={() => handleCardOrChartSelect(entry)}
+                                                        />
+                                                    ))}
+                                                    <LabelList
+                                                        dataKey="valor_final"
+                                                        position="right"
+                                                        formatter={(v) =>
+                                                            Number(v || 0).toLocaleString('es-PE', {
+                                                                maximumFractionDigits: 0,
+                                                            })
+                                                        }
+                                                        style={{
+                                                            fill: '#334155',
+                                                            fontSize: 10.5,
+                                                            fontWeight: 700,
+                                                        }}
+                                                    />
+                                                </Bar>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    ) : (
+                                        <div className="inventory-chart-empty">Sin datos en este filtro.</div>
+                                    )}
+                                </div>
+                            </section>
+
+                            {/* Chart 3: Composición del Inventario */}
+                            <section className="bi-panel">
+                                <div className="bi-section-head">
+                                    <h3 className="bi-section-title">
+                                        <Boxes size={17} />
+                                        <span>Composición del Inventario</span>
+                                    </h3>
+                                </div>
+
+                                <div style={{ height: 248 }}>
+                                    {treemapData.length > 0 ? (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <Treemap
+                                                data={treemapData}
+                                                dataKey="size"
+                                                stroke="#ffffff"
+                                                content={<TreemapNode onSelectNode={handleCardOrChartSelect} />}
+                                            >
+                                                <Tooltip
+                                                    contentStyle={tooltipStyle}
+                                                    formatter={(_, __, item) => [
+                                                        `${number(item?.payload?.existencias)} u. · ${money(item?.payload?.valor_final)}`,
+                                                        item?.payload?.nombre_completo || item?.payload?.name,
+                                                    ]}
+                                                />
+                                            </Treemap>
+                                        </ResponsiveContainer>
+                                    ) : (
+                                        <div className="inventory-chart-empty">Sin existencias para graficar.</div>
+                                    )}
+                                </div>
+                            </section>
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
+
+            {/* Quick Kardex Adjust Modal */}
+            {adjustModal.open &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="mac-modal-backdrop"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget) {
+                                closeAdjustModal();
+                            }
+                        }}
+                    >
+                        <div
+                            ref={modalRef}
+                            className="mac-quicklook"
+                            style={{ maxWidth: 460, overflow: 'visible' }}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Registrar movimiento en Kardex"
+                        >
+                            <header className="mac-quicklook-bar">
+                                <span className="mac-quicklook-title">Registrar movimiento</span>
+                                <button
+                                    type="button"
+                                    className="mac-icon-action"
+                                    onClick={closeAdjustModal}
+                                    aria-label="Cerrar"
+                                >
+                                    <X size={15} />
+                                </button>
+                            </header>
+
+                            <form
+                                onSubmit={submitQuickAdjust}
+                                style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}
+                            >
+                                {adjustError && (
+                                    <div className="inventory-form-error" role="alert">
+                                        {adjustError}
+                                    </div>
+                                )}
+                                {adjustModal.label ? (
+                                    <div className="mac-kv">
+                                        <span className="mac-kv-label">Producto</span>
+                                        <span className="mac-kv-value" style={{ whiteSpace: 'normal' }}>
+                                            {adjustModal.label}
+                                        </span>
+                                        {adjustModal.disponible !== null &&
+                                            adjustModal.disponible !== undefined && (
+                                                <span className="inventory-helper">
+                                                    Disponible actual: {number(adjustModal.disponible)} u.
+                                                </span>
+                                            )}
+                                    </div>
+                                ) : (
+                                    <RemoteSelect
+                                        label="Producto / SKU *"
+                                        labelClassName="mac-label"
+                                        endpoint="/admin/selectores/variantes"
+                                        value={adjustModal.variante_id}
+                                        onChange={(value) =>
+                                            setAdjustModal((prev) => ({ ...prev, variante_id: value }))
+                                        }
+                                        getLabel={(row) => `${row.nombre} · ${row.sku}`}
+                                    />
+                                )}
+
+                                <div className="mac-form-grid">
+                                    <div className="mac-field">
+                                        <span className="mac-label">Operación</span>
+                                        <div className="mac-select-wrap" style={{ width: '100%' }}>
+                                            <select
+                                                value={adjustModal.tipo}
+                                                onChange={(e) =>
+                                                    setAdjustModal((prev) => ({
+                                                        ...prev,
+                                                        tipo: e.target.value,
+                                                    }))
+                                                }
+                                                className="mac-select"
+                                            >
+                                                <option value="entrada">Entrada (+)</option>
+                                                <option value="salida">Salida (−)</option>
+                                                <option value="ajuste">Ajuste</option>
+                                            </select>
+                                            <span className="mac-select-chevron">
+                                                <ChevronDown size={13.5} />
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <label className="mac-field">
+                                        <span className="mac-label">Cantidad *</span>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            required
+                                            value={adjustModal.cantidad}
+                                            onChange={(e) =>
+                                                setAdjustModal((prev) => ({
+                                                    ...prev,
+                                                    cantidad: e.target.value,
+                                                }))
+                                            }
+                                            className="mac-input"
+                                        />
+                                    </label>
+                                </div>
+
+                                {adjustModal.tipo === 'ajuste' && (
+                                    <div className="mac-field">
+                                        <span className="mac-label">Sentido</span>
+                                        <div className="mac-seg-bar">
+                                            <button
+                                                type="button"
+                                                className={`mac-seg-item ${adjustModal.operacion_ajuste === 'suma' ? 'is-active' : ''}`}
+                                                onClick={() =>
+                                                    setAdjustModal((prev) => ({
+                                                        ...prev,
+                                                        operacion_ajuste: 'suma',
+                                                    }))
+                                                }
+                                            >
+                                                Sumar (+)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`mac-seg-item ${adjustModal.operacion_ajuste === 'resta' ? 'is-active' : ''}`}
+                                                onClick={() =>
+                                                    setAdjustModal((prev) => ({
+                                                        ...prev,
+                                                        operacion_ajuste: 'resta',
+                                                    }))
+                                                }
+                                            >
+                                                Restar (−)
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <label className="mac-field">
+                                    <span className="mac-label">Motivo *</span>
+                                    <input
+                                        type="text"
+                                        required
+                                        maxLength={255}
+                                        placeholder="Ej. Reposición / Conteo físico"
+                                        value={adjustModal.motivo}
+                                        onChange={(e) =>
+                                            setAdjustModal((prev) => ({
+                                                ...prev,
+                                                motivo: e.target.value,
+                                            }))
+                                        }
+                                        className="mac-input"
+                                    />
+                                </label>
+
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                                    <button type="button" className="mac-btn" onClick={closeAdjustModal}>
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={adjustModal.submitting || !adjustModal.variante_id}
+                                        className="mac-btn mac-btn--primary"
+                                    >
+                                        {adjustModal.submitting ? 'Guardando…' : 'Guardar'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>,
+                    document.body
+                )}
         </AdminLayout>
     );
 }

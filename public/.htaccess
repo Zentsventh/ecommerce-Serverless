@@ -20,3 +20,10 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^(.*)$ /index.php [L,QSA]
 </IfModule>
+<IfModule mod_headers.c>
+    # Only immutable, versioned uploads receive a long cache lifetime.
+    <FilesMatch "-[a-f0-9]{24}-v1-(320|640|960|1600|banner)\.webp$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>

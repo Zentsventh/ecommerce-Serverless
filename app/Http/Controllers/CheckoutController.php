@@ -42,6 +42,7 @@ class CheckoutController extends Controller
         }
 
         $loyaltyPoints = auth()->check() ? auth()->user()->loyalty_points : 0;
+        \App\Services\Analytics\StorefrontMetrics::record('checkout_start');
 
         return Inertia::render('Checkout', [
             'cart' => array_values($cart),
@@ -51,6 +52,13 @@ class CheckoutController extends Controller
             'googleMapsKey' => config('services.google.maps_key'),
             'savedAddress' => auth()->check() ? auth()->user()->direcciones()->orderByDesc('principal')->orderByDesc('id')->first()?->only(['direccion', 'referencia', 'distrito', 'codigo_postal']) : null,
         ]);
+    }
+
+    public function recordStep(Request $request): JsonResponse
+    {
+        $event = $request->validate(['event' => 'required|in:checkout_review,checkout_payment'])['event'];
+        if (session('cart', [])) \App\Services\Analytics\StorefrontMetrics::record($event);
+        return response()->json(['ok' => true]);
     }
 
     public function applyCoupon(Request $request): JsonResponse

@@ -30,11 +30,14 @@ class OrderController extends Controller
 
         return Inertia::render('Admin/Pedidos/Index', [
             'pedidos' => $pedidos,
+            'statusCounts' => $this->orderQueryService->getStatusCounts($request->all()),
             'filtros' => [
                 'search' => $request->search,
+                'estado' => $request->estado,
                 'date_start' => $request->date_start,
                 'date_end' => $request->date_end,
                 'sort' => $request->input('sort', 'desc'),
+                'per_page' => $request->input('per_page', '20'),
             ],
         ]);
     }
@@ -94,8 +97,18 @@ class OrderController extends Controller
         return back()->with('success', 'Devolución de dinero confirmada con evidencia.');
     }
 
-    public function export()
+    public function export(Request $request)
     {
-        return $this->exportOrderService->exportDownload();
+        $filters = $request->validate([
+            'scope' => 'nullable|in:resultados,todo',
+            'search' => 'nullable|string|max:200',
+            'estado' => 'nullable|in:pendiente,pagado,procesando,enviado,completado,cancelado',
+            'date_start' => 'nullable|date_format:Y-m-d',
+            'date_end' => 'nullable|date_format:Y-m-d|after_or_equal:date_start',
+        ]);
+
+        return $this->exportOrderService->exportDownload(
+            ($filters['scope'] ?? 'todo') === 'resultados' ? $filters : []
+        );
     }
 }

@@ -1,56 +1,109 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Head, useForm, router, usePage, Link } from '@inertiajs/react';
-import { Lock, FileText, Search, Package, ShoppingCart, Trash2, User, Receipt, DollarSign, Printer, Settings } from 'lucide-react';
+import { productImageProps } from '../../../utils/productImages';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import axios from 'axios';
+import useDialog from '../../../Components/Admin/useDialog';
+import { createPortal } from 'react-dom';
+import { Head, router, usePage, Link } from '@inertiajs/react';
+import {
+    ChevronDown,
+    Clock,
+    DollarSign,
+    FileText,
+    Package,
+    PauseCircle,
+    Plus,
+    Receipt,
+    Search,
+    ShoppingCart,
+    Trash2,
+    User,
+    X,
+} from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
-import '../../../../css/admin/admin.css';
 import { useConfirm } from '@/Contexts/ConfirmContext';
 import Swal from 'sweetalert2';
+import useDocumentLookup, { fullLastName } from '../../../Hooks/useDocumentLookup';
+import DocumentSearchButton from '../../../Components/DocumentSearchButton';
 
+const fmt = (value) =>
+    Number(value || 0).toLocaleString('es-PE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 
-export default function PosIndex({ productos, metodosPago, categorias = [], ventasHoy, ticketsHoy, logoUrl, igv_porcentaje = 18 }) {
+export default function PosIndex({
+    productos,
+    metodosPago,
+    categorias = [],
+    ventasHoy,
+    ticketsHoy,
+    igv_porcentaje = 18,
+}) {
     const confirmDialog = useConfirm();
-
     const { flash, auth } = usePage().props;
+
     const [carrito, setCarrito] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [metodoPagoId, setMetodoPagoId] = useState(metodosPago?.[0]?.id || '');
     const [selectedCategory, setSelectedCategory] = useState('Todas');
 
-    // Estados opcionales del cliente
     const [clienteDoc, setClienteDoc] = useState('');
+    const [clienteTipo, setClienteTipo] = useState('DNI');
     const [clienteNombre, setClienteNombre] = useState('');
+    const [clienteApellidos, setClienteApellidos] = useState('');
+    const [clienteTelefono, setClienteTelefono] = useState('');
+    const [clienteCorreo, setClienteCorreo] = useState('');
     const [clienteDireccion, setClienteDireccion] = useState('');
-    const [isSearchingCliente, setIsSearchingCliente] = useState(false);
+    const clienteLookup = useDocumentLookup({
+        tipo: clienteTipo,
+        numero: clienteDoc,
+        onFound: ({ tipo, data }) => {
+            setClienteNombre(tipo === 'RUC' ? data.nombre_o_razon_social || '' : data.nombres || '');
+            setClienteApellidos(tipo === 'RUC' ? '' : fullLastName(data));
+            setClienteDireccion(data.direccion || '');
+        },
+    });
 
     const sellingRef = useRef(false);
     const operationRef = useRef(null);
     const [isSelling, setIsSelling] = useState(false);
     const [notice, setNotice] = useState(null);
     const notify = (text, type = 'error') => setNotice({ text, type });
-    const canDiscount = auth?.user?.roles?.some(r => r.nombre === 'admin') || auth?.user?.permisos?.includes('pos.descontar');
-    
-    // Ventas pausadas
+    const canDiscount =
+        auth?.user?.roles?.some((r) => r.nombre === 'admin') ||
+        auth?.user?.permisos?.includes('pos.descontar');
+
     const [showPausadas, setShowPausadas] = useState(false);
-    const [ventasPausadas, setVentasPausadas] = useState(() => (() => { try { return JSON.parse(localStorage.getItem(`pos_ventas_pausadas_${auth?.user?.id}`)) || []; } catch { return []; } })());
+    const [ventasPausadas, setVentasPausadas] = useState([]);
+    const [heldBusy, setHeldBusy] = useState(false);
+    const [heldError, setHeldError] = useState('');
+    const heldOperation = useRef(null);
+    const activeHeldId = useRef(null);
+    const heldRequest = useRef(false);
+    const checkoutDialog = useRef(null);
+    const heldDialog = useRef(null);
+    const closeCheckout = useCallback(() => setShowCheckoutModal(false), []);
+    const closeHeld = useCallback(() => setShowPausadas(false), []);
+
 
     const searchInputRef = useRef(null);
-
-    // Checkout / Pagos Mixtos
     const [showCheckoutModal, setShowCheckoutModal] = useState(false);
     const [pagos, setPagos] = useState([{ metodo_pago_id: metodosPago?.[0]?.id || '', monto: 0 }]);
     const [montoRecibido, setMontoRecibido] = useState('');
+    useDialog(showCheckoutModal, checkoutDialog, closeCheckout);
+    useDialog(showPausadas, heldDialog, closeHeld);
 
-    // Descuentos
-    const [descuentoTipo, setDescuentoTipo] = useState('fijo'); // 'fijo' o 'porcentaje'
+    const [descuentoTipo, setDescuentoTipo] = useState('fijo');
     const [descuentoValor, setDescuentoValor] = useState('');
-
     const [productList, setProductList] = useState(productos || []);
+    const [productError, setProductError] = useState(false);
+    const [searchAttempt, setSearchAttempt] = useState(0);
 
     const categoriasDisponibles = useMemo(() => {
         if (categorias && categorias.length > 0) {
             return ['Todas', ...categorias];
         }
-        const cats = new Set(productos.map(p => p.categoria_nombre).filter(Boolean));
+        const cats = new Set((productos || []).map((p) => p.categoria_nombre).filter(Boolean));
         return ['Todas', ...Array.from(cats)];
     }, [productos, categorias]);
 
@@ -60,27 +113,31 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
             try {
                 const params = new URLSearchParams();
                 if (searchTerm) params.append('search', searchTerm);
-                if (selectedCategory && selectedCategory !== 'Todas') params.append('categoria', selectedCategory);
-                
-                const res = await fetch(`/admin/pos/buscar-productos?${params.toString()}`, { signal: controller.signal });
-                const json = await res.json();
-                if (json.success) {
-                    setProductList(json.data);
+                if (selectedCategory && selectedCategory !== 'Todas') {
+                    params.append('categoria', selectedCategory);
                 }
+                const res = await fetch(`/admin/pos/buscar-productos?${params.toString()}`, {
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error('search failed');
+                const json = await res.json();
+                if (!json.success || !Array.isArray(json.data)) throw new Error('search failed');
+                setProductList(json.data);
+                setProductError(false);
             } catch (e) {
-                console.error("Error fetching products", e);
+                if (e?.name !== 'AbortError') setProductError(true);
             }
         };
 
-        const timer = setTimeout(() => {
-            fetchProducts();
-        }, 300);
-
-        return () => { clearTimeout(timer); controller.abort(); };
-    }, [searchTerm, selectedCategory]);
+        const timer = setTimeout(fetchProducts, 280);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [searchTerm, selectedCategory, searchAttempt]);
 
     const agregarAlCarrito = (producto) => {
-        const idx = carrito.findIndex(i => i.variante_id === producto.variante_id);
+        const idx = carrito.findIndex((i) => i.variante_id === producto.variante_id);
         if (idx >= 0) {
             if (carrito[idx].cantidad < producto.stock) {
                 const updated = [...carrito];
@@ -88,15 +145,18 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
                 setCarrito(updated);
             }
         } else {
-            setCarrito([...carrito, {
-                variante_id: producto.variante_id,
-                producto_nombre: producto.nombre,
-                precio_unitario: parseFloat(producto.precio),
-                cantidad: 1,
-                stock: producto.stock,
-                imagen: producto.imagen,
-                sku: producto.sku,
-            }]);
+            setCarrito([
+                ...carrito,
+                {
+                    variante_id: producto.variante_id,
+                    producto_nombre: producto.nombre,
+                    precio_unitario: parseFloat(producto.precio),
+                    cantidad: 1,
+                    stock: producto.stock,
+                    imagen: producto.imagen,
+                    sku: producto.sku,
+                },
+            ]);
         }
     };
 
@@ -115,64 +175,131 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
         setCarrito(carrito.filter((_, i) => i !== idx));
     };
 
-    const subtotalBruto = carrito.reduce((sum, i) => sum + (i.precio_unitario * i.cantidad), 0);
-    const montoDescuento = descuentoTipo === 'porcentaje' ? (subtotalBruto * (Number(descuentoValor) / 100)) : Number(descuentoValor);
+    useEffect(() => {
+        if (carrito.length === 0) {
+            activeHeldId.current = null;
+            operationRef.current = null;
+            setDescuentoValor('');
+            setDescuentoTipo('fijo');
+        }
+    }, [carrito.length]);
+
+    const subtotalBruto = carrito.reduce((sum, i) => sum + i.precio_unitario * i.cantidad, 0);
+    const montoDescuento =
+        descuentoTipo === 'porcentaje'
+            ? subtotalBruto * (Number(descuentoValor) / 100)
+            : Number(descuentoValor);
     const total = Math.max(0, subtotalBruto - montoDescuento);
-    
-    // El precio ya incluye IGV. Calculamos el valor neto (sin IGV) y el monto del IGV.
-    const factor = 1 + (Number(igv_porcentaje) / 100);
+
+    const factor = 1 + Number(igv_porcentaje) / 100;
     const subtotal = total / factor;
     const igv = total - subtotal;
 
-    // Actualizar el monto del primer pago si solo hay uno
     useEffect(() => {
         if (pagos.length === 1 && !showCheckoutModal) {
             setPagos([{ metodo_pago_id: metodoPagoId, monto: total }]);
         }
     }, [total, metodoPagoId]);
 
-    const buscarCliente = async (silent = false) => {
-        const doc = clienteDoc.trim();
-        if (!doc) return;
-        setIsSearchingCliente(true);
-        const tipo = doc.length === 11 ? 'RUC' : 'DNI';
-
+    const loadHeldSales = useCallback(async () => {
         try {
-            const res = await fetch(`/admin/pos/buscar-cliente?tipo_documento=${tipo}&numero_documento=${doc}`);
-            const json = await res.json();
-            if (json.success) {
-                setClienteNombre(json.data.nombre_razon_social);
-                setClienteDireccion(json.data.direccion || '');
-            } else {
-                if (!silent) notify(json.error || 'No encontrado');
-                setClienteNombre('');
-                setClienteDireccion('');
-            }
-        } catch (e) {
-            console.error(e);
-            if (!silent) notify('Error al buscar cliente');
-        } finally {
-            setIsSearchingCliente(false);
+            const { data } = await axios.get('/admin/pos/ventas-pausadas');
+            setVentasPausadas(data.data.map((row) => ({ ...row.snapshot, id: row.id, fecha: new Date(row.created_at.replace(' ', 'T')).toLocaleString('es-PE') })));
+            setHeldError('');
+        } catch {
+            setHeldError('No se pudieron cargar las ventas en espera.');
         }
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        const migrateLegacy = async () => {
+            const key = `pos_ventas_pausadas_${auth?.user?.id}`;
+            try {
+                const legacy = JSON.parse(localStorage.getItem(key) || '[]');
+                if (Array.isArray(legacy) && legacy.length) {
+                    for (const old of legacy) {
+                        const subtotal = (old.carrito || []).reduce((sum, item) => sum + Number(item.precio_unitario) * Number(item.cantidad), 0);
+                        await axios.post('/admin/pos/ventas-pausadas', { operation_key: `legacy-${auth?.user?.id}-${old.id}`, snapshot: {
+                            carrito: old.carrito, clienteDoc: old.clienteDoc || '', clienteNombre: old.clienteNombre || '', clienteDireccion: old.clienteDireccion || '',
+                            descuentoTipo: 'fijo', descuentoValor: Math.max(0, Number((subtotal - Number(old.total || 0)).toFixed(2))), metodoPagoId: null, total: Number(old.total || 0),
+                        } });
+                    }
+                    localStorage.removeItem(key);
+                }
+                if (!cancelled) await loadHeldSales();
+            } catch {
+                if (!cancelled) setHeldError('No se pudieron sincronizar las ventas en espera. Tus ventas locales siguen guardadas en este navegador.');
+            }
+        };
+        migrateLegacy();
+        return () => { cancelled = true; };
+    }, [auth?.user?.id, loadHeldSales]);
+
+    const pausarVenta = async () => {
+        if (carrito.length === 0 || heldRequest.current) return;
+        operationRef.current ||= crypto.randomUUID();
+        const snapshot = { carrito, clienteTipo, clienteDoc, clienteNombre, clienteApellidos, clienteTelefono, clienteCorreo, clienteDireccion, descuentoTipo, descuentoValor: Number(descuentoValor || 0), metodoPagoId: metodoPagoId || null, total, saleOperationKey: operationRef.current };
+        const fingerprint = JSON.stringify(snapshot);
+        if (heldOperation.current?.fingerprint !== fingerprint) heldOperation.current = { fingerprint, key: crypto.randomUUID() };
+        heldRequest.current = true;
+        setHeldBusy(true);
+        try {
+            await axios.post('/admin/pos/ventas-pausadas', { operation_key: heldOperation.current.key, snapshot });
+            if (activeHeldId.current) {
+                try { await axios.delete(`/admin/pos/ventas-pausadas/${activeHeldId.current}`); } catch { /* The new copy is saved; the older copy remains available. */ }
+            }
+            activeHeldId.current = null; operationRef.current = null;
+            heldOperation.current = null;
+            setCarrito([]); setClienteTipo('DNI'); setClienteDoc(''); setClienteNombre(''); setClienteApellidos(''); setClienteTelefono(''); setClienteCorreo(''); setClienteDireccion('');
+            setDescuentoValor(''); setDescuentoTipo('fijo');
+            await loadHeldSales();
+            notify('Venta guardada en espera.', 'success');
+        } catch {
+            notify('No se pudo guardar la venta en espera. El ticket sigue abierto; intenta nuevamente.');
+        } finally { heldRequest.current = false; setHeldBusy(false); }
     };
 
-    // Búsqueda automática al completar 8 dígitos (DNI) u 11 dígitos (RUC), sin Enter ni botón
-    useEffect(() => {
-        const doc = clienteDoc.trim();
-        if (!/^(\d{8}|\d{11})$/.test(doc)) return undefined;
-        const timer = setTimeout(() => buscarCliente(true), 300);
-        return () => clearTimeout(timer);
-    }, [clienteDoc]);
+    const recuperarVenta = async (sale) => {
+        if (heldRequest.current) return;
+        const hasCurrentTicket = carrito.length > 0 || clienteDoc || clienteNombre || clienteApellidos || clienteTelefono || clienteCorreo || clienteDireccion || descuentoValor;
+        if (hasCurrentTicket && !(await confirmDialog('El ticket actual será reemplazado. Guarda o pausa primero los cambios que necesites conservar.', { title: 'Reemplazar ticket', confirmText: 'Reemplazar', tone: 'danger' }))) return;
+        heldRequest.current = true; setHeldBusy(true);
+        try {
+            activeHeldId.current = sale.id;
+            operationRef.current = sale.saleOperationKey || crypto.randomUUID();
+            setCarrito(sale.carrito); setClienteTipo(sale.clienteTipo || (sale.clienteDoc?.length === 11 ? 'RUC' : 'DNI')); setClienteDoc(sale.clienteDoc || ''); setClienteNombre(sale.clienteNombre || ''); setClienteApellidos(sale.clienteApellidos || ''); setClienteTelefono(sale.clienteTelefono || ''); setClienteCorreo(sale.clienteCorreo || ''); setClienteDireccion(sale.clienteDireccion || '');
+            setDescuentoTipo(sale.descuentoTipo || 'fijo'); setDescuentoValor(String(sale.descuentoValor || ''));
+            if (sale.metodoPagoId) setMetodoPagoId(sale.metodoPagoId);
+            setShowPausadas(false);
+        } catch { notify('No se pudo recuperar la venta. Actualiza la lista e intenta nuevamente.'); }
+        finally { heldRequest.current = false; setHeldBusy(false); }
+    };
 
-    // Hotkeys
+    const eliminarPausada = async (id) => {
+        if (heldRequest.current || !(await confirmDialog('Se eliminará esta venta en espera.', { title: 'Descartar venta', confirmText: 'Descartar', tone: 'danger' }))) return;
+        heldRequest.current = true; setHeldBusy(true);
+        try { await axios.delete(`/admin/pos/ventas-pausadas/${id}`); setVentasPausadas((rows) => rows.filter((row) => row.id !== id)); }
+        catch { notify('No se pudo descartar la venta. Intenta nuevamente.'); }
+        finally { heldRequest.current = false; setHeldBusy(false); }
+    };
+
+    const iniciarCobro = () => {
+        if (carrito.length === 0) return;
+        setPagos([{ metodo_pago_id: metodoPagoId, monto: Number(total.toFixed(2)) }]);
+        setMontoRecibido('');
+        setShowCheckoutModal(true);
+    };
+
     useEffect(() => {
         const handleKeyDown = async (e) => {
+            if (showCheckoutModal || showPausadas) return;
             if (e.key === 'F2') {
                 e.preventDefault();
                 iniciarCobro();
             } else if (e.key === 'F4') {
                 e.preventDefault();
-                if (searchInputRef.current) searchInputRef.current.focus();
+                searchInputRef.current?.focus();
             } else if (e.key === 'F8') {
                 e.preventDefault();
                 pausarVenta();
@@ -180,11 +307,12 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
                 if (showCheckoutModal || showPausadas) {
                     setShowCheckoutModal(false);
                     setShowPausadas(false);
-                } else if (carrito.length > 0) {
-                    if(await confirmDialog("¿Limpiar el carrito actual?")) {
+                } else if (carrito.length > 0 && document.activeElement?.tagName !== 'INPUT') {
+                    if (await confirmDialog('¿Deseas vaciar el ticket actual?', { title: 'Vaciar ticket', confirmText: 'Vaciar', tone: 'danger' })) {
                         setCarrito([]);
                         setClienteDoc('');
                         setClienteNombre('');
+                        setClienteDireccion('');
                     }
                 }
             }
@@ -193,113 +321,97 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
         return () => window.removeEventListener('keydown', handleKeyDown);
     });
 
-    const pausarVenta = () => {
-        if (carrito.length === 0) return;
-        const nuevaPausada = {
-            id: Date.now(),
-            fecha: new Date().toLocaleString(),
-            carrito,
-            clienteDoc,
-            clienteNombre,
-            clienteDireccion,
-            total
-        };
-        const actualizadas = [...ventasPausadas, nuevaPausada];
-        setVentasPausadas(actualizadas);
-        localStorage.setItem(`pos_ventas_pausadas_${auth?.user?.id}`, JSON.stringify(actualizadas));
-        
-        setCarrito([]);
-        setClienteDoc('');
-        setClienteNombre('');
-        notify('Venta pausada y guardada temporalmente.', 'success');
-    };
-
-    const recuperarVenta = (ventaPausada) => {
-        setCarrito(ventaPausada.carrito);
-        setClienteDoc(ventaPausada.clienteDoc || '');
-        setClienteNombre(ventaPausada.clienteNombre || '');
-        setClienteDireccion(ventaPausada.clienteDireccion || '');
-        
-        const actualizadas = ventasPausadas.filter(v => v.id !== ventaPausada.id);
-        setVentasPausadas(actualizadas);
-        localStorage.setItem(`pos_ventas_pausadas_${auth?.user?.id}`, JSON.stringify(actualizadas));
-        setShowPausadas(false);
-    };
-
-    const iniciarCobro = () => {
-        if (carrito.length === 0) return;
-        setPagos([{ metodo_pago_id: metodoPagoId, monto: total }]);
-        setShowCheckoutModal(true);
-    };
-
     const completarVenta = () => {
         if (sellingRef.current) return;
         const sumaPagos = pagos.reduce((sum, p) => sum + Number(p.monto), 0);
-        if (Math.abs(sumaPagos - total) > 0.05) {
-            notify(`La suma de los pagos (S/ ${sumaPagos.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}) debe ser igual al total de la venta (S/ ${total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}).`);
+        if (Math.round(sumaPagos * 100) !== Math.round(total * 100)) {
+            notify(
+                `La suma de los pagos (S/ ${fmt(sumaPagos)}) debe coincidir con el total (S/ ${fmt(total)}).`
+            );
             return;
         }
 
         sellingRef.current = true;
         setIsSelling(true);
         operationRef.current ||= crypto.randomUUID();
-        router.post('/admin/pos/venta', {
-            operation_key: operationRef.current,
-            items: carrito.map(i => ({
-                variante_id: i.variante_id,
-                producto_nombre: i.producto_nombre,
-                precio_unitario: i.precio_unitario,
-                cantidad: i.cantidad,
-            })),
-            metodo_pago_id: pagos[0]?.metodo_pago_id || metodoPagoId,
-            pagos: pagos,
-            tipo_comprobante: 'ticket',
-            descuento: montoDescuento,
-            cliente: (!clienteDoc && !clienteNombre) ? null : {
-                tipo_documento: clienteDoc?.trim().length === 11 ? 'RUC' : 'DNI',
-                numero_documento: clienteDoc,
-                nombre_razon_social: clienteNombre,
-                direccion: clienteDireccion
-            }
-        }, {
-            onSuccess: (page) => {
-                if (!page.props.flash?.venta_id) return;
-                operationRef.current = null;
-                setCarrito([]);
-                setClienteDoc('');
-                setClienteNombre('');
-                setClienteDireccion('');
-                setDescuentoValor('');
-                setShowCheckoutModal(false);
-                setPagos([{ metodo_pago_id: metodosPago?.[0]?.id || '', monto: 0 }]);
+        router.post(
+            '/admin/pos/venta',
+            {
+                operation_key: operationRef.current,
+                items: carrito.map((i) => ({
+                    variante_id: i.variante_id,
+                    producto_nombre: i.producto_nombre,
+                    precio_unitario: i.precio_unitario,
+                    cantidad: i.cantidad,
+                })),
+                metodo_pago_id: pagos[0]?.metodo_pago_id || metodoPagoId,
+                pagos,
+                tipo_comprobante: 'ticket',
+                descuento: montoDescuento,
+                cliente:
+                    !clienteDoc && !clienteNombre && !clienteApellidos && !clienteTelefono && !clienteCorreo
+                        ? null
+                        : {
+                              tipo_documento: clienteTipo,
+                              numero_documento: clienteDoc,
+                              nombre_razon_social: [clienteNombre, clienteApellidos].filter(Boolean).join(' '),
+                              nombres: clienteNombre,
+                              apellidos: clienteApellidos,
+                              telefono: clienteTelefono,
+                              correo: clienteCorreo,
+                              direccion: clienteDireccion,
+                          },
             },
-            onFinish: () => { sellingRef.current = false; setIsSelling(false); },
-            onError: (errs) => {
-                console.error("Validation errors:", errs);
-                notify('No se pudo guardar la venta:\n' + Object.values(errs).join('\n'));
+            {
+                onSuccess: (page) => {
+                    if (!page.props.flash?.venta_id) return;
+                    operationRef.current = null;
+                    const completedHeldId = activeHeldId.current;
+                    activeHeldId.current = null;
+                    if (completedHeldId) axios.delete(`/admin/pos/ventas-pausadas/${completedHeldId}`).then(loadHeldSales).catch(() => notify('Venta registrada. No se pudo retirar la copia en espera; puedes descartarla manualmente.'));
+                    setCarrito([]);
+                    setClienteDoc('');
+                    setClienteTipo('DNI');
+                    setClienteNombre('');
+                    setClienteApellidos('');
+                    setClienteTelefono('');
+                    setClienteCorreo('');
+                    setClienteDireccion('');
+                    setDescuentoValor('');
+                    setDescuentoTipo('fijo');
+                    setShowCheckoutModal(false);
+                    setPagos([{ metodo_pago_id: metodosPago?.[0]?.id || '', monto: 0 }]);
+                },
+                onFinish: () => {
+                    sellingRef.current = false;
+                    setIsSelling(false);
+                },
+                onError: (errs) => {
+                    notify('No se pudo guardar la venta:\n' + Object.values(errs).join('\n'));
+                },
             }
-        });
+        );
     };
 
     useEffect(() => {
         if (flash?.error) {
             Swal.fire({
                 icon: 'error',
-                title: 'Error',
+                title: 'Error en cobro',
                 text: flash.error,
                 confirmButtonColor: '#004797',
-                confirmButtonText: 'Aceptar'
+                confirmButtonText: 'Aceptar',
             });
         }
         if (flash?.success) {
             Swal.fire({
                 icon: 'success',
-                title: '¡Venta Exitosa!',
+                title: 'Venta registrada',
                 text: flash.success,
                 confirmButtonColor: '#004797',
                 confirmButtonText: 'Aceptar',
-                timer: 3000,
-                timerProgressBar: true
+                timer: 2800,
+                timerProgressBar: true,
             });
             if (flash?.venta_id) {
                 window.open(`/admin/pos/ticket/${flash.venta_id}`, '_blank');
@@ -313,19 +425,17 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
         let lastKeyTime = Date.now();
 
         const handleKeyDown = (e) => {
-            // Si el usuario está escribiendo en el buscador manual, no interceptar
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
-                // Permitir que el scanner dispare 'Enter' dentro del input de búsqueda
                 if (e.key === 'Enter' && barcodeBuffer.length > 2) {
                     e.preventDefault();
-                    const localMatch = productList.find(p => p.sku === barcodeBuffer);
+                    const localMatch = productList.find((p) => p.sku === barcodeBuffer);
                     if (localMatch && localMatch.stock > 0) {
                         agregarAlCarrito(localMatch);
                         setSearchTerm('');
                     } else if (!localMatch) {
-                        fetch(`/admin/pos/buscar-productos?search=${barcodeBuffer}`)
-                            .then(r => r.json())
-                            .then(json => {
+                        fetch(`/admin/pos/buscar-productos?search=${encodeURIComponent(barcodeBuffer)}`)
+                            .then((r) => r.json())
+                            .then((json) => {
                                 if (json.success && json.data.length > 0) {
                                     const prod = json.data[0];
                                     if (prod.stock > 0) agregarAlCarrito(prod);
@@ -334,6 +444,10 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
                                     notify('Código no encontrado: ' + barcodeBuffer);
                                 }
                                 setSearchTerm('');
+                            })
+                            .catch(() => {
+                                notify('No se pudo consultar el producto. Comprueba la conexión e intenta nuevamente.');
+                                setSearchAttempt((n) => n + 1);
                             });
                     }
                     barcodeBuffer = '';
@@ -342,7 +456,6 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
             }
 
             const currentTime = Date.now();
-            // Los scanners leen rapidísimo (<30ms por tecla)
             if (currentTime - lastKeyTime > 50) {
                 barcodeBuffer = '';
             }
@@ -351,15 +464,15 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
             if (e.key === 'Enter') {
                 if (barcodeBuffer.length > 2) {
                     e.preventDefault();
-                    const localMatch = productList.find(p => p.sku === barcodeBuffer);
+                    const localMatch = productList.find((p) => p.sku === barcodeBuffer);
                     if (localMatch && localMatch.stock > 0) {
                         agregarAlCarrito(localMatch);
                     } else if (localMatch && localMatch.stock <= 0) {
                         notify('El producto escaneado no tiene stock: ' + localMatch.nombre);
                     } else {
                         fetch(`/admin/pos/buscar-productos?search=${barcodeBuffer}`)
-                            .then(r => r.json())
-                            .then(json => {
+                            .then((r) => r.json())
+                            .then((json) => {
                                 if (json.success && json.data.length > 0) {
                                     const prod = json.data[0];
                                     if (prod.stock > 0) agregarAlCarrito(prod);
@@ -380,486 +493,735 @@ export default function PosIndex({ productos, metodosPago, categorias = [], vent
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [productList, carrito]);
 
+    const totalUnits = carrito.reduce((acc, item) => acc + item.cantidad, 0);
+    const faltaCobrar = Math.max(0, total - pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0));
+    const isSingleCash =
+        pagos.length === 1 &&
+        metodosPago
+            ?.find((m) => String(m.id) === String(pagos[0]?.metodo_pago_id))
+            ?.nombre?.toLowerCase()
+            .includes('efectivo');
+
     return (
-        <AdminLayout logoUrl={logoUrl}>
-            <Head title="Terminal POS" />
-            {notice && <div className={`panel-flash ${notice.type === 'error' ? 'is-error' : 'is-success'}`} role={notice.type === 'error' ? 'alert' : 'status'}><span style={{ whiteSpace: 'pre-line' }}>{notice.text}</span><button type="button" className="panel-icon-button" aria-label="Cerrar aviso" onClick={() => setNotice(null)}>×</button></div>}
+        <AdminLayout title="Punto de venta">
+            <Head title="Punto de Venta · POS" />
 
-            {/* Header KPIs */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                <h1 style={{ fontSize: '24px', margin: 0, fontWeight: '700', color: '#1E293B', display: 'flex', alignItems: 'center', gap: '12px', letterSpacing: '-0.02em' }}>
-                    <div style={{ padding: '8px', backgroundColor: '#F0F9FF', borderRadius: '10px', color: '#004797' }}>
-                        <ShoppingCart size={24} />
-                    </div>
-                    Terminal POS
-                </h1>
-                <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748B', fontSize: '13px', fontWeight: '600' }}>
-                        <User size={16} style={{ color: '#94A3B8' }} /> {auth?.user?.nombres || 'Cajero'}
-                    </div>
-                    <Link 
-                        href="/admin/pos/historial" 
-                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F1F5F9'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.transform = 'translateY(0)'; }}
-                        style={{ padding: '8px 16px', background: '#ffffff', border: '1px solid #E2E8F0', color: '#475569', borderRadius: '8px', textDecoration: 'none', fontWeight: '600', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.2s ease', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
-                        <FileText size={14} style={{ color: '#94A3B8' }} /> Historial
-                    </Link>
-                    <div style={{ background: '#ffffff', border: '1px solid #E2E8F0', padding: '8px 16px', borderRadius: '8px', textAlign: 'center', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
-                        <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600', letterSpacing: '0.05em' }}>VENTAS HOY</div>
-                        <div style={{ fontSize: '16px', fontWeight: '700', color: '#004797' }}>S/ {Number(ventasHoy).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-                    </div>
-                    <div style={{ background: '#ffffff', border: '1px solid #E2E8F0', padding: '8px 16px', borderRadius: '8px', textAlign: 'center', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
-                        <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600', letterSpacing: '0.05em' }}>TICKETS</div>
-                        <div style={{ fontSize: '16px', fontWeight: '700', color: '#004797' }}>{ticketsHoy}</div>
-                    </div>
+            {notice && (
+                <div
+                    className={`panel-flash ${notice.type === 'error' ? 'is-error' : 'is-success'}`}
+                    role={notice.type === 'error' ? 'alert' : 'status'}
+                >
+                    <span style={{ whiteSpace: 'pre-line' }}>{notice.text}</span>
+                    <button
+                        type="button"
+                        className="panel-icon-button"
+                        aria-label="Cerrar aviso"
+                        onClick={() => setNotice(null)}
+                    >
+                        <X size={15} />
+                    </button>
                 </div>
-            </div>
+            )}
 
-            <div className="pos-grid" style={{ gap: '24px' }}>
-                {/* Cuadrícula de Productos */}
-                <div style={{ background: '#ffffff', borderRadius: '12px', padding: '24px', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    <div style={{ position: 'relative', marginBottom: '16px' }}>
-                        <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                        <input
-                            ref={searchInputRef}
-                            type="text"
-                            placeholder="Buscar por código de barras o nombre (F4)"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            onFocus={(e) => { e.target.style.borderColor = '#004797'; e.target.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.15)'; e.target.style.backgroundColor = '#ffffff'; }}
-                            onBlur={(e) => { e.target.style.borderColor = '#E2E8F0'; e.target.style.boxShadow = 'none'; e.target.style.backgroundColor = '#F8FAFC'; }}
-                            style={{ width: '100%', padding: '12px 16px 12px 44px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '14px', outline: 'none', transition: 'all 0.2s ease', backgroundColor: '#F8FAFC', color: '#1E293B' }}
-                        />
+            <div className="mac-products">
+                {/* POS Executive Toolbar */}
+                <header className="mac-page-header">
+                    <div className="mac-page-heading-stack">
+                        <div className="mac-page-title-group">
+                            <h1 className="mac-page-title">Punto de Venta</h1>
+                            <span className="mac-count-badge">Cajero: {auth?.user?.nombres || 'Activo'}</span>
+                            <span className="mac-header-stats">
+                                <span>F4 Buscar · F8 Pausar · F2 Cobrar</span>
+                            </span>
+                        </div>
                     </div>
-                    
-                    {/* Filtro de Categorías */}
-                    <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '12px', marginBottom: '12px', scrollbarWidth: 'none' }}>
-                        {categoriasDisponibles.map(cat => (
+
+                    <div className="mac-toolbar-actions">
+                        <div className="mac-status mac-status--neutral" style={{ height: 34, padding: '0 12px' }}>
+                            <span style={{ color: 'var(--mac-text-tertiary)' }}>Hoy:</span>
+                            <strong style={{ color: 'var(--mac-accent)' }}>S/ {fmt(ventasHoy)}</strong>
+                            <span style={{ color: 'var(--mac-text-tertiary)' }}>· {ticketsHoy} tkt</span>
+                        </div>
+
+                        {(ventasPausadas.length > 0 || heldError) && (
                             <button
-                                key={cat}
-                                onClick={() => setSelectedCategory(cat)}
-                                onMouseEnter={(e) => { if(selectedCategory !== cat) e.currentTarget.style.backgroundColor = '#F1F5F9'; }}
-                                onMouseLeave={(e) => { if(selectedCategory !== cat) e.currentTarget.style.backgroundColor = '#ffffff'; }}
-                                style={{
-                                    padding: '8px 16px',
-                                    borderRadius: '8px',
-                                    border: `1px solid ${selectedCategory === cat ? '#004797' : '#E2E8F0'}`,
-                                    background: selectedCategory === cat ? '#004797' : '#ffffff',
-                                    color: selectedCategory === cat ? '#ffffff' : '#475569',
-                                    fontSize: '13px',
-                                    fontWeight: selectedCategory === cat ? '600' : '500',
-                                    cursor: 'pointer',
-                                    whiteSpace: 'nowrap',
-                                    transition: 'all 0.2s ease',
-                                    boxShadow: selectedCategory === cat ? '0 2px 4px rgba(0, 71, 151, 0.25)' : 'none'
-                                }}
+                                type="button"
+                                onClick={() => { setShowPausadas(true); loadHeldSales(); }}
+                                className="mac-btn"
+                                style={{ borderColor: 'var(--mac-accent)', color: 'var(--mac-accent)' }}
                             >
-                                {cat}
+                                <Clock size={14.5} />
+                                <span>En espera ({ventasPausadas.length})</span>
                             </button>
-                        ))}
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gridAutoRows: 'max-content', alignContent: 'start', gap: '16px', overflowY: 'auto', flex: 1, minHeight: 0, paddingRight: '6px' }}>
-                        {productList.map((prod) => (
-                            <div
-                                key={prod.id}
-                                onClick={() => prod.stock > 0 && agregarAlCarrito(prod)}
-                                onMouseEnter={(e) => { if(prod.stock > 0) { e.currentTarget.style.borderColor = '#004797'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 16px -4px rgba(0, 71, 151, 0.15)'; } }}
-                                onMouseLeave={(e) => { if(prod.stock > 0) { e.currentTarget.style.borderColor = '#E2E8F0'; e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; } }}
-                                style={{
-                                    border: '1px solid #E2E8F0',
-                                    borderRadius: '10px',
-                                    padding: '16px 12px',
-                                    cursor: prod.stock > 0 ? 'pointer' : 'not-allowed',
-                                    opacity: prod.stock > 0 ? 1 : 0.6,
-                                    textAlign: 'center',
-                                    background: '#ffffff',
-                                    transition: 'all 0.2s ease',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    justifyContent: 'space-between'
-                                }}
-                            >
-                                <div>
-                                    <div style={{ width: '100%', height: '92px', marginBottom: '12px', position: 'relative', display: 'grid', placeItems: 'center', borderRadius: '8px', background: '#F8FAFC', overflow: 'hidden' }}>
-                                        {prod.imagen ? (
-                                            <img
-                                                src={prod.imagen}
-                                                alt={prod.nombre}
-                                                loading="lazy"
-                                                onError={(e) => {
-                                                    e.currentTarget.style.display = 'none';
-                                                    if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = 'flex';
-                                                }}
-                                                style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '6px' }}
-                                            />
-                                        ) : null}
-                                        <div style={{ color: '#004797', display: prod.imagen ? 'none' : 'flex', position: prod.imagen ? 'absolute' : 'static', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
-                                            <Package size={32} strokeWidth={1.5} />
-                                        </div>
-                                    </div>
-                                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#1E293B', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', height: '38px', lineHeight: '1.4' }}>
-                                        {prod.nombre}
-                                    </div>
-                                    <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '6px' }}>{prod.sku}</div>
-                                </div>
-                                <div>
-                                    <div style={{ fontWeight: '700', color: '#1E293B', fontSize: '16px', marginTop: '12px' }}>S/ {Number(prod.precio).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-                                    <div style={{ fontSize: '11px', fontWeight: '600', color: prod.stock <= 5 ? '#004797' : '#10B981', marginTop: '6px', padding: '2px 6px', backgroundColor: prod.stock <= 5 ? '#FEF2F2' : '#ECFDF5', borderRadius: '4px', display: 'inline-block' }}>Stock: {prod.stock}</div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Ticket / Carrito */}
-                <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px', boxShadow: '0 8px 24px -8px rgba(15, 23, 42, 0.12)', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-                    <div style={{ textAlign: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '14px', marginBottom: '12px' }}>
-                        <h2 style={{ fontSize: '14px', fontWeight: '700', margin: 0, color: '#1E293B', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', letterSpacing: '0.06em' }}>
-                            <Receipt size={18} style={{ color: '#004797' }} /> TICKET DE VENTA
-                        </h2>
-                    </div>
-
-                    <div style={{ flex: carrito.length === 0 ? '0 0 auto' : '1 1 auto', minHeight: 0, overflowY: 'auto', marginBottom: '14px' }}>
-                        {carrito.length === 0 ? (
-                            <div style={{ textAlign: 'center', color: '#64748B', padding: '18px 8px 22px' }}>
-                                <div style={{ background: '#F3F7FC', width: '54px', height: '54px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px', color: '#A8BAD0' }}>
-                                    <ShoppingCart size={26} />
-                                </div>
-                                <p style={{ fontSize: '13px', fontWeight: '500', margin: 0 }}>Selecciona productos de la grilla</p>
-                            </div>
-                        ) : (
-                            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                                {carrito.map((item, index) => (
-                                    <li key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid #F1F5F9', gap: '12px' }}>
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#1E293B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.producto_nombre}</div>
-                                            <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>S/ {item.precio_unitario.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} c/u</div>
-                                        </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', background: '#F8FAFC', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                                            <button onClick={() => cambiarCantidad(index, -1)} style={{ width: '28px', height: '28px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#475569', transition: 'color 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
-                                            <span style={{ fontWeight: '600', minWidth: '24px', textAlign: 'center', fontSize: '13px', color: '#1E293B' }}>{item.cantidad}</span>
-                                            <button onClick={() => cambiarCantidad(index, 1)} style={{ width: '28px', height: '28px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#475569', transition: 'color 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
-                                        </div>
-                                        <div style={{ fontWeight: '700', minWidth: '70px', textAlign: 'right', fontSize: '14px', color: '#1E293B' }}>
-                                            S/ {(item.precio_unitario * item.cantidad).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                                        </div>
-                                        <button 
-                                            onClick={() => eliminarItem(index)} 
-                                            onMouseEnter={(e) => e.currentTarget.style.color = '#004797'}
-                                            onMouseLeave={(e) => e.currentTarget.style.color = '#94A3B8'}
-                                            style={{ color: '#94A3B8', background: 'transparent', border: 'none', cursor: 'pointer', padding: '4px', transition: 'color 0.2s ease', display: 'flex' }}
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
                         )}
+
+                        <Link href="/admin/pos/historial" className="mac-btn">
+                            <FileText size={14.5} />
+                            <span>Historial de ventas</span>
+                        </Link>
                     </div>
+                </header>
 
-                    {/* Totals & Discounts */}
-                    <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-                        {/* Control de Descuento */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(128px, 0.9fr) minmax(0, 1.1fr)', gap: '8px', marginBottom: '14px' }}>
-                            <select
-                                value={descuentoTipo}
-                                onChange={e => setDescuentoTipo(e.target.value)}
-                            style={{ minWidth: 0, padding: '10px 11px', borderRadius: '8px', border: '1px solid #DCE5F0', fontSize: '12px', outline: 'none', backgroundColor: '#F8FAFC', color: '#1E293B', fontWeight: '500' }}
-                            >
-                                <option value="fijo">Descuento (S/)</option>
-                                <option value="porcentaje">Descuento (%)</option>
-                            </select>
+                <a href="#pos-ticket" className="pos-ticket-jump">Ver ticket <span>{totalUnits} uds · S/ {fmt(total)}</span></a>
+                <div className="mac-pos-shell">
+                    {/* Left Column: Product Grid */}
+                    <section className="mac-card mac-pos-catalog" aria-label="Catálogo de punto de venta">
+                        {productError && <div className="panel-inline-error" role="alert">No se pudieron actualizar los productos. <button type="button" onClick={() => setSearchAttempt((n) => n + 1)}>Reintentar</button></div>}
+                        <div className="mac-search-field pos-search-field">
+                            <span className="mac-search-icon">
+                                <Search size={15} />
+                            </span>
                             <input
-                                type="number"
-                                placeholder="0.00"
-                                value={descuentoValor}
-                                disabled={!canDiscount}
-                                onChange={e => setDescuentoValor(e.target.value)}
-                                min="0"
-                                step={descuentoTipo === 'porcentaje' ? "1" : "0.50"}
-                                onFocus={(e) => { e.target.style.borderColor = '#004797'; e.target.style.backgroundColor = '#ffffff'; e.target.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                                onBlur={(e) => { e.target.style.borderColor = '#E2E8F0'; e.target.style.backgroundColor = '#F8FAFC'; e.target.style.boxShadow = 'none'; }}
-                                style={{ minWidth: 0, width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: '8px', border: '1px solid #DCE5F0', fontSize: '13px', outline: 'none', backgroundColor: '#F8FAFC', transition: 'all 0.2s ease', color: '#1E293B' }}
-                            />
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#64748B', marginBottom: '7px' }}>
-                            <span>Subtotal Bruto:</span><span style={{ fontWeight: '500', color: '#1E293B' }}>S/ {subtotalBruto.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                        </div>
-                        {montoDescuento > 0 && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#004797', marginBottom: '7px', fontWeight: '600' }}>
-                                <span>Descuento:</span><span>- S/ {montoDescuento.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                            </div>
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#64748B', marginBottom: '7px' }}>
-                            <span>Subtotal Neto:</span><span style={{ fontWeight: '500', color: '#1E293B' }}>S/ {subtotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#64748B', marginBottom: '12px' }}>
-                            <span>IGV ({igv_porcentaje}%):</span><span style={{ fontWeight: '500', color: '#1E293B' }}>S/ {igv.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '21px', fontWeight: '800', color: '#102A4C', marginBottom: '14px', padding: '13px 14px', background: 'linear-gradient(110deg, #F0F8FF, #EAF4FF)', border: '1px solid #DCEEFF', borderRadius: '10px' }}>
-                            <span style={{ fontSize: '16px', letterSpacing: '0.02em' }}>TOTAL</span><span style={{ color: '#004797', whiteSpace: 'nowrap' }}>S/ {total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                        </div>
-
-                        {/* Datos opcionales del Cliente para el Ticket */}
-                        <div style={{ marginBottom: '12px', padding: '12px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#FBFDFF' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '10px', color: '#1E293B', flexWrap: 'wrap' }}>
-                                <User size={15} style={{ color: '#004797' }} /> <strong style={{ fontSize: '12px' }}>Datos del cliente</strong>
-                                <span style={{ fontSize: '10px', color: '#8393A8' }}>Opcional · Ticket interno</span>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '7px', marginBottom: '7px' }}>
-                                <input
-                                    type="text"
-                                    placeholder="DNI o RUC (se busca solo al completar)"
-                                    inputMode="numeric"
-                                    maxLength={11}
-                                    value={clienteDoc}
-                                    onChange={e => setClienteDoc(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                                    onFocus={(e) => { e.target.style.borderColor = '#004797'; e.target.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                                    onBlur={(e) => { e.target.style.borderColor = '#E2E8F0'; e.target.style.boxShadow = 'none'; }}
-                                    style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '10px 11px', borderRadius: '7px', border: '1px solid #E2E8F0', fontSize: '12px', outline: 'none', transition: 'all 0.2s ease', color: '#1E293B' }}
-                                />
-                                <button
-                                    onClick={() => buscarCliente(false)}
-                                    disabled={isSearchingCliente || !clienteDoc}
-                                    onMouseEnter={(e) => { if(!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = '#003B7D'; }}
-                                    onMouseLeave={(e) => { if(!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = '#004797'; }}
-                                    style={{ padding: '0 13px', background: '#004797', color: 'white', border: 'none', borderRadius: '7px', cursor: (isSearchingCliente || !clienteDoc) ? 'not-allowed' : 'pointer', fontSize: '12px', fontWeight: '600', transition: 'all 0.2s ease', opacity: (isSearchingCliente || !clienteDoc) ? 0.6 : 1 }}
-                                >
-                                    {isSearchingCliente ? '...' : 'Buscar'}
-                                </button>
-                            </div>
-                            <input
+                                ref={searchInputRef}
                                 type="text"
-                                placeholder="Nombre del cliente (opcional)"
-                                value={clienteNombre}
-                                onChange={e => setClienteNombre(e.target.value)}
-                                onFocus={(e) => { e.target.style.borderColor = '#004797'; e.target.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                                onBlur={(e) => { e.target.style.borderColor = '#E2E8F0'; e.target.style.boxShadow = 'none'; }}
-                                style={{ width: '100%', padding: '10px 11px', borderRadius: '7px', border: '1px solid #E2E8F0', fontSize: '12px', outline: 'none', transition: 'all 0.2s ease', boxSizing: 'border-box', color: '#1E293B' }}
+                                className="mac-search-input"
+                                placeholder="Escanear código de barras o buscar por nombre / SKU…"
+                                aria-label="Buscar o escanear producto"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
                             />
-                        </div>
-
-                        {/* Método de pago */}
-                        <div style={{ marginBottom: '12px' }}>
-                            <select 
-                                value={metodoPagoId} 
-                                onChange={e => setMetodoPagoId(e.target.value)} 
-                                onFocus={(e) => { e.target.style.borderColor = '#004797'; e.target.style.boxShadow = '0 0 0 3px rgba(0, 71, 151, 0.1)'; }}
-                                onBlur={(e) => { e.target.style.borderColor = '#E2E8F0'; e.target.style.boxShadow = 'none'; }}
-                                style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '13px', outline: 'none', backgroundColor: '#F8FAFC', transition: 'all 0.2s ease', color: '#1E293B', fontWeight: '500', cursor: 'pointer' }}>
-                                {metodosPago?.map(m => (
-                                    <option key={m.id} value={m.id}>{m.nombre}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 0.85fr) minmax(0, 1.4fr)', gap: '8px' }}>
-                            <button
-                                onClick={pausarVenta}
-                                disabled={carrito.length === 0}
-                                onMouseEnter={(e) => { if(!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = '#E2E8F0'; }}
-                                onMouseLeave={(e) => { if(!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = '#F1F5F9'; }}
-                                style={{ minWidth: 0, padding: '11px 8px', background: '#F1F5F9', color: '#475569', border: '1px solid #E5EAF1', borderRadius: '8px', fontSize: '12px', fontWeight: '600', cursor: carrito.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', transition: 'all 0.2s ease', opacity: carrito.length === 0 ? 0.6 : 1 }}
-                            >
-                                Pausar (F8)
-                            </button>
-                            <button
-                                onClick={iniciarCobro}
-                                disabled={carrito.length === 0}
-                                onMouseEnter={(e) => { if(!e.currentTarget.disabled) { e.currentTarget.style.backgroundColor = '#003B7D'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 71, 151, 0.3)'; } }}
-                                onMouseLeave={(e) => { if(!e.currentTarget.disabled) { e.currentTarget.style.backgroundColor = '#004797'; e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 4px rgba(0, 71, 151, 0.2)'; } }}
-                                style={{ minWidth: 0, padding: '11px 8px', background: '#004797', color: 'white', fontSize: '13px', fontWeight: '700', borderRadius: '8px', border: 'none', cursor: carrito.length === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', transition: 'all 0.2s ease', opacity: carrito.length === 0 ? 0.6 : 1, boxShadow: '0 4px 6px rgba(0, 71, 151, 0.2)' }}
-                            >
-                                <ShoppingCart size={18} />
-                                COBRAR (F2)
-                            </button>
-                        </div>
-                        {ventasPausadas.length > 0 && (
-                            <div style={{ marginTop: '16px' }}>
-                                <button 
-                                    onClick={() => setShowPausadas(true)}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
-                                    style={{ width: '100%', padding: '10px', background: '#ffffff', color: '#004797', border: '1px dashed #004797', borderRadius: '8px', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s ease', fontSize: '13px' }}>
-                                    Recuperar Pausadas ({ventasPausadas.length})
+                            {searchTerm ? (
+                                <button
+                                    type="button"
+                                    className="mac-search-clear"
+                                    onClick={() => setSearchTerm('')}
+                                    aria-label="Limpiar búsqueda"
+                                >
+                                    <X size={13} />
                                 </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* Modal de Pagos Mixtos / Checkout */}
-            {showCheckoutModal && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(30, 41, 59, 0.4)', backdropFilter: 'blur(8px)', zIndex: 9999, animation: 'fadeIn 0.2s ease', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <div style={{ background: 'var(--admin-surface)', padding: '30px', borderRadius: '12px', width: '100%', maxWidth: '420px', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0', animation: 'slideUp 0.3s ease' }}>
-                        <h2 style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '15px', color: 'var(--admin-text-main)' }}>Confirmar Pago</h2>
-
-                        <div style={{ background: '#F8FAFC', padding: '15px', borderRadius: '8px', marginBottom: '15px', textAlign: 'center', border: '1px solid #E2E8F0' }}>
-                            <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 'bold' }}>TOTAL A COBRAR</div>
-                            <div style={{ fontSize: '32px', fontWeight: 'bold', color: '#0F172A' }}>S/ {total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+                            ) : (
+                                <kbd className="mac-search-shortcut">F4</kbd>
+                            )}
                         </div>
 
-                        <div style={{ marginBottom: '15px' }}>
-                            <h3 style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '10px', color: 'var(--admin-text-main)' }}>Métodos de Pago</h3>
-                            {pagos.map((pago, index) => (
-                                <div key={index} style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-                                    <select
-                                        value={pago.metodo_pago_id}
+                        <div className="mac-pos-cats" role="tablist" aria-label="Categorías">
+                            {categoriasDisponibles.map((cat) => (
+                                <button
+                                    key={cat}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selectedCategory === cat}
+                                    className={`mac-pos-cat ${selectedCategory === cat ? 'is-active' : ''}`}
+                                    onClick={() => setSelectedCategory(cat)}
+                                >
+                                    {cat}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="mac-pos-products">
+                            {productList.length > 0 ? (
+                                productList.map((prod) => {
+                                    const out = prod.stock <= 0;
+                                    const stockMinimo = Math.max(Number(prod.stock_minimo || 0), Number(prod.stock_seguridad || 0));
+                                    const low = prod.stock > 0 && stockMinimo > 0 && prod.stock <= stockMinimo;
+                                    return (
+                                        <button
+                                            key={prod.variante_id || prod.producto_id}
+                                            type="button"
+                                            disabled={out}
+                                            className="mac-pos-tile"
+                                            onClick={() => !out && agregarAlCarrito(prod)}
+                                        >
+                                            <div>
+                                                <div className="mac-pos-tile-img">
+                                                    {prod.imagen ? (
+                                                        <img
+                                                            {...productImageProps(prod.imagen, 320, '100px')}
+                                                            alt={prod.nombre}
+                                                            loading="lazy"
+                                                            onError={(e) => {
+                                                                e.currentTarget.style.display = 'none';
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <Package size={24} strokeWidth={1.5} style={{ color: '#94a3b8' }} />
+                                                    )}
+                                                </div>
+                                                <div className="mac-pos-tile-title" style={{ marginTop: 8 }}>
+                                                    {prod.nombre}
+                                                </div>
+                                                <div className="mac-pos-tile-sku" style={{ marginTop: 2 }}>
+                                                    {prod.sku}
+                                                </div>
+                                            </div>
+
+                                            <div className="mac-pos-tile-foot">
+                                                <span className="mac-pos-tile-price">
+                                                    S/ {fmt(prod.precio)}
+                                                </span>
+                                                <span
+                                                    className={`mac-status mac-status--${
+                                                        out ? 'danger' : low ? 'warn' : 'ok'
+                                                    }`}
+                                                    style={{ height: 19, padding: '0 6px', fontSize: 10.5 }}
+                                                >
+                                                    {prod.stock}
+                                                </span>
+                                            </div>
+                                        </button>
+                                    );
+                                })
+                            ) : (
+                                <div className="mac-empty-state" style={{ gridColumn: '1 / -1' }}>
+                                    <div className="mac-empty-icon">
+                                        <Package size={20} />
+                                    </div>
+                                    <h3 className="mac-empty-title">Sin coincidencias</h3>
+                                    <p className="mac-empty-desc">
+                                        No encontramos productos disponibles con ese criterio.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+
+                    {/* Right Column: Ticket Drawer */}
+                    <aside id="pos-ticket" className="mac-card mac-pos-ticket" aria-label="Ticket de venta actual">
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                paddingBottom: 11,
+                                borderBottom: '1px solid var(--mac-divider)',
+                                marginBottom: 10,
+                            }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <span className="mac-kpi-icon" style={{ width: 28, height: 28, borderRadius: 7 }}>
+                                    <Receipt size={15} />
+                                </span>
+                                <strong style={{ fontSize: 13.5, fontWeight: 600 }}>Ticket de venta</strong>
+                                {totalUnits > 0 && (
+                                    <span className="mac-count-badge">{totalUnits} uds</span>
+                                )}
+                            </div>
+                            {carrito.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="mac-btn mac-btn--ghost"
+                                    style={{ height: 26, padding: '0 8px', fontSize: 11.5 }}
+                                    onClick={() => setCarrito([])}
+                                >
+                                    Vaciar
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Line Items */}
+                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', marginBottom: 10 }}>
+                            {carrito.length === 0 ? (
+                                <div className="mac-empty-state" style={{ padding: '32px 12px' }}>
+                                    <div className="mac-empty-icon">
+                                        <ShoppingCart size={20} />
+                                    </div>
+                                    <h3 className="mac-empty-title">Ticket vacío</h3>
+                                    <p className="mac-empty-desc">
+                                        Selecciona productos del catálogo o escanea un código de barras.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                    {carrito.map((item, index) => (
+                                        <div
+                                            key={item.variante_id || index}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 8,
+                                                padding: '8px 0',
+                                                borderBottom: '1px solid var(--mac-divider)',
+                                            }}
+                                        >
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div
+                                                    style={{
+                                                        fontSize: 12.5,
+                                                        fontWeight: 560,
+                                                        color: 'var(--mac-text-primary)',
+                                                        whiteSpace: 'nowrap',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                    }}
+                                                    title={item.producto_nombre}
+                                                >
+                                                    {item.producto_nombre}
+                                                </div>
+                                                <div style={{ fontSize: 11, color: 'var(--mac-text-tertiary)', fontVariantNumeric: 'tabular-nums' }}>
+                                                    S/ {fmt(item.precio_unitario)} c/u
+                                                </div>
+                                            </div>
+
+                                            <div className="mac-pos-stepper">
+                                                <button type="button" onClick={() => cambiarCantidad(index, -1)} aria-label="Disminuir">
+                                                    −
+                                                </button>
+                                                <span>{item.cantidad}</span>
+                                                <button type="button" onClick={() => cambiarCantidad(index, 1)} aria-label="Aumentar">
+                                                    +
+                                                </button>
+                                            </div>
+
+                                            <div
+                                                style={{
+                                                    minWidth: 68,
+                                                    textAlign: 'right',
+                                                    fontSize: 12.5,
+                                                    fontWeight: 600,
+                                                    fontVariantNumeric: 'tabular-nums',
+                                                }}
+                                            >
+                                                S/ {fmt(item.precio_unitario * item.cantidad)}
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                className="mac-icon-action"
+                                                onClick={() => eliminarItem(index)}
+                                                aria-label="Quitar ítem"
+                                            >
+                                                <Trash2 size={13.5} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Customer + Discount + Totals */}
+                        <div style={{ borderTop: '1px solid var(--mac-divider)', paddingTop: 11 }}>
+                            {/* Optional Customer Lookup */}
+                            <div
+                                style={{
+                                    padding: '9px 10px',
+                                    borderRadius: 9,
+                                    background: 'var(--mac-input-bg)',
+                                    border: '1px solid var(--mac-divider)',
+                                    marginBottom: 10,
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--mac-text-secondary)' }}>
+                                        <User size={13} style={{ color: 'var(--mac-accent)' }} />
+                                        Cliente
+                                    </span>
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr auto', gap: 6 }}>
+                                    <select aria-label="Tipo de documento del cliente" value={clienteTipo} onChange={(e) => { setClienteTipo(e.target.value); setClienteDoc(''); setClienteNombre(''); setClienteApellidos(''); setClienteTelefono(''); setClienteCorreo(''); setClienteDireccion(''); }} className="mac-select" style={{ height: 30, fontSize: 11 }}>
+                                        <option value="DNI">DNI</option>
+                                        <option value="CE">CE</option>
+                                        <option value="PAS">PAS</option>
+                                        <option value="RUC">RUC</option>
+                                        <option value="OTRO">OTRO</option>
+                                    </select>
+                                    <input
+                                        type="text"
+                                        inputMode={['DNI', 'RUC'].includes(clienteTipo) ? 'numeric' : 'text'}
+                                        maxLength={clienteTipo === 'RUC' ? 11 : clienteTipo === 'DNI' ? 8 : 20}
+                                        placeholder={clienteTipo === 'RUC' ? '11 dígitos' : clienteTipo === 'DNI' ? '8 dígitos' : 'Número de documento'}
+                                        value={clienteDoc}
                                         onChange={(e) => {
-                                            const nuevos = [...pagos];
-                                            nuevos[index].metodo_pago_id = e.target.value;
-                                            setPagos(nuevos);
+                                            const value = ['DNI', 'RUC'].includes(clienteTipo) ? e.target.value.replace(/\D/g, '') : e.target.value;
+                                            setClienteDoc(value.slice(0, clienteTipo === 'RUC' ? 11 : clienteTipo === 'DNI' ? 8 : 20));
+                                            setClienteNombre('');
+                                            setClienteApellidos('');
+                                            setClienteTelefono('');
+                                            setClienteCorreo('');
+                                            setClienteDireccion('');
                                         }}
-                                        style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid var(--admin-border)', background: 'var(--admin-surface)', color: 'var(--admin-text-main)', outline: 'none' }}
+                                        className="mac-input"
+                                        style={{ height: 30, fontSize: 12, padding: '0 9px' }}
+                                    />
+                                    <DocumentSearchButton lookup={clienteLookup} style={{ height: 30, fontSize: 11, padding: '0 10px' }} />
+                                </div>
+                                {clienteLookup.status && <div role="status" style={{ fontSize: 11, marginTop: 4 }}>{clienteLookup.status.text}</div>}
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                                    <input
+                                        type="text"
+                                        placeholder={clienteTipo === 'RUC' ? 'Razón social' : 'Nombres'}
+                                        value={clienteNombre}
+                                        onChange={(e) => setClienteNombre(e.target.value)}
+                                        className="mac-input"
+                                        style={{ height: 30, fontSize: 12, padding: '0 9px' }}
+                                    />
+                                    {clienteTipo !== 'RUC' && <input type="text" placeholder="Apellidos" value={clienteApellidos} onChange={(e) => setClienteApellidos(e.target.value)} className="mac-input" style={{ height: 30, fontSize: 12, padding: '0 9px' }} />}
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                                    <input type="tel" placeholder="Celular" value={clienteTelefono} onChange={(e) => setClienteTelefono(e.target.value)} className="mac-input" style={{ height: 30, fontSize: 12, padding: '0 9px' }} />
+                                    <input type="email" placeholder="Correo" value={clienteCorreo} onChange={(e) => setClienteCorreo(e.target.value)} className="mac-input" style={{ height: 30, fontSize: 12, padding: '0 9px' }} />
+                                </div>
+                            </div>
+
+                            {/* Discount + Payment Method */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10 }}>
+                                <div style={{ display: 'flex', gap: 4 }}>
+                                    <select
+                                        value={descuentoTipo}
+                                        onChange={(e) => setDescuentoTipo(e.target.value)}
+                                        disabled={!canDiscount}
+                                        className="mac-select"
+                                        style={{ width: 64, height: 31, padding: '0 8px', fontSize: 11.5 }}
+                                        aria-label="Tipo de descuento"
                                     >
-                                        {metodosPago.map(m => (
-                                            <option key={m.id} value={m.id}>{m.nombre}</option>
-                                        ))}
+                                        <option value="fijo">S/</option>
+                                        <option value="porcentaje">%</option>
                                     </select>
                                     <input
                                         type="number"
-                                        value={pago.monto}
-                                        onChange={(e) => {
-                                            const nuevos = [...pagos];
-                                            nuevos[index].monto = e.target.value;
-                                            setPagos(nuevos);
-                                        }}
-                                        step="0.01"
-                                        style={{ width: '100px', padding: '8px', borderRadius: '6px', border: '1px solid var(--admin-border)', background: 'var(--admin-surface)', color: 'var(--admin-text-main)', outline: 'none', textAlign: 'right' }}
+                                        min="0"
+                                        step={descuentoTipo === 'porcentaje' ? '1' : '0.50'}
+                                        placeholder="Desc."
+                                        value={descuentoValor}
+                                        disabled={!canDiscount}
+                                        onChange={(e) => setDescuentoValor(e.target.value)}
+                                        className="mac-input"
+                                        style={{ height: 31, fontSize: 12, padding: '0 8px' }}
                                     />
-                                    {pagos.length > 1 && (
-                                        <button
-                                            onClick={() => setPagos(pagos.filter((_, i) => i !== index))}
-                                            style={{ background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', border: 'none', borderRadius: '6px', padding: '8px 12px', cursor: 'pointer' }}
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    )}
                                 </div>
-                            ))}
 
-                            <button
-                                onClick={() => setPagos([...pagos, { metodo_pago_id: metodosPago?.[0]?.id || '', monto: 0 }])}
-                                style={{ background: 'transparent', color: 'var(--admin-primary)', border: '1px dashed var(--admin-primary)', borderRadius: '6px', padding: '8px', width: '100%', cursor: 'pointer', marginTop: '5px', fontSize: '13px', fontWeight: 'bold' }}
-                            >
-                                + Agregar otro método de pago
-                            </button>
+                                <div className="mac-select-wrap" style={{ minWidth: 0 }}>
+                                    <select
+                                        value={metodoPagoId}
+                                        onChange={(e) => setMetodoPagoId(e.target.value)}
+                                        className="mac-select"
+                                        style={{ height: 31, fontSize: 12 }}
+                                        aria-label="Método de pago principal"
+                                    >
+                                        {metodosPago?.map((m) => (
+                                            <option key={m.id} value={m.id}>
+                                                {m.nombre}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <span className="mac-select-chevron">
+                                        <ChevronDown size={13} />
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Breakdown */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--mac-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <span>Gravado (sin IGV)</span>
+                                    <span>S/ {fmt(subtotal)}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <span>IGV ({igv_porcentaje}%)</span>
+                                    <span>S/ {fmt(igv)}</span>
+                                </div>
+                                {montoDescuento > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--mac-accent)', fontWeight: 600 }}>
+                                        <span>Descuento aplicado</span>
+                                        <span>− S/ {fmt(montoDescuento)}</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="mac-pos-total-banner">
+                                <span style={{ fontSize: 12, fontWeight: 650, letterSpacing: '0.04em', color: 'var(--mac-text-secondary)' }}>
+                                    TOTAL A PAGAR
+                                </span>
+                                <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--mac-accent)', fontVariantNumeric: 'tabular-nums' }}>
+                                    S/ {fmt(total)}
+                                </span>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '0.85fr 1.35fr', gap: 8 }}>
+                                <button
+                                    type="button"
+                                    className="mac-btn"
+                                    disabled={carrito.length === 0 || heldBusy}
+                                    onClick={pausarVenta}
+                                    style={{ height: 38 }}
+                                >
+                                    <PauseCircle size={15} />
+                                    <span>Pausar (F8)</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="mac-btn mac-btn--primary"
+                                    disabled={carrito.length === 0}
+                                    onClick={iniciarCobro}
+                                    style={{ height: 38, fontWeight: 600 }}
+                                >
+                                    <ShoppingCart size={15} />
+                                    <span>Cobrar (F2)</span>
+                                </button>
+                            </div>
                         </div>
+                    </aside>
+                </div>
+            </div>
 
-                        {/* Validar suma */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '15px', padding: '10px', background: '#F8FAFC', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                            <span style={{ fontWeight: 'bold', color: '#64748B' }}>Falta cobrar:</span>
-                            <span style={{ fontWeight: 'bold', color: (total - pagos.reduce((sum, p) => sum + Number(p.monto), 0)) > 0 ? '#0F172A' : '#64748B' }}>
-                                S/ {Math.max(0, total - pagos.reduce((sum, p) => sum + Number(p.monto), 0)).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                            </span>
-                        </div>
+            {/* Checkout / Split Payment Liquid Glass Modal */}
+            {showCheckoutModal &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="mac-modal-backdrop"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget) setShowCheckoutModal(false);
+                        }}
+                    >
+                        <div
+                            className="mac-quicklook mac-pos-dialog"
+                            ref={checkoutDialog}
+                            tabIndex={-1}
+                            style={{ maxWidth: 440 }}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Confirmar cobro"
+                        >
+                            <header className="mac-quicklook-bar">
+                                <span className="mac-quicklook-title">Confirmar cobro de venta</span>
+                                <button
+                                    type="button"
+                                    className="mac-icon-action"
+                                    onClick={() => setShowCheckoutModal(false)}
+                                    aria-label="Cerrar"
+                                >
+                                    <X size={15} />
+                                </button>
+                            </header>
 
-                        {/* Calculadora de Vuelto y Efectivo Rápido */}
-                        {metodosPago?.find(m => m.id === pagos[0]?.metodo_pago_id)?.nombre?.toLowerCase().includes('efectivo') && pagos.length === 1 && (
-                            <div style={{ marginBottom: '20px', padding: '15px', background: '#F1F5F9', borderRadius: '8px', border: '1px dashed #CBD5E1' }}>
-                                <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#0F172A', marginBottom: '10px' }}>Efectivo Rápido y Vuelto</div>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', marginBottom: '10px' }}>
-                                    {[
-                                        { label: 'Exacto', val: total }, 
-                                        { label: 'S/20', val: 20 }, 
-                                        { label: 'S/50', val: 50 }, 
-                                        { label: 'S/100', val: 100 }
-                                    ].map(btn => (
+                            <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                                <div
+                                    style={{
+                                        padding: '14px 16px',
+                                        borderRadius: 12,
+                                        background: 'var(--mac-accent-soft)',
+                                        border: '1px solid rgba(0, 71, 151, 0.16)',
+                                        textAlign: 'center',
+                                    }}
+                                >
+                                    <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--mac-text-tertiary)' }}>
+                                        IMPORTE TOTAL
+                                    </div>
+                                    <div style={{ fontSize: 28, fontWeight: 750, color: 'var(--mac-accent)', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+                                        S/ {fmt(total)}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                        <span className="mac-label">Distribución de pago</span>
                                         <button
-                                            key={btn.label}
                                             type="button"
-                                            onClick={() => setMontoRecibido(btn.val)}
-                                            style={{ padding: '6px', fontSize: '12px', fontWeight: 'bold', background: 'white', border: '1px solid #CBD5E1', borderRadius: '6px', color: '#0F172A', cursor: 'pointer' }}
+                                            className="mac-btn mac-btn--ghost"
+                                            style={{ height: 25, padding: '0 8px', fontSize: 11.5, color: 'var(--mac-accent)' }}
+                                            onClick={() =>
+                                                setPagos([
+                                                    ...pagos,
+                                                    { metodo_pago_id: metodosPago?.[0]?.id || '', monto: Number(faltaCobrar.toFixed(2)) },
+                                                ])
+                                            }
                                         >
-                                            {btn.label}
+                                            <Plus size={12.5} /> Pago mixto
                                         </button>
-                                    ))}
-                                </div>
-                                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '4px' }}>Recibido S/</div>
-                                        <input
-                                            type="number"
-                                            value={montoRecibido}
-                                            onChange={(e) => setMontoRecibido(e.target.value)}
-                                            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '14px', fontWeight: 'bold', outline: 'none' }}
-                                        />
                                     </div>
-                                    <div style={{ flex: 1, textAlign: 'right' }}>
-                                        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '4px' }}>Vuelto S/</div>
-                                        <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#0F172A' }}>
-                                            {Number(montoRecibido) >= total ? (Number(montoRecibido) - total).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '0.00'}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
 
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                            <button
-                                type="button"
-                                onClick={() => setShowCheckoutModal(false)}
-                                style={{ flex: 1, padding: '12px', borderRadius: '8px', border: '1px solid var(--admin-border)', background: 'transparent', color: 'var(--admin-text-main)', cursor: 'pointer', fontWeight: 'bold' }}
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                type="button"
-                                onClick={completarVenta}
-                                disabled={isSelling}
-                                style={{ flex: 1, padding: '12px', background: '#004797', color: 'white', borderRadius: '8px', border: 'none', cursor: 'pointer', fontWeight: 'bold', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', transition: 'all 0.2s ease', boxShadow: '0 4px 6px -1px rgba(0, 71, 151, 0.2)' }}
-                            >
-                                <DollarSign size={18} />
-                                Confirmar Venta
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-            {/* MODAL VENTAS PAUSADAS */}
-            {showPausadas && (
-                <div style={{
-                    position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
-                    background: 'rgba(30, 41, 59, 0.4)', backdropFilter: 'blur(8px)', zIndex: 9999, animation: 'fadeIn 0.2s ease', display: 'flex', justifyContent: 'center', alignItems: 'center'
-                }}>
-                    <div style={{ background: 'white', padding: '30px', borderRadius: '12px', width: '100%', maxWidth: '500px', maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0', animation: 'slideUp 0.3s ease' }}>
-                        <h2 style={{ margin: '0 0 20px 0', color: 'var(--admin-text-main)' }}>Ventas Pausadas</h2>
-                        
-                        {ventasPausadas.length === 0 ? (
-                            <p style={{ color: 'var(--admin-text-secondary)', textAlign: 'center' }}>No hay ventas en espera.</p>
-                        ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {ventasPausadas.map(vp => (
-                                    <div key={vp.id} style={{ border: '1px solid #E5E7EB', borderRadius: '8px', padding: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div>
-                                            <div style={{ fontWeight: 'bold' }}>{vp.fecha}</div>
-                                            <div style={{ fontSize: '13px', color: '#6B7280' }}>
-                                                {vp.carrito.length} items - S/ {vp.total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        {pagos.map((pago, index) => (
+                                            <div key={index} style={{ display: 'flex', gap: 8 }}>
+                                                <div className="mac-select-wrap" style={{ flex: 1, minWidth: 0 }}>
+                                                    <select
+                                                        value={pago.metodo_pago_id}
+                                                        onChange={(e) => {
+                                                            const nuevos = [...pagos];
+                                                            nuevos[index].metodo_pago_id = e.target.value;
+                                                            setPagos(nuevos);
+                                                        }}
+                                                        className="mac-select"
+                                                    >
+                                                        {metodosPago?.map((m) => (
+                                                            <option key={m.id} value={m.id}>
+                                                                {m.nombre}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                    <span className="mac-select-chevron">
+                                                        <ChevronDown size={13} />
+                                                    </span>
+                                                </div>
+
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    value={pago.monto}
+                                                    onChange={(e) => {
+                                                        const nuevos = [...pagos];
+                                                        nuevos[index].monto = e.target.value;
+                                                        setPagos(nuevos);
+                                                    }}
+                                                    className="mac-input"
+                                                    style={{ width: 112, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+                                                />
+
+                                                {pagos.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        className="mac-icon-action"
+                                                        onClick={() => setPagos(pagos.filter((_, i) => i !== index))}
+                                                        aria-label="Eliminar línea de pago"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                )}
                                             </div>
-                                            {vp.clienteNombre && (
-                                                <div style={{ fontSize: '12px', color: '#3B82F6' }}>Cliente: {vp.clienteNombre}</div>
-                                            )}
-                                        </div>
-                                        <button 
-                                            onClick={() => recuperarVenta(vp)}
-                                            style={{ background: '#2563eb', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}>
-                                            Retomar
-                                        </button>
+                                        ))}
                                     </div>
-                                ))}
+                                </div>
+
+                                {faltaCobrar > 0.009 && (
+                                    <div className="mac-kv" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <span className="mac-kv-label" style={{ margin: 0 }}>Pendiente por cubrir</span>
+                                        <span className="mac-kv-value" style={{ color: 'var(--mac-danger)' }}>
+                                            S/ {fmt(faltaCobrar)}
+                                        </span>
+                                    </div>
+                                )}
+
+                                {isSingleCash && (
+                                    <div className="mac-kv" style={{ padding: 12 }}>
+                                        <span className="mac-kv-label" style={{ marginBottom: 8 }}>
+                                            Calculadora rápida de efectivo y vuelto
+                                        </span>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
+                                            {[
+                                                { label: 'Exacto', val: Number(total.toFixed(2)) },
+                                                { label: 'S/ 20', val: 20 },
+                                                { label: 'S/ 50', val: 50 },
+                                                { label: 'S/ 100', val: 100 },
+                                            ].map((btn) => (
+                                                <button
+                                                    key={btn.label}
+                                                    type="button"
+                                                    className="mac-btn"
+                                                    style={{ height: 28, padding: 0, fontSize: 11.5 }}
+                                                    onClick={() => setMontoRecibido(btn.val)}
+                                                >
+                                                    {btn.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'center' }}>
+                                            <div>
+                                                <span className="mac-kv-label">Efectivo recibido</span>
+                                                <input
+                                                    type="number"
+                                                    step="0.10"
+                                                    value={montoRecibido}
+                                                    onChange={(e) => setMontoRecibido(e.target.value)}
+                                                    placeholder="0.00"
+                                                    className="mac-input"
+                                                    style={{ height: 32 }}
+                                                />
+                                            </div>
+                                            <div style={{ textAlign: 'right' }}>
+                                                <span className="mac-kv-label">Vuelto a entregar</span>
+                                                <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--mac-success)', fontVariantNumeric: 'tabular-nums' }}>
+                                                    S/ {Number(montoRecibido) >= total ? fmt(Number(montoRecibido) - total) : '0.00'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                        )}
-                        
-                        <div style={{ marginTop: '20px', textAlign: 'right' }}>
-                            <button onClick={() => setShowPausadas(false)} style={{ padding: '10px 20px', background: '#E5E7EB', color: '#1E293B', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>
-                                Cerrar
-                            </button>
+
+                            <footer className="mac-quicklook-footer">
+                                <button type="button" className="mac-btn" onClick={() => setShowCheckoutModal(false)}>
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="button"
+                                    className="mac-btn mac-btn--primary"
+                                    disabled={isSelling}
+                                    onClick={completarVenta}
+                                >
+                                    <DollarSign size={15} />
+                                    <span>{isSelling ? 'Procesando…' : 'Emitir ticket y cobrar'}</span>
+                                </button>
+                            </footer>
                         </div>
-                    </div>
-                </div>
-            )}
+                    </div>,
+                    document.body
+                )}
+
+            {/* Paused Sales Modal */}
+            {showPausadas &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="mac-modal-backdrop"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget) setShowPausadas(false);
+                        }}
+                    >
+                        <div className="mac-quicklook mac-pos-dialog" ref={heldDialog} tabIndex={-1} style={{ maxWidth: 480 }} role="dialog" aria-modal="true" aria-label="Ventas en espera">
+                            <header className="mac-quicklook-bar">
+                                <span className="mac-quicklook-title">Ventas pausadas en espera ({ventasPausadas.length})</span>
+                                <button type="button" className="mac-icon-action" onClick={() => setShowPausadas(false)} aria-label="Cerrar ventas en espera">
+                                    <X size={15} />
+                                </button>
+                            </header>
+
+                            <div style={{ padding: 18, maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {heldError && <div className="panel-inline-error" role="alert">{heldError} <button type="button" onClick={() => window.location.reload()}>Reintentar</button></div>}
+                                {ventasPausadas.length === 0 ? (
+                                    <p style={{ textAlign: 'center', color: 'var(--mac-text-tertiary)', margin: '18px 0' }}>
+                                        No hay tickets en espera.
+                                    </p>
+                                ) : (
+                                    ventasPausadas.map((vp) => (
+                                        <div
+                                            key={vp.id}
+                                            className="mac-kv"
+                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '11px 13px' }}
+                                        >
+                                            <div style={{ minWidth: 0 }}>
+                                                <div style={{ fontSize: 12.5, fontWeight: 600 }}>{vp.fecha}</div>
+                                                <div style={{ fontSize: 11.5, color: 'var(--mac-text-tertiary)', marginTop: 2 }}>
+                                                    {vp.carrito.length} {vp.carrito.length === 1 ? 'ítem' : 'ítems'} ·{' '}
+                                                    <strong style={{ color: 'var(--mac-accent)' }}>S/ {fmt(vp.total)}</strong>
+                                                    {vp.clienteNombre ? ` · ${vp.clienteNombre}` : ''}
+                                                </div>
+                                            </div>
+                                            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                                                <button
+                                                    type="button"
+                                                    className="mac-icon-action"
+                                                    disabled={heldBusy}
+                                                    aria-label="Descartar venta en espera"
+                                                    onClick={() => eliminarPausada(vp.id)}
+                                                    title="Descartar"
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="mac-btn mac-btn--primary"
+                                                    style={{ height: 29, padding: '0 11px', fontSize: 12 }}
+                                                    disabled={heldBusy}
+                                                    onClick={() => recuperarVenta(vp)}
+                                                >
+                                                    Retomar
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+
+                            <footer className="mac-quicklook-footer" style={{ justifyContent: 'flex-end' }}>
+                                <button type="button" className="mac-btn" onClick={() => setShowPausadas(false)}>
+                                    Cerrar
+                                </button>
+                            </footer>
+                        </div>
+                    </div>,
+                    document.body
+                )}
         </AdminLayout>
     );
 }

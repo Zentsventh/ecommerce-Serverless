@@ -123,51 +123,15 @@ class StorefrontOperationsTest extends TestCase
         Http::assertSentCount(4);
     }
 
-    public function test_operations_and_settings_require_staff_and_render_for_an_admin(): void
+    public function test_retired_operations_settings_and_reviews_routes_are_unavailable(): void
     {
-        $this->getJson('/admin/tienda/operaciones')->assertUnauthorized();
+        $this->getJson('/admin/tienda/operaciones')->assertNotFound();
         $admin = Usuario::factory()->create();
         $role = DB::table('rol')->where('nombre', 'admin')->value('id') ?: DB::table('rol')->insertGetId(['nombre' => 'admin']);
         DB::table('usuario_rol')->insert(['usuario_id' => $admin->id, 'rol_id' => $role]);
-        $this->actingAs($admin, 'admin')->get('/admin/tienda/operaciones')->assertOk();
-        $this->get('/admin/tienda/configuracion')->assertOk();
-        $this->get('/admin/reviews')->assertOk();
-
-        $pagesPayload = [
-            'nosotros' => [['heading' => 'Quiénes somos', 'body' => '<p>KIMORA Ferretería</p>']],
-            'trabaja-con-nosotros' => [['heading' => 'Talento', 'body' => '<p>Postula</p>']],
-            'terminos' => [['heading' => 'Términos', 'body' => '<p>Condiciones</p>']],
-            'privacidad' => [['heading' => 'Privacidad', 'body' => '<p>Protección</p>']],
-            'ayuda' => [['heading' => 'Ayuda', 'body' => '<p>Soporte</p>']],
-            'devoluciones' => [['heading' => 'Devoluciones', 'body' => '<p>Garantía</p>']],
-            'faq' => [['heading' => 'FAQ', 'body' => '<p>Preguntas</p>']],
-        ];
-
-        $this->post('/admin/tienda/configuracion', [
-            'business_legal_name' => 'INVERSIONES KIMORA E.I.R.L.',
-            'business_trade_name' => 'KIMORA Ferretería',
-            'business_ruc' => '20547867352',
-            'business_taxpayer_type' => 'Empresa Individual de Responsabilidad Limitada',
-            'business_fiscal_address' => 'Av. La Industrial N.º 313 Int. 15, Asc. Girasoles de Vitarte (Mz. B Lt. 26), Ate, Lima, Lima, Perú',
-            'business_taxpayer_status' => 'Activo',
-            'business_taxpayer_condition' => 'Habido',
-            'business_activities_start' => '21/10/2026',
-            'email_contacto' => 'ventas@kimora.pe',
-            'telefono_contacto' => '+51 986 784 384',
-            'facebook_url' => 'https://www.facebook.com/inversioneskimora',
-            'instagram_url' => 'https://www.instagram.com/inversioneskimora',
-            'pickup_enabled' => true,
-            'pickup_address' => 'Av. La Industrial N.º 313 Int. 15, Asc. Girasoles de Vitarte (Mz. B Lt. 26), Ate, Lima, Lima, Perú',
-            'pickup_hours' => 'Lun - Sáb de 9:00 AM a 6:30 PM',
-            'store_free_shipping_threshold' => 1000,
-            'pages' => $pagesPayload,
-        ])->assertRedirect();
-
-        $this->assertSame('INVERSIONES KIMORA E.I.R.L.', \App\Models\ConfiguracionSitio::obtener('business_legal_name'));
-        $this->assertSame('KIMORA Ferretería', \App\Models\ConfiguracionSitio::obtener('business_trade_name'));
-        $this->assertSame('20547867352', \App\Models\ConfiguracionSitio::obtener('business_ruc'));
-        $this->assertSame('1000.00', \App\Models\ConfiguracionSitio::obtener('envio_gratis_minimo'));
-        $this->assertStringContainsString('RUC: 20547867352', (string) \App\Models\ConfiguracionSitio::obtener('business_identity'));
+        $this->actingAs($admin, 'admin')->get('/admin/tienda/operaciones')->assertNotFound();
+        $this->get('/admin/tienda/configuracion')->assertNotFound();
+        $this->get('/admin/reviews')->assertNotFound();
     }
 
     public function test_only_completed_buyers_can_publish_reviews(): void

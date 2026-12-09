@@ -1,57 +1,65 @@
 /* ========================================================
-   Brand Stories Carousel - Modern & Robust Styling
+   Marcas Oficiales — Placas rectangulares técnicas
    ======================================================== */
 
 .efe-brand-stories-section {
-    padding: 18px 24px;
-    margin: 12px auto 20px;
+    padding: 14px 18px;
+    margin: 10px auto 18px;
     max-width: 1440px;
     background: #ffffff;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .efe-brand-stories-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
-    padding: 0 4px;
+    gap: 10px;
+    margin-bottom: 10px;
 }
 
 .efe-brand-stories-title {
-    font-size: 15px;
+    font-size: 13.5px;
     font-weight: 700;
-    color: #1f2937;
+    color: #0f172a;
     margin: 0;
-    letter-spacing: -0.2px;
-    text-transform: uppercase;
-    font-family: 'Inter', sans-serif;
+}
+
+.efe-brand-clear-btn {
+    border: 0;
+    background: none;
+    color: #004797;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    padding: 0;
+}
+
+.efe-brand-clear-btn:hover {
+    text-decoration: underline;
 }
 
 .efe-brand-stories-carousel-container {
     display: flex;
     align-items: center;
-    position: relative;
+    gap: 8px;
     width: 100%;
     min-width: 0;
 }
 
 .efe-carousel-btn {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 50%;
-    width: 36px;
-    height: 36px;
+    border: 1px solid #dce4ee;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-    color: #4b5563;
-    transition: all 0.2s ease;
-    z-index: 5;
+    color: #475569;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
     flex-shrink: 0;
 }
 
@@ -59,26 +67,16 @@
     background: #f8fafc;
     color: #004797;
     border-color: #004797;
-    box-shadow: 0 4px 10px rgba(0, 71, 151, 0.15);
-}
-
-.efe-carousel-left {
-    margin-right: 8px;
-}
-
-.efe-carousel-right {
-    margin-left: 8px;
 }
 
 .efe-brand-stories-wrapper {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
+    align-items: center;
+    gap: 8px;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 6px 4px 12px 4px;
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+    padding: 2px 0;
+    scrollbar-width: none;
     scroll-behavior: smooth;
     flex: 1 1 0%;
     min-width: 0;
@@ -88,161 +86,58 @@
     display: none;
 }
 
-/* El elemento individual NUNCA debe encogerse */
-.efe-story-item {
-    display: flex;
-    flex-direction: column;
+.efe-brand-plate {
+    flex: 0 0 auto;
+    min-width: 108px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid #dce4ee;
+    background: #f8fafc;
+    color: #1e293b;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    width: 82px;
-    min-width: 82px;
-    max-width: 82px;
-    flex: 0 0 82px; /* Forzar que no se encoja */
-    flex-shrink: 0 !important;
-    text-decoration: none;
-    color: #374151;
-    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    justify-content: center;
     cursor: pointer;
-    user-select: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
-.efe-story-item:hover {
-    transform: translateY(-2px);
-}
-
-.efe-story-ring {
-    width: 68px;
-    height: 68px;
-    min-width: 68px;
-    min-height: 68px;
-    border-radius: 50%;
-    padding: 3px;
-    background: #e5e7eb;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-    transition: all 0.25s ease;
-    flex-shrink: 0 !important;
-}
-
-.efe-story-item:hover .efe-story-ring {
-    background: #004797;
-    box-shadow: 0 4px 12px rgba(0, 71, 151, 0.2);
-}
-
-.efe-story-item.is-selected .efe-story-ring {
-    background: linear-gradient(135deg, #004797 0%, #009ce0 100%);
-    box-shadow: 0 0 0 3px rgba(0, 71, 151, 0.25), 0 4px 12px rgba(0, 71, 151, 0.3);
-}
-
-.efe-story-logo {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    object-fit: contain;
+.efe-brand-plate:hover {
+    border-color: #004797;
     background: #ffffff;
-    border: 2px solid #ffffff;
-    flex-shrink: 0 !important;
+    color: #004797;
 }
 
-.efe-story-fallback-img {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    background: #f1f5f9;
-    border: 2px solid #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
+.efe-brand-plate.is-selected {
+    background: #004797;
+    border-color: #004797;
+    color: #ffffff;
+}
+
+.efe-brand-plate-logo {
+    max-height: 24px;
+    max-width: 92px;
+    object-fit: contain;
+}
+
+.efe-brand-plate-wordmark {
+    font-size: 12.5px;
     font-weight: 800;
-    color: #004797;
-    flex-shrink: 0 !important;
-    font-family: 'Inter', sans-serif;
-    letter-spacing: -0.5px;
-}
-
-.efe-story-item.is-selected .efe-story-fallback-img {
-    background: #e0f2fe;
-    color: #004797;
-}
-
-.efe-story-name {
-    font-size: 11.5px;
-    font-weight: 600;
-    text-align: center;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 100%;
-    color: #4b5563;
-    transition: color 0.2s;
-    font-family: 'Inter', sans-serif;
 }
 
-.efe-story-item:hover .efe-story-name {
-    color: #004797;
-}
-
-.efe-story-item.is-selected .efe-story-name {
-    font-weight: 700;
-    color: #004797;
-}
-
-/* ====== RESPONSIVE ====== */
-@media (max-width: 767px) {
+@media (max-width: 639px) {
     .efe-brand-stories-section {
-        padding: 14px 12px;
-        margin: 8px 12px 16px;
-        border-radius: 10px;
+        padding: 12px 14px;
     }
-
-    .efe-brand-stories-title {
-        font-size: 13.5px;
-    }
-
-    .efe-brand-stories-wrapper {
-        gap: 12px;
-    }
-
-    .efe-story-item {
-        width: 66px;
-        min-width: 66px;
-        max-width: 66px;
-        flex: 0 0 66px;
-    }
-
-    .efe-story-ring {
-        width: 58px;
-        height: 58px;
-        min-width: 58px;
-        min-height: 58px;
-    }
-
-    .efe-story-logo, .efe-story-fallback-img {
-        width: 50px;
-        height: 50px;
-        font-size: 18px;
-    }
-
-    .efe-story-name {
-        font-size: 10.5px;
-    }
-
-    .efe-carousel-btn {
-        width: 30px;
-        height: 30px;
-    }
-}
-
-@media (max-width: 480px) {
     .efe-carousel-btn {
         display: none;
     }
-    
-    .efe-brand-stories-wrapper {
-        padding: 4px 0 8px 0;
+    .efe-brand-plate {
+        min-width: 96px;
+        height: 36px;
+        padding: 0 13px;
     }
 }

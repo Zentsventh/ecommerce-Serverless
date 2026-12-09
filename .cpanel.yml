@@ -47,6 +47,16 @@ deployment:
         exit 1
       }
 
+      "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:public/images/optimized/manifest.json 2>/dev/null || {
+        echo "ERROR: Falta el manifiesto de imagenes optimizadas en HEAD. Incluye todos los archivos requeridos antes de desplegar."
+        exit 1
+      }
+      "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:scripts/check-image-assets.php 2>/dev/null || {
+        echo "ERROR: Falta el verificador de imagenes en HEAD."
+        exit 1
+      }
+      "$GIT_BIN" -C "$REPOPATH" show HEAD:scripts/check-image-assets.php | "$PHP_BIN" -- --git-head "--root=$REPOPATH"
+
       "$GIT_BIN" --version
       "$PHP_BIN" -v | head -n 1
 
@@ -136,6 +146,7 @@ deployment:
       chmod 600 .env
       chmod -R u+rwX,go+rX storage bootstrap/cache
       chmod -R u+rwX storage/framework storage/logs bootstrap/cache
+      chmod -R u+rwX,go-rwx storage/app/private
 
       echo "[4/7] Verificando dependencias PHP..."
 

@@ -47,10 +47,11 @@ return [
         'password' => env('NIUBIZ_PASSWORD'),
         'merchant_id' => env('NIUBIZ_MERCHANT_ID'),
         'env' => env('NIUBIZ_ENV', 'sandbox'),
+        'allow_sandbox_in_production' => (bool) env('NIUBIZ_ALLOW_SANDBOX_IN_PRODUCTION', false),
     ],
     'apiperu' => [
         'url' => env('API_PERU_URL'),
-        'document_url' => env('API_PERU_DOCUMENT_URL', 'https://apiperu.dev/api'),
+        'document_url' => env('API_PERU_DOCUMENT_URL', 'https://api.apiperu.dev'),
         'token' => env('API_PERU_TOKEN'),
     ],
     'openwa' => [

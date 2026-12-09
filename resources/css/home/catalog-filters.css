@@ -46,6 +46,11 @@
 .store-filter-brand small { margin-left: auto; color: #8592a4; font-size: 10px; font-weight: 400; }
 .store-filter-hint { margin: 0 0 12px; font-size: 11px; color: var(--filter-muted); }
 .store-filter-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.store-filter-price-ranges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 15px; }
+.store-filter-price-ranges button { padding: 7px 9px; border: 1px solid #dce6f2; border-radius: 7px; color: #38516e; background: #fff; font: inherit; font-size: 11px; line-height: 1.25; cursor: pointer; }
+.store-filter-price-ranges button:hover, .store-filter-price-ranges button[aria-pressed="true"] { color: #004797; border-color: #6b9fd0; background: #edf5ff; }
+.store-filter-price-ranges button:disabled { opacity: .6; cursor: wait; }
+.store-filter-price-input:has(input[aria-invalid="true"]) { border-color: #c44a43; }
 .store-filter-price-grid > div { min-width: 0; }
 .store-filter-price-grid label { display: block; margin-bottom: 7px; font-size: 11px; color: #63758b; }
 .store-filter-price-input { display: flex; align-items: center; gap: 5px; border: 1px solid var(--filter-line); border-radius: 9px; padding: 0 8px; min-height: 42px; }
@@ -75,7 +80,7 @@
 .cat-detail-content .cat-brand-grid { max-height: 180px; overflow-y: auto; padding: 3px; scrollbar-width: thin; }
 .store-filter-sidebar :is(a, button, input, summary):focus-visible { outline: 2px solid #2372ce; outline-offset: 3px; }
 .store-filter-overlay { position: fixed; inset: 0; z-index: 8999; background: #14294366; backdrop-filter: blur(3px); }
-.storefront .catalogo-sidebar.store-filter-sidebar.is-mobile { position: fixed; inset: auto 0 0; z-index: 9000; width: 100%; max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
+.efe-catalogo-page .catalogo-sidebar.store-filter-sidebar.is-mobile { position: fixed; inset: auto 0 0; z-index: 9000; width: 100%; max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
 .store-filter-sidebar.is-mobile .store-filter-panel { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); border: 0; border-radius: 22px 22px 0 0; }
 .store-filter-sidebar.is-mobile .store-filter-header { justify-content: space-between; flex-shrink: 0; padding: 20px; }
 .store-filter-sidebar.is-mobile .store-filter-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }

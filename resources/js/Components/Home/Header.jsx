@@ -4,10 +4,8 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, usePage, router } from '@inertiajs/react';
 import { LOGO_WHITE, DEFAULT_IMAGE } from './constants';
 import LoginModal from './LoginModal';
-import LocationModal from './LocationModal';
 import Swal from 'sweetalert2';
 import { useDeviceContext } from '@/Contexts/DeviceContext';
-import { useLocation } from '@/Contexts/LocationContext';
 
 /* Renderiza la cabecera principal con logo, buscador y acciones. */
 export default function Header({
@@ -19,12 +17,14 @@ export default function Header({
     searchQuery = '',
 }) {
     const { auth, globalConfig } = usePage().props;
-    const currentLogo = globalConfig?.logo_blanco_url || LOGO_WHITE;
+    const rawWhiteLogo = globalConfig?.logo_blanco_url;
+    const currentLogo =
+        !rawWhiteLogo || rawWhiteLogo.includes('logo-kimura-blanco.png')
+            ? LOGO_WHITE
+            : rawWhiteLogo;
     const user = auth?.user;
     const { isMobile, isTablet, isDesktop } = useDeviceContext();
-    const { location, setLocation } = useLocation();
     const [isLoginOpen, setIsLoginOpen] = useState(false);
-    const [isLocationOpen, setIsLocationOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState(searchQuery || '');
     const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
@@ -67,6 +67,7 @@ export default function Header({
 
     const [isListening, setIsListening] = useState(false);
     const [speechSupported, setSpeechSupported] = useState(false);
+    const [voiceNotice, setVoiceNotice] = useState('');
 
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -76,10 +77,6 @@ export default function Header({
             window.history.replaceState({}, document.title, window.location.pathname);
         }
 
-        // Listen for custom event to open location modal from other components
-        const handleOpenLocationModal = () => setIsLocationOpen(true);
-        window.addEventListener('open-location-modal', handleOpenLocationModal);
-        return () => window.removeEventListener('open-location-modal', handleOpenLocationModal);
     }, []);
     useEffect(() => {
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -104,27 +101,16 @@ export default function Header({
             };
 
             recognition.onerror = (event) => {
-                console.error('Speech recognition error', event.error);
-                if (event.error === 'not-allowed') {
-                    Swal.fire({
-                        text: 'Permiso de micrófono denegado. Permite el acceso al micrófono en la barra de direcciones.',
-                        icon: 'warning',
-                        confirmButtonColor: '#004797',
-                    });
-                } else if (event.error === 'network') {
-                    Swal.fire({
-                        text: 'Error de red: Tu navegador (como Brave) o tu Antivirus/Adblocker está bloqueando la conexión al servidor de reconocimiento de voz. Usa Chrome/Edge o desactiva los escudos de privacidad para esta función.',
-                        icon: 'error',
-                        confirmButtonColor: '#004797',
-                    });
-                } else {
-                    Swal.fire({
-                        text: `El reconocimiento de voz se detuvo: ${event.error}`,
-                        icon: 'info',
-                        confirmButtonColor: '#004797',
-                    });
-                }
                 setIsListening(false);
+                if (event.error === 'aborted' || event.error === 'no-speech') {
+                    return;
+                }
+                const message =
+                    event.error === 'not-allowed'
+                        ? 'Activa el permiso de micrófono en tu navegador para dictar tu búsqueda.'
+                        : 'Búsqueda por voz no disponible en este navegador. Escribe lo que buscas.';
+                setVoiceNotice(message);
+                setTimeout(() => setVoiceNotice(''), 4500);
             };
 
             recognition.onend = () => {
@@ -270,6 +256,13 @@ export default function Header({
                         />
                     </Link>
 
+                    {!minimal && (isMobile || isTablet) && (
+                        <button type="button" className="efe-header-cat-btn" onClick={onOpenCategories} aria-haspopup="dialog">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+                            <span>Categorías</span>
+                        </button>
+                    )}
+
                     {!minimal && (
                         <div ref={searchRef} className="efe-header-search-wrap" style={{ position: 'relative' }}
                             onBlur={handleSearchBlur} onKeyDown={event => {
@@ -294,8 +287,8 @@ export default function Header({
                                     aria-label="Buscar productos"
                                     style={{
                                         paddingRight: '80px',
-                                        backgroundColor: isListening ? '#fef2f2' : '#ffffff',
-                                        borderColor: isListening ? '#ef4444' : 'transparent',
+                                        backgroundColor: '#ffffff',
+                                        borderColor: isListening ? '#F59E0B' : 'transparent',
                                         transition: 'all 0.3s ease',
                                     }}
                                 />
@@ -309,7 +302,7 @@ export default function Header({
                                             width: '20px',
                                             height: '20px',
                                             border: '2px solid rgba(0,0,0,0.1)',
-                                            borderTop: '2px solid #2563eb',
+                                            borderTop: '2px solid #004797',
                                             borderRadius: '50%',
                                             animation: 'spin 1s linear infinite',
                                         }}
@@ -333,7 +326,7 @@ export default function Header({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            color: isListening ? '#ef4444' : '#6b7280',
+                                            color: isListening ? '#F59E0B' : '#004797',
                                             padding: '8px',
                                         }}
                                     >
@@ -376,6 +369,23 @@ export default function Header({
                                     </svg>
                                 </button>
                             </form>
+
+                            {voiceNotice && (
+                                <div
+                                    role="status"
+                                    style={{
+                                        marginTop: '6px',
+                                        padding: '6px 12px',
+                                        borderRadius: '8px',
+                                        background: 'rgba(15, 23, 42, 0.92)',
+                                        color: '#ffffff',
+                                        fontSize: '12px',
+                                        lineHeight: 1.4,
+                                    }}
+                                >
+                                    {voiceNotice}
+                                </div>
+                            )}
 
                             {showSearchDropdown && (
                                 <>
@@ -433,7 +443,7 @@ export default function Header({
                                                                 {liveResults.marcas.map((m, i) => (
                                                                     <Link
                                                                         key={i}
-                                                                        href={`/catalogo?q=${searchTerm}&marca=${encodeURIComponent(m)}`}
+                                                                        href={`/catalogo?q=${encodeURIComponent(searchTerm)}&marca=${encodeURIComponent(m)}`}
                                                                         className="efe-megamenu-chip"
                                                                     >
                                                                         {m}
@@ -790,11 +800,6 @@ export default function Header({
             </div>
 
             <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
-            <LocationModal
-                isOpen={isLocationOpen}
-                onClose={() => setIsLocationOpen(false)}
-                onLocationSelect={(loc) => setLocation(loc)}
-            />
         </header>
     );
 }

@@ -1,4 +1,4 @@
-import { loadNiubizCheckout } from '../utils/niubizCheckout';
+import { loadNiubizCheckout, getNiubizMerchantLogo, prepareNiubizMerchantLogo } from '../utils/niubizCheckout';
 import useDocumentLookup, { fullLastName } from '../Hooks/useDocumentLookup';
 import React, { useState, useEffect, useRef } from 'react';
 import { usePage } from '@inertiajs/react';
@@ -26,55 +26,12 @@ function MapUpdater({ center }) {
 import CheckoutFlow from '../Components/Home/CheckoutFlow';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import { LIMA_DISTRICTS, resolveLimaDistrictFromNominatim } from '../utils/limaDistricts';
 import '../../css/home/base.css';
 import '../../css/home/header.css';
 import '../../css/home/checkout.css';
 
-const LIMA_DISTRITOS = [
-    'Ancón',
-    'Ate',
-    'Barranco',
-    'Breña',
-    'Carabayllo',
-    'Chaclacayo',
-    'Chorrillos',
-    'Cieneguilla',
-    'Comas',
-    'El Agustino',
-    'Independencia',
-    'Jesús María',
-    'La Molina',
-    'La Victoria',
-    'Lima',
-    'Lince',
-    'Los Olivos',
-    'Lurigancho',
-    'Lurín',
-    'Magdalena del Mar',
-    'Miraflores',
-    'Pachacámac',
-    'Pucusana',
-    'Pueblo Libre',
-    'Puente Piedra',
-    'Punta Hermosa',
-    'Punta Negra',
-    'Rímac',
-    'San Bartolo',
-    'San Borja',
-    'San Isidro',
-    'San Juan de Lurigancho',
-    'San Juan de Miraflores',
-    'San Luis',
-    'San Martín de Porres',
-    'San Miguel',
-    'Santa Anita',
-    'Santa María del Mar',
-    'Santa Rosa',
-    'Santiago de Surco',
-    'Surquillo',
-    'Villa El Salvador',
-    'Villa María del Triunfo',
-].sort();
+const LIMA_DISTRITOS = [...LIMA_DISTRICTS].sort();
 
 export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, savedAddress = null, pickupLocations = [], googleMapsKey }) {
     const { auth, flash, globalConfig } = usePage().props;
@@ -87,6 +44,9 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
 
     // Estados
     const [step, setStep] = useState(1);
+    useEffect(() => {
+        if (step > 1) axios.post('/api/checkout/step-metric', { event: step === 2 ? 'checkout_review' : 'checkout_payment' }).catch(() => {});
+    }, [step]);
 
     // Estado Dirección
     const [addressSaved, setAddressSaved] = useState(false);
@@ -170,8 +130,7 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         setAddressData((prev) => ({ ...prev, [field]: value }));
     };
 
-    // Autocompletado de nombres al completar el DNI (8 dígitos), sin botón ni Enter
-    useDocumentLookup({
+    const documentLookup = useDocumentLookup({
         tipo: addressData.tipoDoc,
         numero: addressData.doc,
         onFound: ({ data }) => setAddressData((prev) => ({
@@ -335,26 +294,8 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
                         if (fullAddr) {
                             handleAddressChange('direccion', fullAddr);
                         }
-                        // Intentar autodetectar distrito
-                        const possibleFields = [
-                            addr.city_district, addr.suburb, addr.village,
-                            addr.town, addr.municipality, addr.county,
-                            addr.city, addr.state_district
-                        ];
-                        let match = null;
-                        for (const field of possibleFields) {
-                            if (field && typeof field === 'string') {
-                                const found = LIMA_DISTRITOS.find(
-                                    (d) =>
-                                        d.toLowerCase() === field.toLowerCase() ||
-                                        field.toLowerCase().includes(d.toLowerCase())
-                                );
-                                if (found) {
-                                    match = found;
-                                    break;
-                                }
-                            }
-                        }
+                        // Detectar distrito oficial de Lima Metropolitana (incluyendo centros poblados como Huaycán -> Ate)
+                        const { district: match } = resolveLimaDistrictFromNominatim(data, LIMA_DISTRITOS);
                         if (match) {
                             handleAddressChange('distrito', match);
                         }
@@ -397,9 +338,11 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         if (isCreating || loadingGps) return;
         setAddressError(null);
         const required = ['nombres', 'apellidos', 'doc', 'celular', ...(deliveryType === 'domicilio' ? ['direccion', 'distrito'] : [])];
+        const emailClean = String(facturacionData.email || '').trim();
         if (required.some(key => !String(addressData[key] || '').trim()) || !/^9[0-9]{8}$/.test(addressData.celular)
-            || (addressData.tipoDoc === 'DNI' && !/^[0-9]{8}$/.test(addressData.doc))) {
-            setAddressError('Revisa los campos obligatorios, el documento y el celular antes de continuar.');
+            || (addressData.tipoDoc === 'DNI' && !/^[0-9]{8}$/.test(addressData.doc))
+            || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
+            setAddressError('Completa todos los campos obligatorios, un correo válido, documento y celular de 9 dígitos.');
             return;
         }
         if (deliveryType === 'domicilio' && !LIMA_DISTRITOS.includes(addressData.distrito)) {
@@ -428,12 +371,13 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
                 setShippingInfo({ source: 'pickup', courier: 'Retiro en tienda', test: false });
             }
             setFacturacionData(previous => ({ ...previous,
+                email: emailClean,
                 nombres: previous.cambiarDatos ? previous.nombres : `${addressData.nombres} ${addressData.apellidos}`.trim(),
                 dni: previous.cambiarDatos ? previous.dni : addressData.tipoDoc === 'DNI' ? addressData.doc : '',
             }));
-            setBillingConfirmed(false);
+            setBillingConfirmed(true);
             setAddressSaved(true);
-            setStep(2);
+            setStep(3);
             sessionStorage.setItem('checkout_customer', String(user?.id ?? 'guest'));
             sessionStorage.setItem('checkout_address', JSON.stringify({ ...addressData, coordinates: mapCenter }));
             sessionStorage.setItem('checkout_delivery', deliveryType);
@@ -445,6 +389,7 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
 
     const [isFetchingNiubiz, setIsFetchingNiubiz] = useState(false);
     const [niubizError, setNiubizError] = useState(null);
+    const [niubizErrorCode, setNiubizErrorCode] = useState(null);
 
 
     const paymentKey = JSON.stringify({ cartItems, deliveryType, addressData, facturacionData, coupon: appliedCoupon?.codigo || '', usePoints });
@@ -487,7 +432,8 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
                 cardholderemail: facturacionData.email.trim(),
             } : {}),
             timeouturl: window.location.origin + '/checkout',
-            merchantlogo: window.location.origin + '/images/logo-kimura-color.png',
+            merchantname: globalConfig?.business_trade_name || 'KIMORA Ferretería',
+            merchantlogo: getNiubizMerchantLogo(),
             formbuttoncolor: '#004797',
             action: niubizSession.callbackUrl,
             complete: function(params) {
@@ -501,6 +447,7 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
 
         setIsFetchingNiubiz(true);
         setNiubizError(null);
+        setNiubizErrorCode(null);
         const emailValue =
             facturacionData.email || document.getElementById('checkout-email')?.value || '';
         try {
@@ -522,7 +469,10 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
             if (data.sessionKey) {
                 setNiubizSession(null);
 
-                await loadNiubizCheckout(data.env);
+                await Promise.all([
+                    loadNiubizCheckout(data.env, globalConfig?.logo_url),
+                    prepareNiubizMerchantLogo(globalConfig?.logo_url),
+                ]);
                 if (isCurrent()) setNiubizSession({ ...data, quoteKey });
 
             } else if (data.error) {
@@ -534,6 +484,7 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
             if (!isCurrent()) return;
             if (e.response && e.response.data && e.response.data.error) {
                 setNiubizError(e.response.data.error);
+                setNiubizErrorCode(e.response.data.code || null);
             } else if (e.response?.data?.errors) {
                 setNiubizError(Object.values(e.response.data.errors).flat()[0]);
             } else {
@@ -616,7 +567,7 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         pickupLocations,
         addressError, isCreating: isCreating || loadingGps, districts: LIMA_DISTRITOS,
         isCalculatingShipping, shippingCalculated, deliveryCalcError,
-        onAddressChange: handleAddressChange, onAddressSubmit: handleAddressSubmit,
+        onAddressChange: handleAddressChange, onAddressSubmit: handleAddressSubmit, documentLookup,
         onDeliveryChange: value => {
             setDeliveryType(value);
             setAddressSaved(false);
@@ -633,9 +584,11 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         couponCode, setCouponCode, appliedCoupon, couponMessage, couponPending: isApplyingCoupon,
         onApplyCoupon: handleApplyCoupon, onRemoveCoupon: () => { setAppliedCoupon(null); setCouponCode(''); setCouponMessage(null); },
         loyaltyPoints, usePoints, setUsePoints, quote: niubizSession, quoteKey: paymentKey,
-        quoteFetching: isFetchingNiubiz, quoteError: niubizError,
+        quoteFetching: isFetchingNiubiz, quoteError: niubizError, quoteErrorCode: niubizErrorCode,
         onPay: openNiubizModal, onRetry: () => setPaymentRetry(value => value + 1),
         cartItems, baseTotal: baseCartTotal, discountAmount, pointsDiscount, cartTotal, flashError: flash?.error,
+        whatsappUrl: globalConfig?.whatsapp_url || 'https://wa.me/51988262351',
+        businessRuc: globalConfig?.business_ruc || '20547867352',
     }} map={<>
         <div className="purchase-map-controls"><button type="button" className="purchase-outline" onClick={buscarEnMapa} disabled={isCreating}>Buscar dirección</button>
             <button type="button" className="purchase-outline" onClick={usarGPS} disabled={loadingGps || isCreating}>{loadingGps ? 'Ubicando…' : 'Usar mi ubicación'}</button></div>

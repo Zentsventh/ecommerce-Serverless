@@ -7,6 +7,7 @@ use App\Models\Producto;
 use App\Models\Usuario;
 use App\Services\Admin\Product\ProductManagementService;
 use App\Services\Admin\Warehouse\InventoryAuditService;
+use App\Services\Admin\Warehouse\ProductStockSummary;
 use App\Services\Admin\Warehouse\WarehouseService;
 use App\Services\Inventario\InventoryService;
 use Illuminate\Database\QueryException;
@@ -40,6 +41,34 @@ class DatabaseHardeningTest extends TestCase
     private function user(): Usuario
     {
         return Usuario::create(['nombres' => 'Staff', 'apellidos' => 'Prueba', 'email' => Str::uuid().'@example.com', 'password_hash' => bcrypt('test-fixture')]);
+    }
+
+    public function test_product_stock_summary_uses_available_stock_and_configured_threshold(): void
+    {
+        [, , $product] = $this->fixture(10);
+        $variantId = DB::table('variante')->where('producto_id', $product)->value('id');
+        DB::table('variante')->where('id', $variantId)->update([
+            'stock_minimo' => 5,
+            'stock_seguridad' => 8,
+            'stock_maximo' => 100,
+        ]);
+        DB::table('reservas_stock')->insert([
+            'session_id' => 'stock-summary-test',
+            'variante_id' => $variantId,
+            'cantidad' => 4,
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        $summary = ProductStockSummary::attach(Producto::query()->whereKey($product))->firstOrFail();
+
+        $this->assertSame(10, (int) $summary->stock_fisico);
+        $this->assertSame(4, (int) $summary->stock_reservado);
+        $this->assertSame(6, (int) $summary->stock_disponible);
+        $this->assertTrue(
+            ProductStockSummary::filter(ProductStockSummary::attach(Producto::query()), 'stock_bajo')
+                ->whereKey($product)
+                ->exists()
+        );
     }
 
     public function test_manual_adjustment_endpoint_uses_the_writer_and_records_an_actor(): void
@@ -115,8 +144,78 @@ class DatabaseHardeningTest extends TestCase
     {
         [$warehouse, $variant, $product] = $this->fixture();
         for ($i = 0; $i < 55; $i++) DB::table('variante')->insert(['producto_id' => $product, 'sku' => 'PAGE-'.$i, 'precio' => 1, 'stock' => 1, 'activo' => true]);
-        $result = app(InventoryAuditService::class)->getDashboardData();
+        $result = app(InventoryAuditService::class)->getDashboardData(['per_page' => 50]);
         $this->assertCount(50, $result['productos']->items()); $this->assertSame(56, $result['productos']->total());
         $this->assertEquals(65, $result['kpis']->stock_disponible);
+    }
+
+    public function test_inventory_charts_and_ranking_use_the_selected_period_closing_stock(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+        [$warehouse, $variant] = $this->fixture(10);
+        foreach ([['2026-11-10 12:00:00', 5, 2, 7], ['2026-12-02 12:00:00', 3, 7, 10]] as [$date, $quantity, $before, $after]) {
+            DB::table('inventario_movimientos')->insert([
+                'variante_id' => $variant, 'almacen_id' => $warehouse, 'tipo' => 'entrada',
+                'cantidad' => $quantity, 'stock_anterior' => $before, 'stock_nuevo' => $after,
+                'costo_unitario' => 3, 'created_at' => $date, 'updated_at' => $date,
+            ]);
+        }
+
+        foreach (['producto', 'categoria'] as $grouping) {
+            $result = app(InventoryAuditService::class)->getDashboardData(['periodo' => 'mes_anterior', 'agrupacion' => $grouping]);
+            $this->assertSame(2, $result['flowKpis']['inicial']['unidades']);
+            $this->assertSame(5, $result['flowKpis']['entradas']['unidades']);
+            $this->assertSame(7, $result['flowKpis']['existencias']['unidades']);
+            $this->assertSame(7, $result['topItems'][0]['valor']);
+            $this->assertSame(7, $result['comparativa'][0]['existencias']);
+            $this->assertEquals(21, $result['comparativa'][0]['valor_final']);
+            $this->assertSame(10, $result['stockAnalysis']['fisico']);
+        }
+        $this->withoutMiddleware()->actingAs($this->user(), 'admin')
+            ->get('/admin/inventario?periodo=mes_anterior&agrupacion=producto')
+            ->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('Admin/Inventario/Dashboard')
+                ->where('filters.periodo', 'mes_anterior')
+                ->where('flowKpis.existencias.unidades', 7)
+                ->where('topItems.0.valor', 7)
+                ->where('stockAnalysis.fisico', 10));
+    }
+
+    public function test_inventory_card_filters_use_available_stock_and_keep_summary_totals(): void
+    {
+        [, $normal, $product] = $this->fixture(10);
+        DB::table('variante')->where('id', $normal)->update(['stock_minimo' => 2, 'stock_seguridad' => 2]);
+        $low = DB::table('variante')->insertGetId(['producto_id' => $product, 'sku' => 'LOW-'.Str::uuid(), 'precio' => 1, 'stock' => 6, 'stock_minimo' => 3, 'stock_seguridad' => 6, 'activo' => true]);
+        $reserved = DB::table('variante')->insertGetId(['producto_id' => $product, 'sku' => 'RES-'.Str::uuid(), 'precio' => 1, 'stock' => 4, 'activo' => true]);
+        DB::table('reservas_stock')->insert(['session_id' => 'inventory-card-filters', 'variante_id' => $reserved, 'cantidad' => 4, 'expires_at' => now()->addMinutes(10)]);
+        $service = app(InventoryAuditService::class);
+
+        $result = $service->getDashboardData(['estado' => 'bajo']);
+        $this->assertSame(['total' => 3, 'disponible' => 2, 'bajo' => 1, 'agotado' => 1], $result['cardCounts']);
+        $this->assertSame(1, $result['productos']->total());
+        $this->assertEquals($low, $result['productos']->items()[0]->id);
+        $this->assertEquals(20, $result['kpis']->stock_disponible);
+        $result = $service->getDashboardData(['estado' => 'agotado']);
+        $this->assertEquals($reserved, $result['productos']->items()[0]->id);
+
+        $this->withoutMiddleware()->actingAs($this->user(), 'admin')
+            ->get('/admin/inventario?estado=bajo')
+            ->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('filters.estado', 'bajo')->where('productos.total', 1)->where('cardCounts.agotado', 1));
+    }
+
+    public function test_kardex_can_be_filtered_to_a_single_variant(): void
+    {
+        [$warehouse, $first, $product] = $this->fixture();
+        $second = DB::table('variante')->insertGetId(['producto_id' => $product, 'sku' => 'OTHER-'.Str::uuid(), 'precio' => 1, 'stock' => 1, 'activo' => true]);
+        foreach ([$first, $second] as $variant) DB::table('inventario_movimientos')->insert([
+            'variante_id' => $variant, 'almacen_id' => $warehouse, 'tipo' => 'entrada', 'cantidad' => 1,
+            'stock_anterior' => 0, 'stock_nuevo' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->withoutMiddleware()->actingAs($this->user(), 'admin')
+            ->get('/admin/inventario/movimientos?variante_id='.$first)
+            ->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('movimientos.total', 1)->where('movimientos.data.0.variante_id', $first)
+                ->where('selectedVariant.id', $first));
     }
 }

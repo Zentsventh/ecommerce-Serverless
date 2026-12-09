@@ -1,3 +1,4 @@
+import { productImageProps, imageFallback } from '../utils/productImages';
 import React, { Suspense, useEffect, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { cartPost } from '../utils/cartRequest';
@@ -5,12 +6,12 @@ import Header from '../Components/Home/Header';
 import CategoryNavBar from '../Components/Home/CategoryNavBar';
 import HeroCarousel from '../Components/Home/HeroCarousel';
 import ProductCarousel from '../Components/Home/ProductCarousel';
-import ProductCard from '../Components/Home/ProductCard';
+import FavoriteCategories from '../Components/Home/FavoriteCategories';
 import CartDrawer from '../Components/Home/CartDrawer';
 import Toast from '../Components/Home/Toast';
+import BrandShowcase from '../Components/Home/BrandShowcase';
 import LoadingSpinner from '../Components/LoadingSpinner';
 import ErrorBoundary from '../Components/ErrorBoundary';
-import { DEFAULT_IMAGE } from '../Components/Home/constants';
 
 const Footer = React.lazy(() => import('../Components/Home/Footer'));
 const CategoryDrawer = React.lazy(() => import('../Components/Home/CategoryDrawer'));
@@ -27,15 +28,31 @@ import '../../css/home/product-carousel.css';
 import '../../css/home/cart-drawer.css';
 import '../../css/home/footer.css';
 import '../../css/home/kimora-home-preview.css';
+import '../../css/home/kimora-design.css';
+import '../../css/home/store-polish.css';
 
-const fallbackBanner = [1, 2, 3, 4, 5].map((number) => ({
-    id: `kimora-hero-${number}`,
-    titulo: `Promociones de ferretería ${number}`,
-    imagen_url: `/images/banners/${number}.png`,
-    enlace_url: '/catalogo',
-}));
+const FALLBACK_HERO_BANNERS = [
+    { id: 'campana-1', titulo: 'Rotomartillos y demoledores profesionales', imagen_url: '/images/banners/1.png', enlace_url: '/catalogo?categoria=perforacion-y-demolicion' },
+    { id: 'campana-2', titulo: 'Amoladoras, taladros y sierras eléctricas', imagen_url: '/images/banners/2.png', enlace_url: '/catalogo?categoria=amoladoras-y-desbaste' },
+    { id: 'campana-3', titulo: 'Ofertas de la semana en maquinaria y herramientas', imagen_url: '/images/banners/3.png', enlace_url: '/catalogo?ofertas=1' },
+    { id: 'campana-4', titulo: 'Compresoras, pistolas de calor y taller', imagen_url: '/images/banners/4.png', enlace_url: '/catalogo?categoria=aire-pintura-y-calor' },
+    { id: 'campana-5', titulo: 'Hidrolavadoras y aspiradoras industriales', imagen_url: '/images/banners/5.png', enlace_url: '/catalogo?categoria=limpieza-industrial' },
+];
 
-export default function Home({ categoriaProductos = [], mejorSemana = [], banners = [], logoUrl }) {
+const formatMoney = (value) =>
+    new Intl.NumberFormat('es-PE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(Number(value || 0));
+
+export default function Home({
+    categoriaProductos = [],
+    mejorSemana = [],
+    masVendidos = [],
+    topMarcas = [],
+    banners = [],
+    logoUrl,
+}) {
     const [isCartOpen, setIsCartOpen] = useState(false);
     const [isCatOpen, setIsCatOpen] = useState(false);
     const [quickViewProduct, setQuickViewProduct] = useState(null);
@@ -44,28 +61,76 @@ export default function Home({ categoriaProductos = [], mejorSemana = [], banner
     const [isListModalOpen, setIsListModalOpen] = useState(false);
     const [listModalProduct, setListModalProduct] = useState(null);
 
-    const { cart, flash, globalConfig } = usePage().props;
+    const { cart, flash, globalConfig, commercePolicy = {} } = usePage().props;
 
-    const heroBanners = Array.isArray(banners) && banners.length > 0
-        ? banners.filter((b) => b.posicion === 'hero' || !b.posicion)
-        : fallbackBanner;
+    const dbHeroBanners = Array.isArray(banners)
+        ? banners.filter((b) => (b.posicion === 'hero' || !b.posicion) && b.imagen_url)
+        : [];
+    const heroBanners = dbHeroBanners.length > 0 ? dbHeroBanners : FALLBACK_HERO_BANNERS;
+
+    // Solo consideramos móvil dedicado cuando la imagen móvil es distinta a la panorámica de escritorio
+    const hasDedicatedMobileBanners =
+        heroBanners.length > 0 &&
+        heroBanners.every(
+            (banner) =>
+                Boolean(banner.imagen_mobile_url) &&
+                banner.imagen_mobile_url !== banner.imagen_url
+        );
+
+    const featuredProduct = Array.isArray(mejorSemana)
+        ? mejorSemana.find(
+              (product) =>
+                  product.stock > 0 && product.imagen && Number(product.precio_actual) > 0
+          ) || null
+        : null;
 
     const categoriesWithProducts = Array.isArray(categoriaProductos)
         ? categoriaProductos.filter((cat) => Array.isArray(cat.productos) && cat.productos.length > 0)
         : [];
 
-    const [activeCatId, setActiveCatId] = useState(() => categoriesWithProducts[0]?.id ?? null);
+    const prioritizeAvailable = (list = [], limit = 12) => {
+        const items = Array.isArray(list) ? list : [];
+        const available = items.filter((p) => Number(p.stock) > 0);
+        const soldOut = items.filter((p) => !(Number(p.stock) > 0));
+        return (available.length >= 5 ? available : [...available, ...soldOut]).slice(0, limit);
+    };
 
-    useEffect(() => {
-        if (!activeCatId && categoriesWithProducts.length > 0) {
-            setActiveCatId(categoriesWithProducts[0].id);
+    const categoryHref = (cat) =>
+        cat.slug
+            ? `/catalogo?categoria=${encodeURIComponent(cat.slug)}`
+            : `/catalogo?categoria_id=${cat.id}`;
+
+    const weeklyDeals = prioritizeAvailable(
+        mejorSemana.filter(
+            (product) =>
+                Number(product.precio_actual) > 0 &&
+                Number(product.precio_anterior) > Number(product.precio_actual)
+        ),
+        14
+    );
+
+    const showcasedIds = new Set(weeklyDeals.map((product) => String(product.id)));
+    const availablePicks = [];
+    const pickCategories = categoriesWithProducts.slice(1);
+    const maxPicks = Math.max(0, ...pickCategories.map((category) => category.productos.length));
+    for (let index = 0; index < maxPicks && availablePicks.length < 12; index += 1) {
+        for (const category of pickCategories) {
+            const product = category.productos[index];
+            if (product && Number(product.stock) > 0 && !showcasedIds.has(String(product.id))) {
+                availablePicks.push(product);
+                showcasedIds.add(String(product.id));
+                if (availablePicks.length === 12) break;
+            }
         }
-    }, [categoriesWithProducts.length, activeCatId]);
+    }
 
-    const activeCategory =
-        categoriesWithProducts.find((c) => c.id === activeCatId) ||
-        categoriesWithProducts[0] ||
-        null;
+    const bestSellersClean = prioritizeAvailable(masVendidos, 12);
+    const secondaryShowcaseProducts =
+        bestSellersClean.length >= 4 ? bestSellersClean : availablePicks;
+    const secondaryShowcaseTitle =
+        bestSellersClean.length >= 4 ? 'Equipos más comprados' : 'Selección disponible en almacén';
+    const secondaryShowcaseLink =
+        bestSellersClean.length >= 4 ? '/catalogo?mas_vendidos=1' : '/catalogo?disponibles=1';
 
     useEffect(() => {
         const handleOpenCart = () => setIsCartOpen(true);
@@ -94,57 +159,64 @@ export default function Home({ categoriaProductos = [], mejorSemana = [], banner
 
     const handleQuickViewAddToCart = (product, quantity, _event, buyNow = false) => {
         setAddingIds((prev) => ({ ...prev, [product.id]: 'adding' }));
-        cartPost('/cart/add', {
-            producto_id: product.id,
-            variante_id: product.variante_id,
-            cantidad: quantity,
-            precio: product.precio_actual,
-        }, {
-            preserveScroll: true,
-            onSuccess: () => {
-                setAddingIds((prev) => ({ ...prev, [product.id]: 'success' }));
-                setIsQuickViewOpen(false);
-                if (buyNow) {
-                    router.visit('/checkout');
-                    return;
-                }
-                window.dispatchEvent(new CustomEvent('open-cart'));
-                setTimeout(() => {
+        cartPost(
+            '/cart/add',
+            {
+                producto_id: product.id,
+                variante_id: product.variante_id,
+                cantidad: quantity,
+                precio: product.precio_actual,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setAddingIds((prev) => ({ ...prev, [product.id]: 'success' }));
+                    setIsQuickViewOpen(false);
+                    if (buyNow) {
+                        router.visit('/checkout');
+                        return;
+                    }
+                    window.dispatchEvent(new CustomEvent('open-cart'));
+                    setTimeout(() => {
+                        setAddingIds((prev) => ({ ...prev, [product.id]: null }));
+                    }, 1000);
+                },
+                onError: () => {
                     setAddingIds((prev) => ({ ...prev, [product.id]: null }));
-                }, 1000);
-            },
-            onError: () => {
-                setAddingIds((prev) => ({ ...prev, [product.id]: null }));
-            },
-        });
+                },
+            }
+        );
     };
 
-    /* Imágenes reales locales para el Mosaico Bento */
     const bentoSoldaduraImg =
         categoriesWithProducts.find((c) => c.slug === 'soldadura-y-corte')?.imagen ||
         '/images/ferretec/categorias/soldadura-y-corte.png';
-    const bentoPerforacionImg =
-        categoriesWithProducts.find((c) => c.slug === 'perforacion-y-demolicion')?.imagen ||
-        '/images/ferretec/categorias/perforacion-y-demolicion.png';
-    const bentoAmoladoraImg =
-        categoriesWithProducts.find((c) => c.slug === 'amoladoras-y-desbaste')?.imagen ||
-        '/images/ferretec/categorias/amoladoras-y-desbaste.png';
+    const deliveryArea = commercePolicy.delivery_area || 'Lima Metropolitana';
+    const seoDescription =
+        globalConfig?.seo_description && !/todo el per[uú]/i.test(globalConfig.seo_description)
+            ? globalConfig.seo_description
+            : `KIMORA Ferretería: máquinas de soldar, taladros, amoladoras, demoledores y herramientas profesionales con entrega en ${deliveryArea} y retiro en sede Ate.`;
 
     return (
         <ErrorBoundary>
             <div className="efe-home">
+                <h1 className="kimura-visually-hidden">
+                    KIMORA Ferretería: equipos y herramientas profesionales
+                </h1>
                 <Head>
-                    <title>{globalConfig?.seo_title || `${globalConfig?.business_trade_name || 'KIMORA Ferretería'} | Tu tienda de productos de Ferretería`}</title>
+                    <title>
+                        {globalConfig?.seo_title ||
+                            `${globalConfig?.business_trade_name || 'KIMORA Ferretería'} | Herramientas y maquinaria`}
+                    </title>
+                    <meta head-key="description" name="description" content={seoDescription} />
                     <meta
-                        head-key="description"
-                        name="description"
-                        content={globalConfig?.seo_description || 'KIMORA Ferretería: máquinas de soldar, taladros, amoladoras, demoledores, compresoras y herramientas profesionales con entrega rápida.'}
+                        property="og:title"
+                        content={
+                            globalConfig?.seo_title ||
+                            `${globalConfig?.business_trade_name || 'KIMORA Ferretería'} | Herramientas y maquinaria`
+                        }
                     />
-                    <meta property="og:title" content={globalConfig?.seo_title || `${globalConfig?.business_trade_name || 'KIMORA Ferretería'} | Tu tienda de productos de Ferretería`} />
-                    <meta
-                        property="og:description"
-                        content={globalConfig?.seo_description || 'KIMORA Ferretería: máquinas de soldar, taladros, amoladoras, demoledores, compresoras y herramientas profesionales con entrega rápida.'}
-                    />
+                    <meta property="og:description" content={seoDescription} />
                     <meta property="og:type" content="website" />
                 </Head>
 
@@ -165,199 +237,123 @@ export default function Home({ categoriaProductos = [], mejorSemana = [], banner
                     />
                 )}
 
-                {/* 1. HERO COMPACTO */}
-                <div className="kimora-preview-hero">
-                    <HeroCarousel banners={heroBanners.length > 0 ? heroBanners : fallbackBanner} />
+                {/* 1. HERO: carrusel panorámico en escritorio + composición legible en móvil */}
+                <div className={`kimora-preview-hero${!hasDedicatedMobileBanners ? ' has-mobile-hero' : ''}`}>
+                    <HeroCarousel banners={heroBanners} />
+
+                    {!hasDedicatedMobileBanners && (
+                        <div className="kimura-home-shell kimura-mobile-hero-wrap">
+                            <section className="kimura-mobile-hero" aria-label="Oferta principal">
+                                <div className="kimura-mobile-hero-copy">
+                                    <span className={`kimura-mobile-hero-kicker${featuredProduct?.descuento > 0 ? ' is-offer' : ''}`}>
+                                        {featuredProduct?.descuento > 0
+                                            ? `Oferta -${featuredProduct.descuento}%`
+                                            : 'Destacado en stock'}
+                                    </span>
+                                    <h2>
+                                        {featuredProduct
+                                            ? featuredProduct.nombre
+                                            : 'Maquinaria y herramientas para taller y obra'}
+                                    </h2>
+                                    {featuredProduct ? (
+                                        <div className="kimura-mobile-hero-pricing">
+                                            <span className="kimura-mobile-hero-price">
+                                                S/ {formatMoney(featuredProduct.precio_actual)}
+                                            </span>
+                                            {featuredProduct.precio_anterior > featuredProduct.precio_actual && (
+                                                <span className="kimura-mobile-hero-old">
+                                                    S/ {formatMoney(featuredProduct.precio_anterior)}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <p className="kimura-mobile-hero-sub">
+                                            Entrega en {deliveryArea} y retiro gratis en sede Ate.
+                                        </p>
+                                    )}
+                                    <div className="kimura-mobile-hero-actions">
+                                        <Link
+                                            href={
+                                                featuredProduct
+                                                    ? `/producto/${featuredProduct.slug || featuredProduct.id}`
+                                                    : '/catalogo?ofertas=1'
+                                            }
+                                            className="kimura-mobile-hero-btn"
+                                        >
+                                            {featuredProduct ? 'Ver equipo' : 'Ver ofertas'}
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                <line x1="5" y1="12" x2="19" y2="12" />
+                                                <polyline points="12 5 19 12 12 19" />
+                                            </svg>
+                                        </Link>
+                                        <Link href="/catalogo" className="kimura-mobile-hero-secondary">
+                                            Catálogo
+                                        </Link>
+                                    </div>
+                                </div>
+
+                                <Link
+                                    href={
+                                        featuredProduct
+                                            ? `/producto/${featuredProduct.slug || featuredProduct.id}`
+                                            : '/catalogo'
+                                    }
+                                    className="kimura-mobile-hero-stage"
+                                    aria-label={featuredProduct ? featuredProduct.nombre : 'Explorar catálogo'}
+                                >
+                                    <img
+                                        {...productImageProps(featuredProduct?.imagen || bentoSoldaduraImg, 640, '90vw')}
+                                        alt=""
+                                        loading="eager"
+                                        fetchPriority="high"
+                                        onError={imageFallback}
+                                    />
+                                </Link>
+                            </section>
+                        </div>
+                    )}
                 </div>
 
-                {/* Categorías favoritas de la tienda */}
-                {categoriaProductos.length > 0 && (
-                    <section className="kimura-home-shell kimura-home-section kimura-favorite-section" aria-label="Categorías favoritas">
-                        <h2 className="kimura-favorite-title">Las categorías <strong>favoritas</strong></h2>
+                <FavoriteCategories categories={categoriaProductos} />
 
-                        <div className="kimura-cat-strip">
-                            {categoriaProductos.slice(0, 6).map((cat) => {
-                                const imgSrc =
-                                    cat.image ||
-                                    cat.imagen ||
-                                    cat.productos?.[0]?.imagen ||
-                                    DEFAULT_IMAGE;
-                                const href = cat.slug
-                                    ? `/catalogo?categoria=${encodeURIComponent(cat.slug)}`
-                                    : `/catalogo?categoria_id=${cat.id}`;
-
-                                return (
-                                    <Link key={cat.id} href={href} className="kimura-cat-tile">
-                                        <span className="kimura-cat-label">{cat.nombre} <span aria-hidden="true">›</span></span>
-                                        <div className="kimura-cat-avatar">
-                                            <img
-                                                src={imgSrc}
-                                                alt={cat.nombre}
-                                                loading="lazy"
-                                                onError={(e) => {
-                                                    e.currentTarget.onerror = null;
-                                                    e.currentTarget.src = DEFAULT_IMAGE;
-                                                }}
-                                            />
-                                        </div>
-                                    </Link>
-                                );
-                            })}
-                        </div>
-                    </section>
-                )}
-
-                {/* 3. OFERTAS DE LA SEMANA (Carrusel compacto de 5 columnas) */}
-                {Array.isArray(mejorSemana) && mejorSemana.length > 0 && (
-                    <section className="kimura-home-shell kimura-home-section" aria-label="Ofertas destacadas">
-                        <div className="kimura-deals-box">
+                {/* 2. OFERTAS DE LA SEMANA (Gancho comercial principal) */}
+                {weeklyDeals.length > 0 && (
+                    <section className="kimura-home-shell kimura-home-section" aria-label="Ofertas de la semana">
+                        <div className="kimura-deals-box kimura-offers-box kimura-offers-highlight">
                             <div className="kimura-sec-head">
-                                <div>
-                                    <span className="kimura-deals-badge">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                                        </svg>
-                                        Oportunidades de la semana
-                                    </span>
-                                    <h2 className="kimura-sec-title">Ofertas destacadas en maquinaria</h2>
+                                <div className="kimura-offers-head-group">
+                                    <span className="kimura-offers-badge">Precios rebajados</span>
+                                    <h2 className="kimura-sec-title">Ofertas de la semana</h2>
                                 </div>
                                 <Link href="/catalogo?ofertas=1" className="kimura-sec-link">
                                     Ver todas las ofertas →
                                 </Link>
                             </div>
 
-                            <ProductCarousel products={mejorSemana} />
+                            <ProductCarousel products={weeklyDeals} />
                         </div>
                     </section>
                 )}
 
-                {/* 4. MOSAICO COMERCIAL BENTO (Ritmo visual estilo Falabella / Sodimac) */}
-                <section className="kimura-home-shell kimura-home-section" aria-label="Especiales ferreteros">
-                    <div className="kimura-bento-grid">
-                        <Link
-                            href="/catalogo?categoria=soldadura-y-corte"
-                            className="kimura-bento-card tone-1"
-                        >
-                            <div className="kimura-bento-copy">
-                                <span className="kimura-bento-tag">Línea Industrial</span>
-                                <h3>Soldadura &amp; Corte</h3>
-                                <p>Inversoras MMA, MIG/MAG, TIG, plasma y caretas fotosensibles.</p>
-                                <span className="kimura-bento-cta">Ver soldadoras →</span>
-                            </div>
-                            <div className="kimura-bento-art">
-                                <img src={bentoSoldaduraImg} alt="Soldadura y Corte" loading="lazy" />
-                            </div>
-                        </Link>
+                {/* 3. MARCAS OFICIALES (Intercaladas para ritmo visual estilo retail) */}
+                <BrandShowcase brands={topMarcas} title="Las mejores marcas para tus proyectos" />
 
-                        <Link
-                            href="/catalogo?categoria=perforacion-y-demolicion"
-                            className="kimura-bento-card tone-2"
-                        >
-                            <div className="kimura-bento-copy">
-                                <span className="kimura-bento-tag">Alto Impacto</span>
-                                <h3>Perforación &amp; Obra</h3>
-                                <p>Taladros percutores, rotomartillos SDS Plus/Max y demoledores.</p>
-                                <span className="kimura-bento-cta">Ver equipos →</span>
-                            </div>
-                            <div className="kimura-bento-art">
-                                <img src={bentoPerforacionImg} alt="Perforación y Demolición" loading="lazy" />
-                            </div>
-                        </Link>
-
-                        <Link
-                            href="/catalogo?categoria=amoladoras-y-desbaste"
-                            className="kimura-bento-card tone-3"
-                        >
-                            <div className="kimura-bento-copy">
-                                <span className="kimura-bento-tag">Taller Profesional</span>
-                                <h3>Amoladoras &amp; Desbaste</h3>
-                                <p>Esmeriles angulares, rectificadoras y pulidoras de uso continuo.</p>
-                                <span className="kimura-bento-cta">Equipar taller →</span>
-                            </div>
-                            <div className="kimura-bento-art">
-                                <img src={bentoAmoladoraImg} alt="Amoladoras y Desbaste" loading="lazy" />
-                            </div>
-                        </Link>
-                    </div>
-                </section>
-
-                {/* 5. VITRINA INTERACTIVA POR PESTAÑAS (Todas las categorías en 1 solo bloque organizado) */}
-                {categoriesWithProducts.length > 0 && activeCategory && (
-                    <section className="kimura-home-shell kimura-home-section" aria-label="Vitrina por categorías">
-                        <div className="kimura-tabs-showcase">
-                            <div className="kimura-sec-head" style={{ marginBottom: '12px' }}>
-                                <div>
-                                    <span className="kimura-sec-eyebrow">Catálogo organizado sin scroll infinito</span>
-                                    <h2 className="kimura-sec-title">Explora equipos por categoría</h2>
-                                </div>
-                                <Link
-                                    href={
-                                        activeCategory.slug
-                                            ? `/catalogo?categoria=${encodeURIComponent(activeCategory.slug)}`
-                                            : `/catalogo?categoria_id=${activeCategory.id}`
-                                    }
-                                    className="kimura-sec-link"
-                                >
-                                    Ver todo en {activeCategory.nombre} →
+                {/* 5. EQUIPOS MÁS COMPRADOS / SELECCIÓN EN ALMACÉN (una sola vitrina limpia sin fatiga) */}
+                {secondaryShowcaseProducts.length > 0 && (
+                    <section
+                        className="kimura-home-shell kimura-home-section"
+                        aria-labelledby="secondary-showcase-title"
+                    >
+                        <div className="kimura-deals-box">
+                            <div className="kimura-sec-head">
+                                <h2 id="secondary-showcase-title" className="kimura-sec-title">
+                                    {secondaryShowcaseTitle}
+                                </h2>
+                                <Link href={secondaryShowcaseLink} className="kimura-sec-link">
+                                    Ver selección completa →
                                 </Link>
                             </div>
-
-                            {/* Pestañas interactivas de las 8 categorías */}
-                            <div className="kimura-cat-tabs-bar" role="tablist" aria-label="Categorías">
-                                {categoriesWithProducts.map((cat) => {
-                                    const isSelected = cat.id === activeCategory.id;
-                                    return (
-                                        <button
-                                            key={cat.id}
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={isSelected}
-                                            className={`kimura-cat-tab-btn ${isSelected ? 'is-active' : ''}`}
-                                            onClick={() => setActiveCatId(cat.id)}
-                                        >
-                                            <span>{cat.nombre}</span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* Subcategorías rápidas de la categoría seleccionada */}
-                            {Array.isArray(activeCategory.subcategorias) &&
-                                activeCategory.subcategorias.length > 0 && (
-                                    <div className="kimura-subcat-bar">
-                                        <div className="kimura-subcat-chips">
-                                            {activeCategory.subcategorias.map((sub) => (
-                                                <Link
-                                                    key={sub.id}
-                                                    href={`/catalogo?categoria=${encodeURIComponent(activeCategory.slug || '')}&subcategoria=${encodeURIComponent(sub.slug || sub.nombre)}`}
-                                                    className="kimura-subcat-chip"
-                                                >
-                                                    {sub.nombre}
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                            {/* Grilla compacta de 5 columnas x 2 filas (10 productos) */}
-                            <div className="kimura-showcase-grid">
-                                {activeCategory.productos.slice(0, 10).map((prod) => (
-                                    <ProductCard key={prod.id} product={prod} />
-                                ))}
-                            </div>
-
-                            <div className="kimura-showcase-footer">
-                                <Link
-                                    href={
-                                        activeCategory.slug
-                                            ? `/catalogo?categoria=${encodeURIComponent(activeCategory.slug)}`
-                                            : `/catalogo?categoria_id=${activeCategory.id}`
-                                    }
-                                    className="kimura-view-more-btn"
-                                >
-                                    Explorar todos los productos de {activeCategory.nombre} →
-                                </Link>
-                            </div>
+                            <ProductCarousel products={secondaryShowcaseProducts} />
                         </div>
                     </section>
                 )}
@@ -366,7 +362,11 @@ export default function Home({ categoriaProductos = [], mejorSemana = [], banner
                     <Footer />
                 </Suspense>
 
-                <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} cart={cart} />
+                <CartDrawer
+                    isOpen={isCartOpen}
+                    onClose={() => setIsCartOpen(false)}
+                    cart={cart}
+                />
 
                 <Suspense fallback={<LoadingSpinner />}>
                     <CategoryDrawer

@@ -410,7 +410,7 @@ class StorefrontIntegrityTest extends TestCase
         ]);
         $cart = [1 => ['id' => 1, 'nombre' => 'Producto', 'variante_id' => 2, 'cantidad' => 2, 'precio' => 9999]];
         $checkout = \Mockery::mock(\App\Services\Checkout\CheckoutService::class);
-        $checkout->shouldReceive('validateAndCalculateTotal')->times(5)->andReturnUsing(function ($items, $coupon, $shipping) use ($cart) {
+        $checkout->shouldReceive('validateAndCalculateTotal')->times(6)->andReturnUsing(function ($items, $coupon, $shipping) use ($cart) {
             $current = $cart; $current[1]['precio'] = 50;
             return ['total' => 100, 'totalConDescuento' => 100 + $shipping, 'descuentoMonto' => 0, 'puntosUsados' => 0, 'couponId' => null, 'cart' => $current];
         });
@@ -447,5 +447,13 @@ class StorefrontIntegrityTest extends TestCase
             ->assertJsonPath('env', 'production')->assertJsonMissingPath('testCard');
         $this->assertNotSame($renewed->json('purchaseNumber'), $production->json('purchaseNumber'));
         \Illuminate\Support\Facades\Http::assertSentCount(8);
+
+        // A rejected gateway login must not reserve stock or create another order.
+        config(['services.niubiz.env' => 'sandbox']);
+        \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        \Illuminate\Support\Facades\Http::fake(['*/api.security/*' => \Illuminate\Support\Facades\Http::response('Unauthorized access', 401)]);
+        $this->withSession(['niubiz_quote' => null])->postJson('/api/checkout/niubiz/session', $payload)
+            ->assertStatus(503)->assertJsonPath('code', 'gateway_unavailable');
     }
 }

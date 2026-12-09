@@ -7,13 +7,13 @@
 :root {
     /* Primary palette - Elegant Blue (#004797) */
     --admin-primary: #004797;
-    --admin-primary-light: #3379C2;
+    --admin-primary-light: #004797;
     --admin-primary-lighter: #E5F0FA;
     --admin-primary-glow: rgba(0, 71, 151, 0.2);
-    --admin-primary-dark: #003670;
+    --admin-primary-dark: #004797;
     
-    --admin-accent: #00A3E0;
-    --admin-accent-glow: rgba(0, 163, 224, 0.3);
+    --admin-accent: #F59E0B;
+    --admin-accent-glow: rgba(245, 158, 11, 0.3);
 
     /* Light backgrounds */
     --admin-bg: #F0F3F8;
@@ -22,7 +22,7 @@
     --admin-card-hover: #F8FAFC;
 
     /* Sidebar - Elegant Blue Gradient Theme */
-    --admin-sidebar-bg: linear-gradient(135deg, #001f3f 0%, #004797 100%);
+    --admin-sidebar-bg: #004797;
     --admin-sidebar-hover: rgba(255, 255, 255, 0.1);
     --admin-sidebar-active-bg: rgba(255, 255, 255, 0.15);
     --admin-sidebar-text: rgba(255, 255, 255, 0.75);
@@ -40,15 +40,15 @@
     /* Status - Monochromatic/Elegant hints */
     --admin-success: #004797;
     --admin-success-bg: #E5F0FA;
-    --admin-warning: #3379C2;
+    --admin-warning: #F59E0B;
     --admin-warning-bg: #F0F3F8;
-    --admin-error: #003670;
+    --admin-error: #004797;
     --admin-error-bg: #E5F0FA;
-    --admin-info: #1A6BB8;
+    --admin-info: #004797;
     --admin-info-bg: #E6F0FA;
 
     /* Gradients */
-    --admin-gradient-primary: linear-gradient(135deg, #1A6BB8 0%, #004797 50%, #002851 100%);
+    --admin-gradient-primary: linear-gradient(135deg, #004797 0%, #004797 100%);
     --admin-gradient-soft: linear-gradient(135deg, #F0F3F8 0%, #E5F0FA 100%);
 
     /* Shadows - Extra Soft for Elegance */
@@ -73,7 +73,7 @@ body { background: var(--admin-bg); margin: 0; padding: 0; }
 .admin-layout {
     display: flex;
     min-height: 100vh;
-    font-family: 'Inter', -apple-system, sans-serif;
+    font-family: 'Manrope Variable', -apple-system, sans-serif;
     color: var(--admin-text-main);
     background: var(--admin-bg);
 }
@@ -258,7 +258,7 @@ body { background: var(--admin-bg); margin: 0; padding: 0; }
     border-radius: 10px;
     width: 280px;
     font-size: 13px;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     outline: none;
     background: var(--admin-bg);
     color: var(--admin-text-main);
@@ -291,7 +291,7 @@ body { background: var(--admin-bg); margin: 0; padding: 0; }
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -633,7 +633,7 @@ body { background: var(--admin-bg); margin: 0; padding: 0; }
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -652,7 +652,7 @@ body { background: var(--admin-bg); margin: 0; padding: 0; }
     border-radius: 10px;
     font-size: 12px;
     font-weight: 600;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     text-decoration: none;
     transition: all 0.2s;
     cursor: pointer;
@@ -725,7 +725,7 @@ body { background: var(--admin-bg); margin: 0; padding: 0; }
     border: 1px solid var(--admin-border);
     outline: none;
     font-size: 13px;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     color: var(--admin-text-main);
     background: #FFFFFF;
     transition: all 0.2s;
@@ -845,7 +845,7 @@ select.admin-form-input { appearance: auto; cursor: pointer; }
     color: var(--admin-text-secondary);
     text-decoration: none;
     border-radius: 8px;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Manrope Variable', sans-serif;
     font-size: 12px;
     transition: all 0.2s;
 }

@@ -110,16 +110,19 @@ RULES;
         if ($response['type'] === 'functionCall') {
             // Transferir a humano
             $reason = $response['data']['args']['reason'] ?? 'Solicitud del cliente';
-            $conversation->update([
-                'status' => 'waiting',
-                'is_bot_paused' => true,
-                'bot_paused_at' => now(),
-            ]);
+            app(\App\Services\Omnichannel\TicketAssignmentService::class)->handoffToHuman($conversation);
+            $conversation->refresh();
 
-            $transferMessage = '¡Claro! Ya le pasé tu consulta a uno de nuestros asesores para que te atienda personalmente. En un momento te responde por aquí.';
+            $transferMessage = $conversation->assigned_user_id
+                ? '¡Claro! Un asesor atenderá tu consulta por aquí.'
+                : '¡Claro! Tu consulta está en espera para que un asesor te atienda por aquí.';
             $this->sendBotReply($conversation, $inboundMessage, $transferMessage, $whatsapp, $tokens, $durationMs, $response['provider'] ?? 'gemini');
 
-            broadcast(new ConversationUpdated($conversation))->toOthers();
+            try {
+                broadcast(new ConversationUpdated($conversation))->toOthers();
+            } catch (\Throwable $e) {
+                Log::warning('WhatsApp realtime unavailable after handoff', ['type' => get_class($e)]);
+            }
             return;
         }
 
@@ -201,7 +204,11 @@ RULES;
         ]);
 
         // 4. Broadcast al panel
-        broadcast(new NewMessageReceived($botMessage))->toOthers();
-        broadcast(new ConversationUpdated($conversation->refresh()))->toOthers();
+        try {
+            broadcast(new NewMessageReceived($botMessage))->toOthers();
+            broadcast(new ConversationUpdated($conversation->refresh()))->toOthers();
+        } catch (\Throwable $e) {
+            Log::warning('WhatsApp realtime unavailable after reply', ['type' => get_class($e)]);
+        }
     }
 }

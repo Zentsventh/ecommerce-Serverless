@@ -1,25 +1,33 @@
 import { cartPost } from '../../utils/cartRequest';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, CreditCard, Heart, Home, LayoutGrid, LogOut, MapPin, Package, Plus, Search, Settings, Shield, Star, Trash2 } from 'lucide-react';
+import { productImageProps } from '../../utils/productImages';
 
 export const accountMoney = value => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(value) || 0);
 export function AccountProductImage({ src, name = '' }) {
     const [failed, setFailed] = useState(false);
-    useEffect(() => setFailed(false), [src]);
-    return <span className="account-product-image">{src && !failed ? <img src={src} alt={name} loading="lazy" onError={() => setFailed(true)} /> : <Package size={24} aria-hidden="true" />}</span>;
+    const thumbnail = productImageProps(src, 320, '72px').src;
+    const original = productImageProps(src, 1600, '72px').src;
+    const [useOriginal, setUseOriginal] = useState(false);
+    useEffect(() => { setFailed(false); setUseOriginal(false); }, [src]);
+    return <span className="account-product-image">{src && !failed ? <img src={useOriginal ? original : thumbnail} alt={name} loading="lazy" onError={() => thumbnail !== original && !useOriginal ? setUseOriginal(true) : setFailed(true)} /> : <Package size={24} aria-hidden="true" />}</span>;
 }
 const sections = [
     ['home', 'Resumen', LayoutGrid], ['compras', 'Mis compras', Package], ['perfil', 'Datos personales', Shield],
     ['direcciones', 'Direcciones', MapPin], ['listas', 'Mis listas', Heart], ['puntos', 'Mis puntos', Star],
-    ['tarjetas', 'Tarjetas', CreditCard], ['sesiones', 'Dispositivos', Home],
+    ['sesiones', 'Dispositivos', Home],
     ['configuracion', 'Configurar cuenta', Settings],
 ];
 export function AccountNavigation({ current, onChange }) {
+    const navigationRef = useRef(null);
+    useEffect(() => {
+        if (!window.matchMedia('(max-width: 1023px)').matches) return;
+        navigationRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }, [current]);
     return <aside className="account-navigation">
-        <label className="account-mobile-navigation">Sección de mi cuenta<select value={current} onChange={event => onChange(event.target.value)}>{sections.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <nav className="account-desktop-navigation" aria-label="Mi cuenta"><p>MI CUENTA</p>{sections.map(([value, label, Icon]) => <button key={value} type="button" aria-current={current === value ? 'page' : undefined} className={current === value ? 'is-active' : ''} onClick={() => onChange(value)}><Icon size={18} />{label}</button>)}</nav>
-        <button type="button" className="account-logout" onClick={() => router.post('/logout')}><LogOut size={16} />Cerrar sesión</button>
+        <nav ref={navigationRef} className="account-desktop-navigation" aria-label="Secciones de mi cuenta"><p>SECCIONES</p>{sections.map(([value, label, Icon]) => <button key={value} type="button" aria-current={current === value ? 'page' : undefined} className={current === value ? 'is-active' : ''} onClick={() => onChange(value)}><Icon size={18} aria-hidden="true" />{label}</button>)}</nav>
+        <button type="button" className="account-logout" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => router.post('/logout')}><LogOut size={16} aria-hidden="true" />Cerrar sesión</button>
     </aside>;
 }
 export function AccountOrders({ orders }) {

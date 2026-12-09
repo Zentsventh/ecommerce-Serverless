@@ -63,6 +63,34 @@ return new class extends Migration
     public function up(): void
     {
         $sqlite = Schema::getConnection()->getDriverName() === 'sqlite';
+        // Preflight must finish before dropping any FK, column or table: MySQL
+        // DDL commits implicitly, so a later failure cannot roll it back.
+        $occupied = [];
+        foreach (self::DROP as $table) {
+            if ($sqlite && in_array($table, self::SQLITE_KEEP, true)) {
+                continue;
+            }
+            if (Schema::hasTable($table) && DB::table($table)->exists()) {
+                $occupied[] = $table;
+            }
+        }
+        if (! $sqlite) {
+            foreach (self::COLUMNS as $table => $columns) {
+                if (! Schema::hasTable($table)) continue;
+                foreach ($columns as $column) {
+                    if (Schema::hasColumn($table, $column) && DB::table($table)->whereNotNull($column)->exists()) {
+                        $occupied[] = $table.'.'.$column;
+                    }
+                }
+            }
+        }
+        if ($occupied !== []) {
+            // Preserve the complete legacy graph, including FKs and linking
+            // columns, until an operator has exported and reviewed the data.
+            \Illuminate\Support\Facades\Log::warning('Limpieza omitida para preservar datos', ['occupied' => $occupied]);
+            $this->syncFeatureFlags();
+            return;
+        }
         Schema::withoutForeignKeyConstraints(function () use ($sqlite) {
             $this->dropForeignKeysToRemovedTables();
             $this->dropLinkingColumns();

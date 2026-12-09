@@ -10,6 +10,8 @@ use App\Models\Marca;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Variante;
+use App\Services\Operations\ReportDataset;
+use App\Services\Orders\OrderTransitions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -17,6 +19,12 @@ use Illuminate\Support\Facades\DB;
 
 class CatalogQueryService
 {
+    private const TECHNICAL_FILTER_KEYS = [
+        'potencia' => ['POTENCIA'],
+        'voltaje' => ['VOLTAJE', 'VOLTAJE EN VACÍO', 'Voltaje en vacío', 'Voltaje en vacio', 'TENSIÓN'],
+        'uso' => ['USO'],
+    ];
+
     private array $ecommerceStocksMemo = [];
 
     private ?int $almacenEcommerceIdMemo = null;
@@ -27,16 +35,18 @@ class CatalogQueryService
     {
         $categorias = $this->getCachedBaseCategories();
         // Cache only membership. Mutable images, prices and stock are loaded in batches.
-        $idsByCategory = Cache::remember('home_category_product_ids_v3', 3600, function () use ($categorias) {
+        $idsByCategory = Cache::remember('home_category_product_ids_v4', 900, function () use ($categorias) {
             $ids = [];
             foreach ($categorias as $category) {
                 $familyIds = $this->getAllCategoryDescendantIds($category->id);
-                $ids[$category->id] = Producto::where('activo', true)
-                    ->whereHas('categorias', fn ($q) => $q->whereIn('categoria.id', $familyIds))
+                $catQuery = Producto::where('activo', true)
+                    ->whereHas('categorias', fn ($q) => $q->whereIn('categoria.id', $familyIds));
+                $this->applyInStockFirstOrder($catQuery, includeReservations: false);
+                $ids[$category->id] = $catQuery
                     ->orderByDesc(\App\Services\Storefront\VariantPricing::displayQuery(true))
-                    ->orderByDesc('id')
+                    ->orderByDesc('producto.id')
                     ->limit(10)
-                    ->pluck('id')
+                    ->pluck('producto.id')
                     ->all();
             }
             return $ids;
@@ -46,37 +56,55 @@ class CatalogQueryService
         $displayed = $available->pluck('id')->unique();
         $idsByCategory = array_intersect_key($idsByCategory, array_flip($displayed->all()));
         $products = Producto::where('activo', true)->whereIn('id', collect($idsByCategory)->flatten()->unique()->all())
-            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias'])->get()->keyBy('id');
-        $weeklyIds = Cache::remember('home_weekly_product_ids_v3', 3600, function () {
-            $discounted = Producto::where('activo', true)
+            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias', 'productoEspecificaciones'])->get()->keyBy('id');
+        $weeklyIds = Cache::remember('home_weekly_product_ids_v4', 900, function () {
+            $discountedQuery = Producto::where('activo', true)
                 ->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))
-                ->where(\App\Services\Storefront\VariantPricing::displayQuery(true), '>', 0)
+                ->where(\App\Services\Storefront\VariantPricing::displayQuery(true), '>', 0);
+            $this->applyInStockFirstOrder($discountedQuery, includeReservations: false);
+            $discounted = $discountedQuery
                 ->orderByDesc(\App\Services\Storefront\VariantPricing::displayQuery(true))
-                ->orderByDesc('id')
+                ->orderByDesc('producto.id')
                 ->limit(12)
-                ->pluck('id')
+                ->pluck('producto.id')
                 ->all();
             if (count($discounted) >= 10) {
                 return $discounted;
             }
-            $extra = Producto::where('activo', true)
+            $extraQuery = Producto::where('activo', true)
                 ->whereNotIn('id', $discounted)
-                ->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))
+                ->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true));
+            $this->applyInStockFirstOrder($extraQuery, includeReservations: false);
+            $extra = $extraQuery
                 ->orderByDesc('created_at')
-                ->orderByDesc('id')
+                ->orderByDesc('producto.id')
                 ->limit(12 - count($discounted))
-                ->pluck('id')
+                ->pluck('producto.id')
                 ->all();
             return array_merge($discounted, $extra);
         });
         $weeklyProducts = Producto::where('activo', true)->whereIn('id', $weeklyIds)
-            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes'])->get()->keyBy('id');
-        $this->preloadStocks($products->values()->merge($weeklyProducts->values())
+            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'productoEspecificaciones'])->get()->keyBy('id');
+        $bestSellerIds = Cache::remember('home_best_seller_ids_v2', 900, function () {
+            $bestQuery = Producto::where('activo', true)
+                ->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))
+                ->joinSub($this->salesByProduct(), 'catalog_sales', fn ($join) => $join->on('catalog_sales.producto_id', '=', 'producto.id'));
+            $this->applyInStockFirstOrder($bestQuery, includeReservations: false);
+            return $bestQuery
+                ->orderByDesc('catalog_sales.unidades')->orderByDesc('producto.id')
+                ->limit(12)->pluck('producto.id')->all();
+        });
+        $bestSellerProducts = Producto::where('activo', true)->whereIn('id', $bestSellerIds)
+            ->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))
+            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'productoEspecificaciones'])->get()->keyBy('id');
+        $this->preloadStocks($products->values()->merge($weeklyProducts->values())->merge($bestSellerProducts->values())
             ->flatMap(fn ($product) => $product->variantes->pluck('id'))->filter()->unique()->all());
         $menu = $this->getCategoryMenu();
         $categoriaProductos = $categorias->map(function ($category) use ($idsByCategory, $products, $menu) {
-            $formattedProds = collect($idsByCategory[$category->id] ?? [])->map(fn ($id) => $products->get($id))
-                ->filter()->map(fn ($product) => $this->formatProducto($product))->values();
+            $formattedProds = $this->prioritizeFormattedByStock(
+                collect($idsByCategory[$category->id] ?? [])->map(fn ($id) => $products->get($id))
+                    ->filter()->map(fn ($product) => $this->formatProducto($product))->values()
+            );
             $catImg = null;
             if ($category->slug) {
                 foreach (['png', 'jpg', 'webp'] as $ext) {
@@ -97,8 +125,14 @@ class CatalogQueryService
                 'productos' => $formattedProds,
             ];
         });
-        $mejorSemana = collect($weeklyIds)->map(fn ($id) => $weeklyProducts->get($id))->filter()
-            ->map(fn ($product) => $this->formatProducto($product))->values();
+        $mejorSemana = $this->prioritizeFormattedByStock(
+            collect($weeklyIds)->map(fn ($id) => $weeklyProducts->get($id))->filter()
+                ->map(fn ($product) => $this->formatProducto($product))->values()
+        );
+        $masVendidos = $this->prioritizeFormattedByStock(
+            collect($bestSellerIds)->map(fn ($id) => $bestSellerProducts->get($id))->filter()
+                ->map(fn ($product) => $this->formatProducto($product))->values()
+        );
 
         $banners = Cache::remember('home_banners', 3600, function () {
             $now = now()->toDateTimeString();
@@ -115,7 +149,7 @@ class CatalogQueryService
                 ->get();
         });
 
-        $topMarcas = Cache::remember('home_top_marcas_v2', 3600, function () {
+        $topMarcas = Cache::remember('home_top_marcas_v5', 3600, function () {
             $counts = DB::table('producto')
                 ->where('activo', 1)
                 ->whereNull('deleted_at')
@@ -123,7 +157,8 @@ class CatalogQueryService
                 ->select('marca_id', DB::raw('count(*) as total'))
                 ->groupBy('marca_id')
                 ->orderByDesc('total')
-                ->limit(24)
+                ->orderBy('marca_id')
+                ->limit(30)
                 ->get();
             $marcaIds = $counts->pluck('marca_id')->toArray();
             if (empty($marcaIds)) return collect();
@@ -135,7 +170,7 @@ class CatalogQueryService
                 }
                 $slug = \Illuminate\Support\Str::slug($nombre);
                 $logoUrl = null;
-                foreach (['png', 'jpg', 'webp'] as $ext) {
+                foreach (['svg', 'png', 'jpg', 'webp'] as $ext) {
                     $rel = "/images/ferretec/marcas/{$slug}.{$ext}";
                     if (is_file(public_path(ltrim($rel, '/')))) {
                         $logoUrl = $rel;
@@ -162,9 +197,23 @@ class CatalogQueryService
         return [
             'categoriaProductos' => $categoriaProductos,
             'mejorSemana' => $mejorSemana,
+            'masVendidos' => $masVendidos,
             'banners' => $banners,
             'topMarcas' => $topMarcas,
         ];
+    }
+
+    private function salesByProduct(): \Illuminate\Database\Query\Builder
+    {
+        $states = array_merge(OrderTransitions::REVENUE_STATES, array_map('ucfirst', OrderTransitions::REVENUE_STATES));
+        $web = ReportDataset::apply(DB::table('pedido_item as i')->join('pedido as o', 'o.id', '=', 'i.pedido_id'), 'pedido', 'o')
+            ->whereIn('o.estado', $states)->select('i.variante_id', 'i.cantidad');
+        $pos = ReportDataset::apply(DB::table('venta_pos_items as i')->join('ventas_pos as o', 'o.id', '=', 'i.venta_pos_id'), 'ventas_pos', 'o')
+            ->select('i.variante_id', 'i.cantidad');
+        return DB::query()->fromSub($web->unionAll($pos), 'sales')
+            ->join('variante as sold_variant', 'sold_variant.id', '=', 'sales.variante_id')
+            ->groupBy('sold_variant.producto_id')
+            ->selectRaw('sold_variant.producto_id, SUM(sales.cantidad) as unidades');
     }
 
     public function getCatalogData(array $filters): array
@@ -181,7 +230,7 @@ class CatalogQueryService
 
         $categorias = $this->getCachedBaseCategories();
 
-        $query = Producto::where('activo', 1)->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias']);
+        $query = Producto::where('activo', 1)->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias', 'productoEspecificaciones']);
 
         $categoriaActiva = null;
         $subcategoriaActiva = null;
@@ -199,39 +248,47 @@ class CatalogQueryService
                 $query->whereRaw('1 = 0');
             }
         } elseif ($subcategoriaParam && $categoriaParam) {
-            $catPadre = $categorias->first(fn ($c) => $c->nombre === $categoriaParam)
-                ?? Categoria::where('nombre', $categoriaParam)->where('activa', true)->first();
+            $catPadre = Categoria::where('activa', true)
+                ->where(fn ($q) => $q->where('nombre', $categoriaParam)->orWhere('slug', $categoriaParam))->first();
             if ($catPadre) {
-                $subcat = Categoria::where('nombre', $subcategoriaParam)
+                $subcat = Categoria::where(fn ($q) => $q->where('nombre', $subcategoriaParam)->orWhere('slug', $subcategoriaParam))
                     ->where('categoria_padre_id', $catPadre->id)
                     ->where('activa', true)
-                    ->first()
-                    ?? ($catPadre->subcategorias ? $catPadre->subcategorias->first(fn ($s) => $s->nombre === $subcategoriaParam) : null);
+                    ->first();
                 if ($subcat) {
                     $subcategoriaActiva = $subcat;
                     $categoriaActiva = $catPadre;
                     $catIds = $this->getAllCategoryDescendantIds($subcat->id);
                     $query->whereHas('categorias', fn ($q) => $q->whereIn('categoria.id', $catIds));
+                } else {
+                    $query->whereRaw('1 = 0');
                 }
+            } else {
+                $query->whereRaw('1 = 0');
             }
         } elseif ($subcategoriaParam) {
-            $subcat = Categoria::where('nombre', $subcategoriaParam)->where('activa', true)->first();
+            $subcat = Categoria::where('activa', true)
+                ->where(fn ($q) => $q->where('nombre', $subcategoriaParam)->orWhere('slug', $subcategoriaParam))->first();
             if ($subcat) {
                 $root = $this->getRootCategory($subcat);
                 $categoriaActiva = $root;
                 $subcategoriaActiva = $subcat;
                 $catIds = $this->getAllCategoryDescendantIds($subcat->id);
                 $query->whereHas('categorias', fn ($q) => $q->whereIn('categoria.id', $catIds));
+            } else {
+                $query->whereRaw('1 = 0');
             }
         } elseif ($categoriaParam) {
-            $cat = $categorias->first(fn ($c) => $c->nombre === $categoriaParam)
-                ?? Categoria::where('nombre', $categoriaParam)->where('activa', true)->first();
+            $cat = Categoria::where('activa', true)
+                ->where(fn ($q) => $q->where('nombre', $categoriaParam)->orWhere('slug', $categoriaParam))->first();
             if ($cat) {
                 $root = $this->getRootCategory($cat);
                 $categoriaActiva = $root;
                 $subcategoriaActiva = $cat->id === $root->id ? null : $cat;
                 $catIds = $this->getAllCategoryDescendantIds($cat->id);
                 $query->whereHas('categorias', fn ($q) => $q->whereIn('categoria.id', $catIds));
+            } else {
+                $query->whereRaw('1 = 0');
             }
         }
 
@@ -246,6 +303,31 @@ class CatalogQueryService
 
         if ($searchQuery) {
             $this->applySmartSearch($query, $searchQuery);
+        }
+
+        // Facets come from the current category/search context, before applying
+        // optional filters, so each choice remains discoverable.
+        $facetProducts = (clone $query)->withoutEagerLoads()->select('producto.id');
+        $technicalRows = DB::table('producto_especificaciones')
+            ->whereIn('producto_id', $facetProducts)
+            ->whereIn('clave', array_values(array_unique(array_merge(...array_values(self::TECHNICAL_FILTER_KEYS)))))
+            ->whereRaw('LENGTH(valor) BETWEEN 1 AND 45')
+            ->select('clave', 'valor')->selectRaw('COUNT(DISTINCT producto_id) as total')
+            ->groupBy('clave', 'valor')->get();
+        $technicalFilters = collect(self::TECHNICAL_FILTER_KEYS)->mapWithKeys(function ($keys, $name) use ($technicalRows) {
+            $options = $technicalRows->filter(fn ($row) => in_array($row->clave, $keys, true))
+                ->groupBy('valor')->map(fn ($rows, $value) => [
+                    'value' => $value,
+                    'count' => $rows->sum('total'),
+                ])->sortByDesc('count')->take(30)->values();
+            return [$name => $options];
+        });
+
+        foreach (self::TECHNICAL_FILTER_KEYS as $name => $keys) {
+            if (! empty($filters[$name])) {
+                $query->whereHas('productoEspecificaciones', fn ($specs) => $specs
+                    ->whereIn('clave', $keys)->where('valor', $filters[$name]));
+            }
         }
 
         $marcaCounts = (clone $query)->withoutEagerLoads()
@@ -263,7 +345,7 @@ class CatalogQueryService
             $logoUrl = null;
             if ($nombre !== 'Sin marca') {
                 $slug = \Illuminate\Support\Str::slug($nombre);
-                foreach (['png', 'jpg', 'webp'] as $ext) {
+                foreach (['svg', 'png', 'jpg', 'webp'] as $ext) {
                     $rel = "/images/ferretec/marcas/{$slug}.{$ext}";
                     if (is_file(public_path(ltrim($rel, '/')))) {
                         $logoUrl = $rel;
@@ -293,12 +375,34 @@ class CatalogQueryService
             $query->where(\App\Services\Storefront\VariantPricing::displayQuery(true), '>', 0);
         }
 
-        if ($masVendidos) {
-            $cutoff = Producto::where('activo', 1)->orderByDesc('created_at')->skip(94)->value('created_at');
-            if ($cutoff) {
-                $query->where('producto.created_at', '>=', $cutoff);
-            }
+        if (! empty($filters['disponibles'])) {
+            $warehouseId = $this->ecommerceWarehouseId();
+            $now = now()->toDateTimeString();
+            $sessionId = (string) session()->getId();
+            $query->whereHas('variantes', function ($variants) use ($warehouseId, $now, $sessionId) {
+                $variants->where('activo', true)->whereRaw(
+                    'EXISTS (
+                        SELECT 1 FROM stock_almacen sa_f
+                        WHERE sa_f.variante_id = variante.id
+                          AND sa_f.almacen_id = ?
+                          AND sa_f.cantidad > COALESCE((
+                              SELECT SUM(r.cantidad) FROM reservas_stock r
+                              WHERE r.variante_id = variante.id AND r.expires_at > ? AND r.session_id != ?
+                          ), 0)
+                    )',
+                    [$warehouseId, $now, $sessionId]
+                );
+            });
         }
+
+        if ($masVendidos) {
+            $query->joinSub($this->salesByProduct(), 'catalog_sales', fn ($join) => $join->on('catalog_sales.producto_id', '=', 'producto.id'))
+                ->select('producto.*');
+        }
+
+        // Priorizar siempre productos con stock disponible antes que los agotados,
+        // incluso dentro del mismo nivel de coincidencia de búsqueda o criterio de orden.
+        $this->applyInStockFirstOrder($query);
 
         if ($sort === 'precio_asc' || $sort === 'precio_desc') {
             $direction = $sort === 'precio_asc' ? 'asc' : 'desc';
@@ -306,16 +410,15 @@ class CatalogQueryService
                 \App\Services\Storefront\VariantPricing::displayQuery(),
                 $direction
             );
+            $query->orderByDesc('producto.id');
         } elseif ($sort === 'descuento') {
             $query->orderByDesc(\App\Services\Storefront\VariantPricing::displayQuery(true));
             $query->orderByDesc('producto.id');
         } elseif ($masVendidos) {
-            $query->orderByDesc('producto.created_at');
+            $query->orderByDesc('catalog_sales.unidades');
             $query->orderByDesc('producto.id');
         } else {
-            if (! $searchQuery) {
-                $query->orderBy('id', 'desc');
-            }
+            $query->orderByDesc('producto.id');
         }
 
         $paginator = $query->paginate(24)->withQueryString();
@@ -349,6 +452,7 @@ class CatalogQueryService
             ],
             'categorias' => $this->getCategoryMenu(),
             'marcasDisponibles' => $marcasDisponibles,
+            'filtrosTecnicos' => $technicalFilters,
             'categoriaActiva' => $categoriaActiva ? $categoriaActiva->nombre : null,
             'subcategoriaActiva' => $subcategoriaActiva ? $subcategoriaActiva->nombre : null,
             'lateralBanners' => $lateralBanners,
@@ -363,6 +467,8 @@ class CatalogQueryService
 
         $query = Producto::where('activo', 1)->whereHas('categorias', fn ($q) => $q->where('categoria.activa', true))->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias']);
         $this->applySmartSearch($query, $q);
+        $this->applyInStockFirstOrder($query);
+        $query->orderByDesc('producto.id');
 
         $productos = $query->limit(8)->get();
 
@@ -433,34 +539,34 @@ class CatalogQueryService
             $rootCat = $this->getRootCategory($subCat);
         }
 
-        // 1. Productos relacionados ("Clientes también compraron"): priorizar misma subcategoría y completar con categoría raíz (hasta 8)
+        // 1. Productos relacionados ("Clientes también compraron"): priorizar misma subcategoría y completar con categoría raíz (hasta 8), priorizando stock disponible
         $relatedModels = collect();
         if ($subCat) {
-            $relatedModels = Producto::where('activo', 1)
+            $subRelatedQuery = Producto::where('activo', 1)
                 ->where('id', '!=', $producto->id)
                 ->whereHas('categorias', fn ($q) => $q->where('categoria.id', $subCat->id))
-                ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias'])
-                ->limit(8)
-                ->get();
+                ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias']);
+            $this->applyInStockFirstOrder($subRelatedQuery);
+            $relatedModels = $subRelatedQuery->orderByDesc('producto.id')->limit(8)->get();
         }
         if ($relatedModels->count() < 8 && $rootCat) {
             $excludeIds = $relatedModels->pluck('id')->push($producto->id)->all();
             $rootFamilyIds = $this->getAllCategoryDescendantIds($rootCat->id);
-            $extraRelated = Producto::where('activo', 1)
+            $extraRelatedQuery = Producto::where('activo', 1)
                 ->whereNotIn('id', $excludeIds)
                 ->whereHas('categorias', fn ($q) => $q->whereIn('categoria.id', $rootFamilyIds))
-                ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias'])
-                ->limit(8 - $relatedModels->count())
-                ->get();
+                ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias']);
+            $this->applyInStockFirstOrder($extraRelatedQuery);
+            $extraRelated = $extraRelatedQuery->orderByDesc('producto.id')->limit(8 - $relatedModels->count())->get();
             $relatedModels = $relatedModels->concat($extraRelated);
         }
         if ($relatedModels->count() < 4) {
             $excludeIds = $relatedModels->pluck('id')->push($producto->id)->all();
-            $fallbackRelated = Producto::where('activo', 1)
+            $fallbackRelatedQuery = Producto::where('activo', 1)
                 ->whereNotIn('id', $excludeIds)
-                ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias'])
-                ->limit(8 - $relatedModels->count())
-                ->get();
+                ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias']);
+            $this->applyInStockFirstOrder($fallbackRelatedQuery);
+            $fallbackRelated = $fallbackRelatedQuery->orderByDesc('producto.id')->limit(8 - $relatedModels->count())->get();
             $relatedModels = $relatedModels->concat($fallbackRelated);
         }
 
@@ -491,12 +597,12 @@ class CatalogQueryService
             ?? ['medicion-y-niveles-laser', 'herramientas-a-bateria', 'caretas-y-accesorios-soldadura'];
 
         $excludeForComp = $relatedModels->pluck('id')->push($producto->id)->all();
-        $complementaryModels = Producto::where('activo', 1)
+        $complementaryQuery = Producto::where('activo', 1)
             ->whereNotIn('id', $excludeForComp)
             ->whereHas('categorias', fn ($q) => $q->whereIn('categoria.slug', $targetCompSlugs))
-            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias'])
-            ->limit(6)
-            ->get();
+            ->with(['marca', 'variantes' => fn ($q) => $q->where('activo', true)->orderBy('precio')->orderBy('id'), 'imagenes', 'categorias']);
+        $this->applyInStockFirstOrder($complementaryQuery);
+        $complementaryModels = $complementaryQuery->orderByDesc('producto.id')->limit(6)->get();
 
         $allModelsToPreload = collect([$producto])->concat($relatedModels)->concat($complementaryModels);
         $varianteIds = $allModelsToPreload->flatMap(fn ($p) => $p->variantes->pluck('id'))->filter()->unique()->values()->all();
@@ -516,6 +622,7 @@ class CatalogQueryService
 
         return [
             'producto' => $this->formatProducto($producto, true),
+            'pickupLocations' => $this->pickupOptionsMemo ??= \App\Services\Shipping\PickupService::options(),
             'detalles' => [
                 'especificaciones' => $producto->productoEspecificaciones->map(fn ($pe) => ['nombre' => $pe->clave, 'valor' => $pe->valor])->values(),
                 'todas_imagenes' => $producto->imagenes->pluck('url')->values(),
@@ -666,13 +773,85 @@ class CatalogQueryService
         });
     }
 
+    private function ecommerceWarehouseId(): int
+    {
+        return $this->almacenEcommerceIdMemo ??= (int) ConfiguracionSitio::obtener('almacen_ecommerce_id', 1);
+    }
+
+    private function applyInStockFirstOrder(Builder $query, bool $includeReservations = true): Builder
+    {
+        $warehouseId = $this->ecommerceWarehouseId();
+
+        if (! $includeReservations) {
+            return $query->orderByRaw(
+                'CASE WHEN EXISTS (
+                    SELECT 1
+                    FROM variante v_stk
+                    INNER JOIN stock_almacen sa_stk
+                        ON sa_stk.variante_id = v_stk.id
+                        AND sa_stk.almacen_id = ?
+                    WHERE v_stk.producto_id = producto.id
+                        AND v_stk.activo = 1
+                        AND v_stk.deleted_at IS NULL
+                        AND sa_stk.cantidad > 0
+                ) THEN 1 ELSE 0 END DESC',
+                [$warehouseId]
+            );
+        }
+
+        $now = now()->toDateTimeString();
+        $sessionId = (string) session()->getId();
+
+        return $query->orderByRaw(
+            'CASE WHEN EXISTS (
+                SELECT 1
+                FROM variante v_stk
+                INNER JOIN stock_almacen sa_stk
+                    ON sa_stk.variante_id = v_stk.id
+                    AND sa_stk.almacen_id = ?
+                WHERE v_stk.producto_id = producto.id
+                    AND v_stk.activo = 1
+                    AND v_stk.deleted_at IS NULL
+                    AND sa_stk.cantidad > COALESCE((
+                        SELECT SUM(r_stk.cantidad)
+                        FROM reservas_stock r_stk
+                        WHERE r_stk.variante_id = v_stk.id
+                            AND r_stk.expires_at > ?
+                            AND r_stk.session_id != ?
+                    ), 0)
+            ) THEN 1 ELSE 0 END DESC',
+            [$warehouseId, $now, $sessionId]
+        );
+    }
+
+    private function prioritizeFormattedByStock(Collection $items): Collection
+    {
+        [$inStock, $outOfStock] = $items->partition(fn ($item) => ((int) ($item->stock ?? 0)) > 0);
+
+        return $inStock->concat($outOfStock)->values();
+    }
+
     private function preloadStocks(array $varianteIds): void
     {
-        if (!$varianteIds) return;
-        $stocks = DB::table('variante')->whereIn('id', $varianteIds)->pluck('stock', 'id')->all();
-        $reserved = DB::table('reservas_stock')->whereIn('variante_id',$varianteIds)->where('expires_at','>',now())->where('session_id','!=',session()->getId())
-            ->selectRaw('variante_id, SUM(cantidad) as quantity')->groupBy('variante_id')->pluck('quantity','variante_id');
-        foreach ($varianteIds as $id) $this->ecommerceStocksMemo[$id] = max(0, (int) ($stocks[$id] ?? 0) - (int) ($reserved[$id] ?? 0));
+        if (! $varianteIds) {
+            return;
+        }
+        $warehouseId = $this->ecommerceWarehouseId();
+        $stocks = DB::table('stock_almacen')
+            ->where('almacen_id', $warehouseId)
+            ->whereIn('variante_id', $varianteIds)
+            ->pluck('cantidad', 'variante_id')
+            ->all();
+        $reserved = DB::table('reservas_stock')
+            ->whereIn('variante_id', $varianteIds)
+            ->where('expires_at', '>', now())
+            ->where('session_id', '!=', session()->getId())
+            ->selectRaw('variante_id, SUM(cantidad) as quantity')
+            ->groupBy('variante_id')
+            ->pluck('quantity', 'variante_id');
+        foreach ($varianteIds as $id) {
+            $this->ecommerceStocksMemo[$id] = max(0, (int) ($stocks[$id] ?? 0) - (int) ($reserved[$id] ?? 0));
+        }
     }
 
     private function getRootCategory(Categoria $cat): Categoria
@@ -752,6 +931,10 @@ class CatalogQueryService
             'descripcion' => $detail ? $prod->descripcion : null,
             'garantias' => $detail ? $prod->garantias : null,
             'marca' => $prod->marca ? $prod->marca->nombre : null,
+            'dato_tecnico' => $prod->relationLoaded('productoEspecificaciones')
+                ? $prod->productoEspecificaciones->first(fn ($spec) => in_array($spec->clave, ['POTENCIA', 'VOLTAJE', 'VOLTAJE EN VACÍO', 'Voltaje en vacío', 'Voltaje en vacio', 'USO', 'CAPACIDAD DE TANQUE'], true) && mb_strlen(trim($spec->valor)) <= 32)
+                    ?->only(['clave', 'valor'])
+                : null,
             'marca_id' => $prod->marca_id,
             'precio_actual' => $precio_actual,
             'imagen' => $imagen_url,

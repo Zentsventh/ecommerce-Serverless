@@ -32,51 +32,33 @@ class PanelAuditRemediationTest extends TestCase
         return $user;
     }
 
-    public function test_promotion_edit_update_and_delete_use_the_requested_record(): void
+    public function test_promotion_admin_routes_are_retired(): void
     {
         $this->actingAs($this->staff(), 'admin');
-        $promo = Promocion::create(['nombre'=>'Original', 'tipo_descuento'=>'porcentaje', 'valor_descuento'=>10, 'activa'=>true]);
-        $other = Promocion::create(['nombre'=>'Otra', 'tipo_descuento'=>'porcentaje', 'valor_descuento'=>5, 'activa'=>true]);
-        $this->get('/admin/promociones/'.$promo->id.'/edit')->assertOk()->assertInertia(fn ($page) => $page->where('promocion.id', $promo->id));
-        $this->put('/admin/promociones/'.$promo->id, ['nombre'=>'Editada', 'tipo_descuento'=>'porcentaje', 'valor_descuento'=>20, 'activa'=>true, 'productos'=>[]])->assertRedirect('/admin/promociones');
-        $this->assertSame('Editada', $promo->fresh()->nombre);
-        $this->assertSame('Otra', $other->fresh()->nombre);
-        $this->delete('/admin/promociones/'.$promo->id)->assertRedirect('/admin/promociones');
-        $this->assertDatabaseMissing('promociones', ['id'=>$promo->id]);
-        $this->get('/admin/promociones/'.$promo->id.'/edit')->assertNotFound();
-        $this->put('/admin/promociones/'.$promo->id, [])->assertNotFound();
-        $this->delete('/admin/promociones/'.$promo->id)->assertNotFound();
+        $this->get('/admin/promociones/1/edit')->assertNotFound();
+        $this->put('/admin/promociones/1', [])->assertNotFound();
+        $this->delete('/admin/promociones/1')->assertNotFound();
     }
 
-    public function test_cms_removes_active_content_and_preserves_editorial_formatting(): void
+    public function test_public_cms_sanitizes_content_and_admin_editor_is_retired(): void
     {
-        $this->actingAs($this->staff(), 'admin');
-        $payload = '<p onclick="alert(1)">Hola <strong>mundo</strong> <a href="https://example.test">Enlace</a></p><script>alert(1)</script><img src=x onerror="alert(1)"><a href="javascript:alert(1)">Peligro</a><svg onload="alert(1)"></svg><iframe src="https://example.test"></iframe>';
-        $this->post('/admin/pages', ['slug'=>'nosotros', 'title'=>'Nosotros', 'is_active'=>true, 'sections'=>[['heading'=>'Historia', 'body'=>$payload]]])->assertSessionHasNoErrors()->assertRedirect('/admin/pages');
-        $body = Page::firstOrFail()->sections[0]['body'];
-        foreach (['onclick', 'onerror', '<script', '<img', 'javascript:', '<svg', '<iframe'] as $unsafe) $this->assertStringNotContainsString($unsafe, $body);
-        $this->assertStringContainsString('<strong>mundo</strong>', $body);
-        $this->assertStringContainsString('href="https://example.test"', $body);
-        $this->get('/nosotros')->assertOk()->assertInertia(fn ($page) => $page->where('sections.0.body', $body));
+        Page::create(['slug'=>'nosotros', 'title'=>'Nosotros', 'is_active'=>true, 'sections'=>[['heading'=>'Historia', 'body'=>'<p onclick="alert(1)">Hola <strong>mundo</strong></p><script>alert(1)</script>']]]);
+        $this->get('/nosotros')->assertOk()->assertInertia(fn ($page) => $page->where('sections.0.body', '<p>Hola <strong>mundo</strong></p>'));
+        $this->actingAs($this->staff(), 'admin')->post('/admin/pages', [])->assertNotFound();
     }
 
-    public function test_cms_protects_legacy_content_and_rejects_unknown_slugs_or_malformed_sections(): void
+    public function test_public_cms_sanitizes_legacy_content(): void
     {
         Page::create(['slug'=>'nosotros', 'title'=>'Anterior', 'is_active'=>true, 'sections'=>[['heading'=>'Historia', 'body'=>'<p onmouseover="alert(1)">Texto</p>']]]);
         $this->get('/nosotros')->assertInertia(fn ($page) => $page->where('sections.0.body', '<p>Texto</p>'));
-        $this->actingAs($this->staff(), 'admin');
-        $this->post('/admin/pages', ['slug'=>'no-existe', 'title'=>'Otra', 'is_active'=>true, 'sections'=>[]])->assertSessionHasErrors('slug');
-        $this->post('/admin/pages', ['slug'=>'faq', 'title'=>'FAQ', 'is_active'=>true, 'sections'=>[['heading'=>[], 'body'=>[]]]])->assertSessionHasErrors(['sections.0.heading', 'sections.0.body']);
-        $this->assertDatabaseMissing('pages', ['slug'=>'no-existe']);
+        $this->actingAs($this->staff(), 'admin')->post('/admin/pages', [])->assertNotFound();
     }
 
-    public function test_unpublished_cms_content_is_not_exposed_and_updates_preserve_the_page(): void
+    public function test_unpublished_cms_content_is_not_exposed(): void
     {
-        $this->actingAs($this->staff(), 'admin');
-        $page = Page::create(['slug'=>'faq', 'title'=>'Original', 'is_active'=>true, 'sections'=>[['heading'=>'Private', 'body'=>'Secreto editorial']]]);
-        $this->put('/admin/pages/'.$page->id, ['slug'=>'faq', 'title'=>'Editada', 'is_active'=>false, 'sections'=>[['heading'=>'Private', 'body'=>'Secreto editorial']]])->assertSessionHasNoErrors()->assertRedirect('/admin/pages');
-        $this->assertSame('Editada', $page->fresh()->title);
-        $this->get('/faq')->assertOk()->assertInertia(fn ($props) => $props->where('title', 'Preguntas frecuentes')->where('sections.0.heading', 'Envios'));
+        $page = Page::create(['slug'=>'faq', 'title'=>'Privada', 'is_active'=>false, 'sections'=>[['heading'=>'Private', 'body'=>'Secreto editorial']]]);
+        $this->get('/faq')->assertOk()->assertDontSee('Secreto editorial');
+        $this->actingAs($this->staff(), 'admin')->put('/admin/pages/'.$page->id, [])->assertNotFound();
     }
 
     public function test_customer_editor_cannot_modify_staff_accounts(): void

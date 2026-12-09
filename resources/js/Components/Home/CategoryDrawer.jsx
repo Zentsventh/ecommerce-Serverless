@@ -12,7 +12,7 @@ export default function CategoryDrawer({ isOpen, onClose, categorias = [] }) {
     const [loadingSub, setLoadingSub] = useState(false);
     const [search, setSearch] = useState('');
     const dialogRef = useStoreDialog(isOpen, onClose);
-    const { auth, filtros = {} } = usePage().props;
+    const { filtros = {} } = usePage().props;
     const activeCat = categorias.find((category) => category.id === activeId);
     const visibleCategories = useMemo(() => filterCategoryTree(categorias, search), [categorias, search]);
     const visibleGroups = activeCat ? filterCategoryTree([{ ...activeCat, subcategorias: subCategoriesCache[activeCat.id] || activeCat.subcategorias || [] }], search)[0]?.subcategorias || [] : [];
@@ -74,7 +74,7 @@ export default function CategoryDrawer({ isOpen, onClose, categorias = [] }) {
             <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="category-drawer-title" className={`efe-cat-drawer is-open ${activeCat ? 'show-right' : ''}`}>
                 <div className="efe-cat-drawer-left">
                     <header className="efe-cat-drawer-header">
-                        <div><span className="cat-eyebrow">ENCUENTRA LO QUE BUSCAS</span><h2 id="category-drawer-title">{auth?.user?.nombres ? `Hola, ${auth.user.nombres.split(' ')[0]}` : 'Categorías'}</h2></div>
+                        <div><span className="cat-eyebrow">ENCUENTRA LO QUE BUSCAS</span><h2 id="category-drawer-title">Categorías</h2></div>
                         <button className="cat-icon-button" onClick={onClose} aria-label="Cerrar categorías"><X size={22} /></button>
                     </header>
                     <div className="efe-cat-drawer-list">
@@ -101,6 +101,7 @@ export default function CategoryDrawer({ isOpen, onClose, categorias = [] }) {
                                 ) : (
                                     (subCategoriesCache[activeCat.id] || activeCat.subcategorias)?.length > 0 && (
                                         <section aria-label="Subcategorías" className="cat-menu-groups cat-menu-organized">
+                                            <h4 className="cat-section-title">Subcategorías</h4>
                                             <ul className="store-category-tree">
                                                 {visibleGroups.map(group => (
                                                     <CategoryBranch key={group.id} category={group} selectedId={filtros.categoria_id}
@@ -110,7 +111,7 @@ export default function CategoryDrawer({ isOpen, onClose, categorias = [] }) {
                                         </section>
                                     )
                                 )}
-                                {activeCat.marcas?.length > 0 && <section aria-label="Marcas"><h4>Tus marcas favoritas</h4><div className="cat-brand-grid">{activeCat.marcas.map((brand) => <Link prefetch="hover" cacheFor="10s" key={brand.id} href={href({ marca: brand.nombre })} onClick={onClose} className="cat-brand-link">{brand.nombre}</Link>)}</div></section>}
+                                {activeCat.marcas?.length > 0 && <section aria-label="Marcas" className="cat-menu-brands"><h4 className="cat-section-title">Marcas de esta categoría</h4><div className="cat-brand-grid">{activeCat.marcas.map((brand) => <Link prefetch="hover" cacheFor="10s" key={brand.id} href={href({ marca: brand.nombre })} onClick={onClose} className="cat-brand-link">{brand.nombre}</Link>)}</div></section>}
                             </div>
                         </>
                     )}

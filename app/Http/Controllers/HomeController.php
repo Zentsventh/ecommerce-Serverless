@@ -39,9 +39,10 @@ class HomeController extends Controller
         $filters = $request->validate([
             'categoria' => 'nullable|string|max:150', 'subcategoria' => 'nullable|string|max:150',
             'categoria_id' => 'nullable|integer|min:1', 'marca' => 'nullable|string|max:150',
+            'potencia' => 'nullable|string|max:100', 'voltaje' => 'nullable|string|max:100', 'uso' => 'nullable|string|max:100',
             'precio_min' => 'nullable|numeric|min:0', 'precio_max' => 'nullable|numeric|min:0',
             'q' => 'nullable|string|max:150', 'sort' => 'nullable|in:relevancia,precio_asc,precio_desc,descuento',
-            'ofertas' => 'nullable|boolean', 'mas_vendidos' => 'nullable|boolean',
+            'ofertas' => 'nullable|boolean', 'mas_vendidos' => 'nullable|boolean', 'disponibles' => 'nullable|boolean',
             'page' => 'nullable|integer|min:1',
         ]);
         if (isset($filters['precio_min'], $filters['precio_max']) && $filters['precio_min'] > $filters['precio_max']) {
@@ -50,6 +51,13 @@ class HomeController extends Controller
         // Category metadata stays cached in the query service; prices, stock and
         // image references must reflect the current catalog on each request.
         $data = $this->catalogQueryService->getCatalogData($filters);
+        if (! empty($filters['q']) && empty($filters['page'])) {
+            \App\Services\Analytics\StorefrontMetrics::record('search');
+            if (($data['productos']['total'] ?? 0) === 0) \App\Services\Analytics\StorefrontMetrics::record('search_empty');
+        }
+        if (empty($filters['page']) && (isset($filters['marca']) || isset($filters['potencia']) || isset($filters['voltaje']) || isset($filters['uso']) || isset($filters['precio_min']) || isset($filters['precio_max']) || ! empty($filters['disponibles']))) {
+            \App\Services\Analytics\StorefrontMetrics::record('filters');
+        }
 
         return Inertia::render('Catalogo', array_merge($data, [
             'filtros' => $filters,

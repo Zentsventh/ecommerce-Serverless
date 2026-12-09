@@ -29,7 +29,7 @@ class StaffRoleAuthorizationTest extends TestCase
         $actor = $this->worker('editor', ['ver_usuarios', 'editar_usuario', 'usuarios.gestionar', 'ver_dashboard']);
         $target = $this->worker('almacen');
         $this->actingAs($actor, 'admin');
-        $this->get('/admin')->assertOk()->assertInertia(fn ($page) => $page->component('Admin/RestrictedDashboard')->missing('costosTotal')->missing('gananciaNeta'));
+        $this->get('/admin')->assertOk()->assertInertia(fn ($page) => $page->component('Admin/Inicio')->missing('costosTotal')->missing('gananciaNeta')->missing('summary.stock_bajo'));
         $this->get('/admin/trabajadores')->assertForbidden();
         $this->get('/admin/roles')->assertForbidden();
         $this->get('/admin/pedidos/exportar-pdf')->assertForbidden();

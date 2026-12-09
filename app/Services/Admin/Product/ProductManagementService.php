@@ -40,6 +40,7 @@ class ProductManagementService
                 'producto_id' => $producto->id,
                 'sku' => $data['sku_base'] ?? ('SKU-'.$producto->id),
                 'precio' => $data['precio'],
+                'precio_compra' => $data['precio_compra'] ?? 0,
                 'peso' => $data['peso_kg'] ?? 1.0,
                 'shipping_length_cm' => $data['shipping_length_cm'] ?? null,
                 'shipping_width_cm' => $data['shipping_width_cm'] ?? null,
@@ -82,6 +83,7 @@ class ProductManagementService
                 $variante->update([
                     'sku' => $data['sku_base'] ?? $variante->sku,
                     'precio' => $data['precio'],
+                    'precio_compra' => $data['precio_compra'] ?? $variante->precio_compra,
                     'peso' => $data['peso_kg'] ?? 1.0,
                 'shipping_length_cm' => array_key_exists('shipping_length_cm', $data) ? $data['shipping_length_cm'] : $variante->shipping_length_cm,
                 'shipping_width_cm' => array_key_exists('shipping_width_cm', $data) ? $data['shipping_width_cm'] : $variante->shipping_width_cm,
@@ -92,6 +94,7 @@ class ProductManagementService
                     'producto_id' => $producto->id,
                     'sku' => $data['sku_base'] ?? ('SKU-'.$producto->id),
                     'precio' => $data['precio'],
+                    'precio_compra' => $data['precio_compra'] ?? 0,
                     'peso' => $data['peso_kg'] ?? 1.0,
                 'shipping_length_cm' => $data['shipping_length_cm'] ?? null,
                 'shipping_width_cm' => $data['shipping_width_cm'] ?? null,
@@ -160,7 +163,7 @@ class ProductManagementService
         foreach ($images as $i => $imageItem) {
             $url = '';
             if ($imageItem instanceof UploadedFile) {
-                $url = $this->imageUploadService->uploadProductImage($imageItem);
+                $url = $this->imageUploadService->uploadProductImage($imageItem, (int) $producto->id, $producto->nombre);
             } elseif (is_string($imageItem)) {
                 $url = $this->imageUploadService->formatExistingImageUrl($imageItem);
             }

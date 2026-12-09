@@ -196,7 +196,7 @@ class InventoryAuditService
             $estado = ['codigo' => 'agotado', 'label' => 'Sin Stock', 'tone' => 'red'];
         } elseif ($stockSeg > 0 && $stockDisponibleReal <= $stockSeg) {
             $estado = ['codigo' => 'critico', 'label' => 'Stock Crítico', 'tone' => 'red'];
-        } elseif ($stockMin > 0 && $stockDisponibleReal <= $stockMin) {
+        } elseif (max($stockMin, $stockSeg) > 0 && $stockDisponibleReal <= max($stockMin, $stockSeg)) {
             $estado = ['codigo' => 'bajo', 'label' => 'Stock Bajo', 'tone' => 'amber'];
         } elseif ($stockMax > 0 && $stockDisponibleReal > $stockMax) {
             $estado = ['codigo' => 'sobrestock', 'label' => 'Sobrestock', 'tone' => 'blue'];
@@ -253,8 +253,8 @@ class InventoryAuditService
                     p.nombre as nombre,
                     v.sku as subtitulo,
                     MAX(img.imagen_url) as imagen,
-                    COALESCE(SUM(v.stock), 0) as stock,
-                    COALESCE(SUM(v.stock * COALESCE(v.precio_compra, 0)), 0) as cost,
+                    COALESCE(SUM(v.stock) - SUM(COALESCE(ma.after_u, 0)), 0) as stock,
+                    COALESCE(SUM(v.stock * COALESCE(v.precio_compra, 0)) - SUM(COALESCE(ma.after_v, 0)), 0) as cost,
                     COALESCE(SUM(v.stock_minimo), 0) as minimum,
                     COALESCE(SUM(mp.entradas_u), 0) as entradas,
                     COALESCE(SUM(ABS(mp.salidas_u)), 0) as salidas,
@@ -277,8 +277,8 @@ class InventoryAuditService
                     COALESCE(c.nombre, 'Sin categoría') as nombre,
                     COUNT(DISTINCT v.id) as sku_count,
                     MAX(img.imagen_url) as imagen,
-                    COALESCE(SUM(v.stock), 0) as stock,
-                    COALESCE(SUM(v.stock * COALESCE(v.precio_compra, 0)), 0) as cost,
+                    COALESCE(SUM(v.stock) - SUM(COALESCE(ma.after_u, 0)), 0) as stock,
+                    COALESCE(SUM(v.stock * COALESCE(v.precio_compra, 0)) - SUM(COALESCE(ma.after_v, 0)), 0) as cost,
                     COALESCE(SUM(v.stock_minimo), 0) as minimum,
                     COALESCE(SUM(mp.entradas_u), 0) as entradas,
                     COALESCE(SUM(ABS(mp.salidas_u)), 0) as salidas,
@@ -366,7 +366,23 @@ class InventoryAuditService
             ->orderBy('fecha')
             ->get();
 
-        $products = (clone $base)->select(
+        // These filters affect the operational cards only; the period overview
+        // continues to describe all variants matching the search and category.
+        $availableExpr = "CASE WHEN v.stock - {$resExpr} > 0 THEN v.stock - {$resExpr} ELSE 0 END";
+        $thresholdExpr = 'CASE WHEN COALESCE(v.stock_seguridad, 0) > COALESCE(v.stock_minimo, 0) THEN COALESCE(v.stock_seguridad, 0) ELSE COALESCE(v.stock_minimo, 0) END';
+        $cardCounts = (clone $base)->selectRaw("COUNT(*) as total,
+            SUM(CASE WHEN ({$availableExpr}) > 0 THEN 1 ELSE 0 END) as disponible,
+            SUM(CASE WHEN ({$availableExpr}) > 0 AND ({$thresholdExpr}) > 0 AND ({$availableExpr}) <= ({$thresholdExpr}) THEN 1 ELSE 0 END) as bajo,
+            SUM(CASE WHEN ({$availableExpr}) <= 0 THEN 1 ELSE 0 END) as agotado")->first();
+
+        $productsQuery = (clone $base);
+        match ($filters['estado'] ?? null) {
+            'disponible' => $productsQuery->whereRaw("({$availableExpr}) > 0"),
+            'bajo' => $productsQuery->whereRaw("({$availableExpr}) > 0 AND ({$thresholdExpr}) > 0 AND ({$availableExpr}) <= ({$thresholdExpr})"),
+            'agotado' => $productsQuery->whereRaw("({$availableExpr}) <= 0"),
+            default => null,
+        };
+        $products = $productsQuery->select(
             'v.id',
             'v.sku',
             'v.stock',
@@ -383,11 +399,17 @@ class InventoryAuditService
         )
             ->selectRaw("COALESCE(sales.sold, 0) as unidades_vendidas, COALESCE(entries.entered, 0) as unidades_compradas, {$resExpr} as reservado")
             ->orderBy('v.id')
-            ->paginate(50)
+            ->paginate((int) ($filters['per_page'] ?? 12))
             ->withQueryString();
 
         return [
             'productos' => $products,
+            'cardCounts' => [
+                'total' => (int) $cardCounts->total,
+                'disponible' => (int) $cardCounts->disponible,
+                'bajo' => (int) $cardCounts->bajo,
+                'agotado' => (int) $cardCounts->agotado,
+            ],
             'kpis' => $kpis,
             'flowKpis' => $flowKpis,
             'stockAnalysis' => $stockAnalysis,
@@ -402,7 +424,7 @@ class InventoryAuditService
                 'orden_top' => $ordenTop,
                 'agrupacion' => $agrupacion,
             ]),
-            'categorias' => DB::table('categoria')->where('activa', true)->whereNull('deleted_at')->selectRaw('MIN(id) as id, nombre')->groupBy('nombre')->orderBy('nombre')->get(),
+            'categorias' => DB::table('categoria')->where('activa', true)->whereNull('deleted_at')->whereNull('categoria_padre_id')->selectRaw('MIN(id) as id, nombre')->groupBy('nombre')->orderBy('nombre')->get(),
             'marcas' => DB::table('marca')->whereNull('deleted_at')->selectRaw('MIN(id) as id, nombre')->groupBy('nombre')->orderBy('nombre')->get(),
         ];
     }
