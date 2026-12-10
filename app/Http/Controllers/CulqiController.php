@@ -12,6 +12,7 @@ use App\Services\Checkout\CheckoutService;
 use App\Services\Payments\CulqiConfiguration;
 use App\Services\Payments\CulqiChargeVerifier;
 use App\Services\Payments\CulqiConnectionException;
+use App\Services\Payments\CulqiExpiryTimestamp;
 use App\Services\Payments\CulqiGateway;
 use App\Services\Payments\MinorUnits;
 use App\Services\Shipping\ShippingCalculationService;
@@ -32,6 +33,7 @@ final class CulqiController extends Controller
         private readonly CulqiConfiguration $configuration,
         private readonly CulqiGateway $gateway,
         private readonly CulqiChargeVerifier $chargeVerifier,
+        private readonly CulqiExpiryTimestamp $expiryTimestamp,
     ) {}
 
     public function createSession(Request $request): JsonResponse
@@ -185,11 +187,15 @@ final class CulqiController extends Controller
                 'updated_at' => now(),
             ]);
 
-            $attempt = DB::table('payment_reconciliations')->find($attemptId);
+            $attempt = $this->findAttempt($attemptId);
             $this->prepareYapeOrder($attempt, $order);
-            $attempt = DB::table('payment_reconciliations')->find($attemptId);
+            $attempt = $this->findAttempt($attemptId);
             $payload = $this->sessionPayload($attempt, $checkoutData, $shippingCost, $shippingQuote, $quoteHash);
-            session(['culqi_quote' => ['hash' => $quoteHash, 'purchase_number' => $purchaseNumber, 'expires' => $attempt->expires_at ? strtotime($attempt->expires_at) : time() + 840]]);
+            session(['culqi_quote' => [
+                'hash' => $quoteHash,
+                'purchase_number' => $purchaseNumber,
+                'expires' => $this->expiryTimestamp->from(data_get($attempt, 'expires_at')),
+            ]]);
 
             return response()->json($payload);
         } catch (ValidationException $exception) {
@@ -219,7 +225,7 @@ final class CulqiController extends Controller
             'amount' => (int) $attempt->amount_minor,
             'amountPEN' => MinorUnits::toDecimal((int) $attempt->amount_minor),
             'currency' => 'PEN',
-            'expiresAt' => strtotime((string) $attempt->expires_at) * 1000,
+            'expiresAt' => $this->expiryTimestamp->from(data_get($attempt, 'expires_at')) * 1000,
             'quoteKey' => $quoteHash,
             'items' => array_values($checkoutData['cart']),
             'summary' => [
@@ -543,6 +549,16 @@ final class CulqiController extends Controller
             'provider_order_reference' => $orderId,
             'updated_at' => now(),
         ]);
+    }
+
+    private function findAttempt(int $attemptId): object
+    {
+        $attempt = DB::table('payment_reconciliations')->find($attemptId);
+        if (! is_object($attempt)) {
+            throw new \RuntimeException('No se pudo recuperar el intento de pago creado.');
+        }
+
+        return $attempt;
     }
 
     private function isChargeReference(mixed $reference): bool

@@ -209,9 +209,22 @@ deployment:
           CPANEL_PHP_HANDLER="$(printf "# php -- BEGIN cPanel-generated handler, do not edit\n<IfModule mime_module>\n  AddHandler application/x-httpd-ea-php83___lsphp .php .php8 .phtml\n</IfModule>\n# php -- END cPanel-generated handler, do not edit")"
         fi
 
-        cp -f "$DEPLOYPATH/public/index.php" "$PUBLICPATH/index.php"
-        cp -f "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
-        printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
+        if [ ! -f "$PUBLICPATH/index.php" ]; then
+          cp "$DEPLOYPATH/public/index.php" "$PUBLICPATH/index.php"
+          chmod 644 "$PUBLICPATH/index.php"
+          echo "index.php instalado porque no existia; se preservan los archivos existentes."
+        else
+          echo "index.php existente preservado (incluye rutas personalizadas de cPanel)."
+        fi
+
+        if [ ! -f "$PUBLICPATH/.htaccess" ]; then
+          cp "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
+          printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
+          chmod 644 "$PUBLICPATH/.htaccess"
+          echo ".htaccess instalado porque no existia."
+        else
+          echo ".htaccess existente preservado; no se reescribiran reglas ni handlers de cPanel."
+        fi
 
         for PUBFILE in robots.txt favicon.ico favicon.png apple-touch-icon.png; do
           if [ -f "$DEPLOYPATH/public/$PUBFILE" ]; then
@@ -234,65 +247,35 @@ deployment:
           mv "$PUBLICPATH/storage" "$PUBLICPATH/storage.bak-$(date '+%Y%m%d%H%M%S')"
         fi
         ln -sfn "$DEPLOYPATH/storage/app/public" "$PUBLICPATH/storage"
-        chmod 644 "$PUBLICPATH/index.php" "$PUBLICPATH/.htaccess"
+        test -r "$PUBLICPATH/index.php"
+        test -r "$PUBLICPATH/.htaccess"
       fi
 
       echo "[7/7] Verificando rutas principales e hijas (/ y /admin y /login)..."
 
+      export HEALTHCHECK_URL="https://ferreteriakimora.me"
+
       check_url_status() {
-        curl -skI --max-time 10 "$1" 2>/dev/null | head -n 1 | awk '{print $2}'
+        curl -sSL -o /dev/null -w '%{http_code}' --max-time 15 --max-redirs 5 "$1" 2>/dev/null || true
       }
 
       routes_ok() {
-        S_HOME="$(check_url_status 'https://kimora.novape.me/')"
-        S_LOGIN="$(check_url_status 'https://kimora.novape.me/login')"
-        S_ADMIN="$(check_url_status 'https://kimora.novape.me/admin')"
+        S_HOME="$(check_url_status "$HEALTHCHECK_URL/")"
+        S_LOGIN="$(check_url_status "$HEALTHCHECK_URL/login")"
+        S_ADMIN="$(check_url_status "$HEALTHCHECK_URL/admin")"
         echo "  -> / = ${S_HOME:-none} | /login = ${S_LOGIN:-none} | /admin = ${S_ADMIN:-none}"
         [ "$S_HOME" = "200" ] && [ "$S_LOGIN" = "200" ] && { [ "$S_ADMIN" = "302" ] || [ "$S_ADMIN" = "200" ]; }
       }
 
-      write_variant_htaccess() {
-        VARIANT="$1"
-        : > "$PUBLICPATH/.htaccess"
-        if [ "$VARIANT" = "v1" ]; then
-          printf "Options +FollowSymLinks -MultiViews -Indexes\n" >> "$PUBLICPATH/.htaccess"
-          cat "$DEPLOYPATH/public/.htaccess" >> "$PUBLICPATH/.htaccess"
-        elif [ "$VARIANT" = "v2" ]; then
-          printf "Options +SymLinksIfOwnerMatch -Indexes\n" >> "$PUBLICPATH/.htaccess"
-          cat "$DEPLOYPATH/public/.htaccess" >> "$PUBLICPATH/.htaccess"
-        elif [ "$VARIANT" = "v3" ] && [ -f "/home/zentdev/public_html/novape.zentdev.store/.htaccess" ]; then
-          sed '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/d' "/home/zentdev/public_html/novape.zentdev.store/.htaccess" >> "$PUBLICPATH/.htaccess"
-        elif [ "$VARIANT" = "v4" ]; then
-          printf "DirectoryIndex index.php\nFallbackResource /index.php\nErrorDocument 404 /index.php\n" >> "$PUBLICPATH/.htaccess"
-          cat "$DEPLOYPATH/public/.htaccess" >> "$PUBLICPATH/.htaccess"
-        fi
-        printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
-        chmod 644 "$PUBLICPATH/.htaccess"
-      }
-
       if command -v curl >/dev/null 2>&1; then
-        echo "Probando configuracion base..."
+        echo "Verificando dominio configurado: $HEALTHCHECK_URL"
         if ! routes_ok; then
-          for V in v1 v2 v3 v4; do
-            echo "Probando variante .htaccess $V..."
-            write_variant_htaccess "$V"
-            sleep 1
-            if routes_ok; then
-              echo "Rutas verificadas exitosamente con variante $V."
-              break
-            fi
-          done
+          echo "ERROR: las rutas del dominio no pasaron la verificacion; .htaccess e index.php no fueron modificados."
+          exit 1
         else
-          echo "Todas las rutas (/, /login, /admin) funcionan correctamente."
+          echo "Todas las rutas del dominio (/, /login, /admin) funcionan correctamente."
         fi
 
-        S_ADMIN_FINAL="$(check_url_status 'https://kimora.novape.me/admin')"
-        if [ "$S_ADMIN_FINAL" != "302" ] && [ "$S_ADMIN_FINAL" != "200" ]; then
-          echo "--- Referencia /home/zentdev/public_html/novape.zentdev.store/.htaccess ---"
-          cat "/home/zentdev/public_html/novape.zentdev.store/.htaccess" 2>/dev/null || true
-          echo "--- Referencia /home/zentdev/public_html/.htaccess ---"
-          cat "/home/zentdev/public_html/.htaccess" 2>/dev/null || true
-        fi
       fi
 
       test -f "$DEPLOYPATH/vendor/autoload.php"
