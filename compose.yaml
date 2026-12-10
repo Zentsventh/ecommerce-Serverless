@@ -1,0 +1,51 @@
+services:
+  web:
+    build: .
+    ports: ["8080:8080"]
+    env_file: .env.docker
+    environment:
+      DB_HOST: mysql
+      DB_CONNECTION: mysql
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      LOG_CHANNEL: stderr
+    depends_on:
+      mysql: {condition: service_healthy}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/up') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  scheduler:
+    build: .
+    command: ["sh", "-c", "while :; do start-app scheduler; sleep 60; done"]
+    env_file: .env.docker
+    environment:
+      DB_HOST: mysql
+      DB_CONNECTION: mysql
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      LOG_CHANNEL: stderr
+    depends_on:
+      mysql: {condition: service_healthy}
+    profiles: ["jobs"]
+    restart: unless-stopped
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ecommerce
+      MYSQL_USER: ecommerce
+      MYSQL_PASSWORD: local-only-change-me
+      MYSQL_ROOT_PASSWORD: local-root-only-change-me
+    volumes: ["mysql_data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+volumes:
+  mysql_data:

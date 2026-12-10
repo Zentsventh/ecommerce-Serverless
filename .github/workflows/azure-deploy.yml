@@ -1,0 +1,220 @@
+name: Azure production deployment
+on:
+  workflow_dispatch:
+    inputs:
+      database_ready:
+        description: Confirm the database is restored or ready for Laravel migrations
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: azure-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'true'
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BROADCAST_CONNECTION: log
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo_sqlite, sqlite3, xml, zip
+          tools: composer:v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: node scripts/check-build-assets.mjs
+      - run: php scripts/check-image-assets.php --git-head
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer validate --strict
+      - run: composer check-platform-reqs
+      - run: npm ci
+      - run: node --test tests/Frontend/*.test.js
+      - run: npm run build
+      - run: |
+          cp .env.example .env
+          php artisan key:generate --force
+          php artisan test
+      - run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_MYSQL_LOCATION: ${{ vars.AZURE_MYSQL_LOCATION }}
+      APP_KEY: ${{ secrets.APP_KEY }}
+      DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Azure/setup-azd@v2.3.0
+      - name: Authenticate Azure CLI with GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_LOCATION AZURE_MYSQL_LOCATION APP_KEY DB_ADMIN_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required GitHub Environment variable or secret is missing: $name"
+              exit 1
+            fi
+          done
+          if [[ ! "$APP_KEY" =~ ^base64:[A-Za-z0-9+/]+=*$ ]]; then
+            echo "::error::APP_KEY must be a Laravel base64 key."
+            exit 1
+          fi
+          if (( ${#DB_ADMIN_PASSWORD} < 20 )); then
+            echo "::error::DB_ADMIN_PASSWORD must contain at least 20 characters."
+            exit 1
+          fi
+      - name: Authenticate with GitHub OIDC
+        run: azd auth login --client-id "$AZURE_CLIENT_ID" --tenant-id "$AZURE_TENANT_ID" --federated-credential-provider github
+      - name: Configure azd environment
+        run: azd env new production --subscription "$AZURE_SUBSCRIPTION_ID" --location "$AZURE_LOCATION" --no-prompt
+      - name: Set deployment secrets and database region
+        shell: bash
+        run: |
+          set -euo pipefail
+          azd env set APP_KEY "$APP_KEY" --environment production
+          azd env set DB_ADMIN_PASSWORD "$DB_ADMIN_PASSWORD" --environment production
+          azd env set AZURE_MYSQL_LOCATION "$AZURE_MYSQL_LOCATION" --environment production
+      - name: Provision Azure infrastructure
+        run: azd provision --environment production --no-prompt
+      - name: Authorize image push to ACR
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values --environment production)"
+          principal_id="$(az ad sp show --id "$AZURE_CLIENT_ID" --query id --output tsv)"
+          registry_id="$(az acr show --name "$AZURE_CONTAINER_REGISTRY_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query id --output tsv)"
+          role_assignment="$(az role assignment list \
+            --assignee-object-id "$principal_id" \
+            --scope "$registry_id" \
+            --query "[?roleDefinitionName=='AcrPush'].id | [0]" \
+            --output tsv)"
+          if [[ -z "$role_assignment" || "$role_assignment" == "None" ]]; then
+            az role assignment create \
+              --assignee-object-id "$principal_id" \
+              --assignee-principal-type ServicePrincipal \
+              --role AcrPush \
+              --scope "$registry_id" \
+              --output none
+          fi
+          az acr login --name "$AZURE_CONTAINER_REGISTRY_NAME"
+      - name: Build and deploy from GitHub runner
+        run: azd deploy --environment production --no-prompt
+      - name: Update Container Apps jobs to the deployed image
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values)"
+          web_image="$(az containerapp show \
+            --name "$WEB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query 'properties.template.containers[0].image' \
+            --output tsv)"
+          if [[ -z "$web_image" || "$web_image" == "null" ]]; then
+            echo "::error::Could not resolve the deployed web image."
+            exit 1
+          fi
+          az containerapp job update \
+            --name "$MIGRATE_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$web_image"
+          az containerapp job update \
+            --name "$SCHEDULER_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$web_image"
+      - name: Run database migrations after explicit database confirmation
+        if: ${{ inputs.database_ready }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values --environment production)"
+          execution_name="$(az containerapp job start \
+            --name "$MIGRATE_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query name \
+            --output tsv)"
+          if [[ -z "$execution_name" || "$execution_name" == "None" ]]; then
+            echo "::error::Could not start the migration job."
+            exit 1
+          fi
+          for attempt in {1..60}; do
+            status="$(az containerapp job execution show \
+              --name "$MIGRATE_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --job-execution-name "$execution_name" \
+              --query properties.status \
+              --output tsv)"
+            case "$status" in
+              Succeeded)
+                echo "Database migration completed successfully."
+                exit 0
+                ;;
+              Failed|Canceled|Degraded)
+                echo "::error::Database migration ended with status $status."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Timed out waiting for the database migration job."
+          exit 1
+      - name: Enable the public HTTPS endpoint after database confirmation
+        if: ${{ inputs.database_ready }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values --environment production)"
+          az containerapp job update \
+            --name "$SCHEDULER_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --cron-expression '* * * * *'
+          az containerapp ingress enable \
+            --name "$WEB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --type external \
+            --target-port 8080
+      - name: Verify the public health endpoint
+        if: ${{ inputs.database_ready }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values --environment production)"
+          web_uri="$(az containerapp show \
+            --name "$WEB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query 'properties.configuration.ingress.fqdn' \
+            --output tsv)"
+          for attempt in {1..18}; do
+            if curl --fail --silent --show-error "https://${web_uri}/up" >/dev/null; then
+              echo "Health check passed: https://${web_uri}/up"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The deployed application did not pass its /up health check."
+          exit 1

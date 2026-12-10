@@ -1,6 +1,8 @@
 *.log
 .DS_Store
 .env
+.env.docker
+.azure/
 .env.backup
 .env.production
 .phpactor.json
@@ -69,6 +71,7 @@ docs/
 # Reviewed project documentation
 !/README.md
 !/docs/
+!/docs/azure-deployment.md
 !/docs/AUDITORIA_GENERAL_PANEL_2026-10-08.md
 !/docs/CORRECCIONES_PANEL_2026-10-08.md
 !/docs/DESPLIEGUE_GITHUB.md

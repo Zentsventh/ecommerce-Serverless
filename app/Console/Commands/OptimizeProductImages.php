@@ -40,13 +40,17 @@ final class OptimizeProductImages extends Command
                     $this->warn("Imagen {$row->id}: archivo ausente o remoto; referencia conservada.");
                     continue;
                 }
+                // A previously optimized image is already final. Decoding it again
+                // wastes memory and can make an idempotent run fail in a warm process.
+                if (preg_match('/-[a-f0-9]{24}-v1-(?:1600|banner)\.webp$/', $path)) {
+                    $counts['skipped']++;
+                    continue;
+                }
                 try {
                     $file = new UploadedFile($path, basename($path), null, null, true);
                     $optimizer->validateFile($file);
                     $counts['ready']++;
                     if (!$this->option('apply')) continue;
-                    // Existing managed originals must not be re-encoded (lossy generation chaining).
-                    if (preg_match('/-[a-f0-9]{24}-v1-(?:1600|banner)\.webp$/', $path)) continue;
                     $mapped = $manifest[$row->url] ?? null;
                     $newPath = $mapped && is_file(public_path(ltrim($mapped, '/')))
                         ? $mapped : $optimizer->store($file, 'productos/'.$row->producto_id, $row->nombre);
