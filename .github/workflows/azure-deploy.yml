@@ -62,6 +62,7 @@ jobs:
       AZURE_MYSQL_LOCATION: ${{ vars.AZURE_MYSQL_LOCATION }}
       APP_KEY: ${{ secrets.APP_KEY }}
       DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
+      DB_APP_PASSWORD: ${{ secrets.DB_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
       - uses: Azure/setup-azd@v2.3.0
@@ -75,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_LOCATION AZURE_MYSQL_LOCATION APP_KEY DB_ADMIN_PASSWORD; do
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_LOCATION AZURE_MYSQL_LOCATION APP_KEY DB_ADMIN_PASSWORD DB_APP_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Required GitHub Environment variable or secret is missing: $name"
               exit 1
@@ -89,6 +90,10 @@ jobs:
             echo "::error::DB_ADMIN_PASSWORD must contain at least 20 characters."
             exit 1
           fi
+          if (( ${#DB_APP_PASSWORD} < 32 )); then
+            echo "::error::DB_APP_PASSWORD must contain at least 32 characters."
+            exit 1
+          fi
       - name: Authenticate with GitHub OIDC
         run: azd auth login --client-id "$AZURE_CLIENT_ID" --tenant-id "$AZURE_TENANT_ID" --federated-credential-provider github
       - name: Configure azd environment
@@ -99,7 +104,67 @@ jobs:
           set -euo pipefail
           azd env set APP_KEY "$APP_KEY" --environment production
           azd env set DB_ADMIN_PASSWORD "$DB_ADMIN_PASSWORD" --environment production
+          azd env set DB_APP_PASSWORD "$DB_APP_PASSWORD" --environment production
+          azd env set DB_APP_USERNAME "kimora_app" --environment production
           azd env set AZURE_MYSQL_LOCATION "$AZURE_MYSQL_LOCATION" --environment production
+      - name: Preserve the deployed app state during provisioning
+        shell: bash
+        run: |
+          set -euo pipefail
+          resource_group="rg-production"
+          default_image="mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
+          web_name="$(az containerapp list \
+            --resource-group "$resource_group" \
+            --query "[?starts_with(name, 'web-')].name | [0]" \
+            --output tsv 2>/dev/null || true)"
+          scheduler_name="$(az containerapp job list \
+            --resource-group "$resource_group" \
+            --query "[?starts_with(name, 'scheduler-')].name | [0]" \
+            --output tsv 2>/dev/null || true)"
+          ingress_external="false"
+          scheduler_cron="0 0 29 2 *"
+          container_image="$default_image"
+          database_app_user_active="false"
+          if [[ -n "$web_name" && "$web_name" != "None" ]]; then
+            current_ingress="$(az containerapp show \
+              --name "$web_name" \
+              --resource-group "$resource_group" \
+              --query 'properties.configuration.ingress.external' \
+              --output tsv)"
+            current_image="$(az containerapp show \
+              --name "$web_name" \
+              --resource-group "$resource_group" \
+              --query 'properties.template.containers[0].image' \
+              --output tsv)"
+            current_db_username="$(az containerapp show \
+              --name "$web_name" \
+              --resource-group "$resource_group" \
+              --query "properties.template.containers[0].env[?name=='DB_USERNAME'].value | [0]" \
+              --output tsv)"
+            if [[ "$current_ingress" == "true" || "$current_ingress" == "false" ]]; then
+              ingress_external="$current_ingress"
+            fi
+            if [[ -n "$current_image" && "$current_image" != "None" ]]; then
+              container_image="$current_image"
+            fi
+            if [[ "$current_db_username" == "kimora_app" ]]; then
+              database_app_user_active="true"
+            fi
+          fi
+          if [[ -n "$scheduler_name" && "$scheduler_name" != "None" ]]; then
+            current_cron="$(az containerapp job show \
+              --name "$scheduler_name" \
+              --resource-group "$resource_group" \
+              --query 'properties.configuration.scheduleTriggerConfig.cronExpression' \
+              --output tsv)"
+            if [[ -n "$current_cron" && "$current_cron" != "None" ]]; then
+              scheduler_cron="$current_cron"
+            fi
+          fi
+          azd env set WEB_INGRESS_EXTERNAL "$ingress_external" --environment production
+          azd env set SCHEDULER_CRON_EXPRESSION "$scheduler_cron" --environment production
+          azd env set CONTAINER_IMAGE "$container_image" --environment production
+          azd env set DATABASE_APP_USER_ACTIVE "$database_app_user_active" --environment production
       - name: Provision Azure infrastructure
         run: azd provision --environment production --no-prompt
       - name: Authorize image push to ACR
@@ -147,6 +212,69 @@ jobs:
             --name "$SCHEDULER_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --image "$web_image"
+      - name: Create the least-privilege application database user
+        if: ${{ inputs.database_ready }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values --environment production)"
+          web_image="$(az containerapp show \
+            --name "$WEB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query 'properties.template.containers[0].image' \
+            --output tsv)"
+          if [[ -z "$web_image" || "$web_image" == "None" ]]; then
+            echo "::error::Could not resolve the deployed image for database-user setup."
+            exit 1
+          fi
+          execution_name="$(az containerapp job start \
+            --name "$MIGRATE_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$web_image" \
+            --command php \
+            --args artisan cloud:ensure-app-database-user \
+            --env-vars "DB_APP_USERNAME=$DB_APP_USERNAME" "DB_APP_PASSWORD=secretref:db-app-password" \
+            --query name \
+            --output tsv)"
+          if [[ -z "$execution_name" || "$execution_name" == "None" ]]; then
+            echo "::error::Could not start the application database-user setup job."
+            exit 1
+          fi
+          for attempt in {1..30}; do
+            status="$(az containerapp job execution show \
+              --name "$MIGRATE_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --job-execution-name "$execution_name" \
+              --query properties.status \
+              --output tsv)"
+            case "$status" in
+              Succeeded)
+                echo "Least-privilege application database user is ready."
+                exit 0
+                ;;
+              Failed|Canceled|Degraded)
+                echo "::error::Application database-user setup ended with status $status."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Timed out waiting for the application database-user setup job."
+          exit 1
+      - name: Switch web and scheduler to the application database user
+        if: ${{ inputs.database_ready }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(azd env get-values --environment production)"
+          az containerapp update \
+            --name "$WEB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --set-env-vars "DB_USERNAME=$DB_APP_USERNAME" "DB_PASSWORD=secretref:db-app-password"
+          az containerapp job update \
+            --name "$SCHEDULER_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --set-env-vars "DB_USERNAME=$DB_APP_USERNAME" "DB_PASSWORD=secretref:db-app-password"
       - name: Run database migrations after explicit database confirmation
         if: ${{ inputs.database_ready }}
         shell: bash
@@ -211,10 +339,17 @@ jobs:
             --output tsv)"
           for attempt in {1..18}; do
             if curl --fail --silent --show-error "https://${web_uri}/up" >/dev/null; then
-              echo "Health check passed: https://${web_uri}/up"
-              exit 0
+              if curl --fail --silent --show-error "https://${web_uri}/" >/dev/null; then
+                headers="$(curl --silent --show-error --head "https://${web_uri}/" | tr -d '\r')"
+                if grep -qi '^Strict-Transport-Security: max-age=31536000$' <<<"$headers"; then
+                  echo "Health and storefront smoke checks passed over HTTPS."
+                  exit 0
+                fi
+                echo "::error::The HTTPS response is missing the expected HSTS header."
+                exit 1
+              fi
             fi
             sleep 10
           done
-          echo "::error::The deployed application did not pass its /up health check."
+          echo "::error::The deployed application did not pass its HTTPS health/storefront smoke checks."
           exit 1

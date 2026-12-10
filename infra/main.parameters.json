@@ -6,6 +6,12 @@
     "location": { "value": "${AZURE_LOCATION}" },
     "mysqlLocation": { "value": "${AZURE_MYSQL_LOCATION}" },
     "appKey": { "value": "${APP_KEY}" },
-    "databasePassword": { "value": "${DB_ADMIN_PASSWORD}" }
+    "databasePassword": { "value": "${DB_ADMIN_PASSWORD}" },
+    "databaseAppPassword": { "value": "${DB_APP_PASSWORD}" },
+    "databaseAppUsername": { "value": "${DB_APP_USERNAME}" },
+    "databaseAppUserActive": { "value": "${DATABASE_APP_USER_ACTIVE}" },
+    "webIngressExternal": { "value": "${WEB_INGRESS_EXTERNAL}" },
+    "schedulerCronExpression": { "value": "${SCHEDULER_CRON_EXPRESSION}" },
+    "containerImage": { "value": "${CONTAINER_IMAGE}" }
   }
 }

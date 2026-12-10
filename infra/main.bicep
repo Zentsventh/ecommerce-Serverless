@@ -7,6 +7,18 @@ param mysqlLocation string = location
 param appKey string
 @secure()
 param databasePassword string
+@secure()
+param databaseAppPassword string
+@allowed(['kimora_app'])
+param databaseAppUsername string
+@allowed(['true', 'false'])
+param databaseAppUserActive string
+@allowed(['true', 'false'])
+param webIngressExternal string
+@minLength(1)
+param schedulerCronExpression string
+@minLength(1)
+param containerImage string
 
 resource group 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: 'rg-${environmentName}'
@@ -23,6 +35,12 @@ module resources './resources.bicep' = {
     mysqlLocation: mysqlLocation
     appKey: appKey
     databasePassword: databasePassword
+    databaseAppPassword: databaseAppPassword
+    databaseAppUsername: databaseAppUsername
+    databaseAppUserActive: databaseAppUserActive
+    webIngressExternal: webIngressExternal
+    schedulerCronExpression: schedulerCronExpression
+    containerImage: containerImage
   }
 }
 

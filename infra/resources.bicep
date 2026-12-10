@@ -8,6 +8,18 @@ param mysqlLocation string = location
 param appKey string
 @secure()
 param databasePassword string
+@secure()
+param databaseAppPassword string
+@allowed(['kimora_app'])
+param databaseAppUsername string
+@allowed(['true', 'false'])
+param databaseAppUserActive string
+@allowed(['true', 'false'])
+param webIngressExternal string
+@minLength(1)
+param schedulerCronExpression string
+@minLength(1)
+param containerImage string
 param databaseAdmin string = 'kimoraadmin'
 param databaseName string = 'ecommerce'
 param minWebReplicas int = 0
@@ -30,7 +42,6 @@ var mysqlNetworkAddressPrefix = mysqlLocation == 'centralus'
 var appName = 'web-${suffix}'
 var jobName = 'scheduler-${suffix}'
 var migrateName = 'migrate-${suffix}'
-var defaultImage = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
 
 resource network 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   name: 'vnet-${suffix}'
@@ -201,7 +212,7 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enableRbacAuthorization: false
     enableSoftDelete: true
     softDeleteRetentionInDays: 7
-    accessPolicies: [{ tenantId: subscription().tenantId, objectId: identity.properties.principalId, permissions: { secrets: ['get', 'list'] } }]
+    accessPolicies: [{ tenantId: subscription().tenantId, objectId: identity.properties.principalId, permissions: { secrets: ['get'] } }]
   }
 }
 resource appKeySecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
@@ -213,6 +224,11 @@ resource dbPasswordSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   parent: vault
   name: 'db-password'
   properties: { value: databasePassword }
+}
+resource dbAppPasswordSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: vault
+  name: 'db-app-password'
+  properties: { value: databaseAppPassword }
 }
 resource storageKeySecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   parent: vault
@@ -238,11 +254,15 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-var commonSecrets = [
+var runtimeSecrets = [
   { name: 'app-key', keyVaultUrl: appKeySecret.properties.secretUri, identity: identity.id }
-  { name: 'db-password', keyVaultUrl: dbPasswordSecret.properties.secretUri, identity: identity.id }
+  { name: 'db-app-password', keyVaultUrl: dbAppPasswordSecret.properties.secretUri, identity: identity.id }
   { name: 'storage-key', keyVaultUrl: storageKeySecret.properties.secretUri, identity: identity.id }
 ]
+var webSecrets = databaseAppUserActive == 'true'
+  ? runtimeSecrets
+  : concat(runtimeSecrets, [{ name: 'db-password', keyVaultUrl: dbPasswordSecret.properties.secretUri, identity: identity.id }])
+var jobSecrets = concat(runtimeSecrets, [{ name: 'db-password', keyVaultUrl: dbPasswordSecret.properties.secretUri, identity: identity.id }])
 var commonEnv = [
   { name: 'APP_ENV', value: 'production' }
   { name: 'APP_DEBUG', value: 'false' }
@@ -253,8 +273,6 @@ var commonEnv = [
   { name: 'DB_HOST', value: mysql.properties.fullyQualifiedDomainName }
   { name: 'DB_PORT', value: '3306' }
   { name: 'DB_DATABASE', value: databaseName }
-  { name: 'DB_USERNAME', value: databaseAdmin }
-  { name: 'DB_PASSWORD', secretRef: 'db-password' }
   { name: 'MYSQL_ATTR_SSL_CA', value: '/etc/ssl/certs/ca-certificates.crt' }
   { name: 'MYSQL_ATTR_SSL_VERIFY_SERVER_CERT', value: 'true' }
   { name: 'SESSION_DRIVER', value: 'database' }
@@ -270,6 +288,26 @@ var commonEnv = [
   { name: 'AZURE_STORAGE_PRIVATE_CONTAINER', value: privateMedia.name }
   { name: 'WHATSAPP_MEDIA_DISK', value: 'local' }
 ]
+var runtimeDatabaseEnv = databaseAppUserActive == 'true'
+  ? [
+      { name: 'DB_USERNAME', value: databaseAppUsername }
+      { name: 'DB_PASSWORD', secretRef: 'db-app-password' }
+    ]
+  : [
+      { name: 'DB_USERNAME', value: databaseAdmin }
+      { name: 'DB_PASSWORD', secretRef: 'db-password' }
+    ]
+var migrationDatabaseEnv = [
+  { name: 'DB_USERNAME', value: databaseAdmin }
+  { name: 'DB_PASSWORD', secretRef: 'db-password' }
+]
+var backupEnv = [
+  { name: 'DB_BACKUP_CONNECTION', value: 'mysql_backup' }
+  { name: 'DB_BACKUP_USERNAME', value: databaseAdmin }
+  { name: 'DB_BACKUP_PASSWORD', secretRef: 'db-password' }
+  { name: 'DB_BACKUP_OFFSITE_DISK', value: 'local' }
+  { name: 'DB_BACKUP_RETENTION_DAYS', value: '30' }
+]
 
 resource web 'Microsoft.App/containerApps@2024-03-01' = {
   name: appName
@@ -281,15 +319,15 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
-      ingress: { external: false, targetPort: 8080, transport: 'http', allowInsecure: false }
+      ingress: { external: webIngressExternal == 'true', targetPort: 8080, transport: 'http', allowInsecure: false }
       registries: [{ server: registry.properties.loginServer, identity: identity.id }]
-      secrets: commonSecrets
+      secrets: webSecrets
     }
     template: {
       containers: [{
         name: 'web'
-        image: defaultImage
-        env: commonEnv
+        image: containerImage
+        env: concat(commonEnv, runtimeDatabaseEnv)
         resources: { cpu: json('0.5'), memory: '1Gi' }
         probes: [
           { type: 'Startup', httpGet: { path: '/up', port: 8080 }, periodSeconds: 5, failureThreshold: 30 }
@@ -319,11 +357,11 @@ resource scheduler 'Microsoft.App/jobs@2024-03-01' = {
       triggerType: 'Schedule'
       replicaTimeout: 300
       replicaRetryLimit: 1
-      scheduleTriggerConfig: { cronExpression: '0 0 29 2 *', parallelism: 1, replicaCompletionCount: 1 }
+      scheduleTriggerConfig: { cronExpression: schedulerCronExpression, parallelism: 1, replicaCompletionCount: 1 }
       registries: [{ server: registry.properties.loginServer, identity: identity.id }]
-      secrets: commonSecrets
+      secrets: jobSecrets
     }
-    template: { containers: [{ name: 'scheduler', image: defaultImage, command: ['start-app', 'scheduler'], env: commonEnv, resources: { cpu: json('0.5'), memory: '1Gi' } }] }
+    template: { containers: [{ name: 'scheduler', image: containerImage, command: ['start-app', 'scheduler'], env: concat(commonEnv, runtimeDatabaseEnv, backupEnv), resources: { cpu: json('0.5'), memory: '1Gi' } }] }
   }
   dependsOn: [acrPull]
 }
@@ -342,9 +380,9 @@ resource migrate 'Microsoft.App/jobs@2024-03-01' = {
       replicaRetryLimit: 0
       manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
       registries: [{ server: registry.properties.loginServer, identity: identity.id }]
-      secrets: commonSecrets
+      secrets: jobSecrets
     }
-    template: { containers: [{ name: 'migrate', image: defaultImage, command: ['start-app', 'migrate'], env: commonEnv, resources: { cpu: json('0.5'), memory: '1Gi' } }] }
+    template: { containers: [{ name: 'migrate', image: containerImage, command: ['start-app', 'migrate'], env: concat(commonEnv, migrationDatabaseEnv), resources: { cpu: json('0.5'), memory: '1Gi' } }] }
   }
   dependsOn: [acrPull]
 }
