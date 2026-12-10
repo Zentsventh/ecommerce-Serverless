@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\Omnichannel\InboxController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\PaymentsController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\RoleController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatbotController;
+use App\Http\Controllers\CulqiController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CompareController;
 use App\Http\Controllers\GuestOrderController;
@@ -124,6 +126,12 @@ Route::controller(NiubizController::class)->group(function () {
     Route::get('/checkout/niubiz/success', 'success')->name('checkout.niubiz.success');
 });
 
+Route::controller(CulqiController::class)->group(function () {
+    Route::post('/api/checkout/culqi/session', 'createSession')->middleware('throttle:20,1,store-payment:')->block(60, 60);
+    Route::post('/api/checkout/culqi/authorize', 'authorize')->middleware('throttle:10,1,culqi-authorize:')->block(60, 60);
+});
+Route::get('/checkout/culqi/success', [CulqiController::class, 'success'])->name('checkout.culqi.success');
+
 Route::controller(CompareController::class)->prefix('comparador')->group(function () {
     Route::get('/', 'index')->name('comparador.index');
     Route::post('/add', 'add')->name('comparador.add');
@@ -196,6 +204,9 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin.staff', 'throttle:60,1'
     });
 
     Route::get('/analiticas', [AnaliticasController::class, 'index'])->name('admin.analiticas')->middleware('permiso:ver_analiticas');
+    Route::get('/pagos', [PaymentsController::class, 'index'])->name('admin.pagos')->middleware('permiso:ver_analiticas');
+        Route::get('/pagos/exportar', [PaymentsController::class, 'export'])->name('admin.pagos.exportar')->middleware('permiso:ver_analiticas');
+        Route::get('/pagos/{payment}', [PaymentsController::class, 'show'])->whereNumber('payment')->name('admin.pagos.show')->middleware('permiso:ver_analiticas');
 
     // Notificaciones
     Route::controller(NotificationController::class)->prefix('notificaciones')->group(function () {

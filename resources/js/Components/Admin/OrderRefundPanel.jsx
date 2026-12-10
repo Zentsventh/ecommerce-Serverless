@@ -8,7 +8,7 @@ const fmt = (value) =>
         maximumFractionDigits: 2,
     });
 
-export default function OrderRefundPanel({ orderId, refunds = [] }) {
+export default function OrderRefundPanel({ orderId, refunds = [], paymentProvider = 'niubiz' }) {
     const [selected, setSelected] = useState(null);
     const confirm = useForm({
         amount: '',
@@ -28,14 +28,17 @@ export default function OrderRefundPanel({ orderId, refunds = [] }) {
                         Devoluciones de dinero y conciliación
                     </h2>
                     <p className="mac-card-subtitle">
-                        Completa la anulación o devolución en Niubiz y registra su referencia verificada.
+                        {paymentProvider === 'culqi' ? 'Consulta las devoluciones Culqi registradas. Las operaciones inciertas requieren conciliacion manual.' : 'Completa la devolucion de Niubiz y registra su referencia verificada.'}
                     </p>
                 </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {refunds.map((refund) => {
-                    const isPending = refund.status === 'pending';
+                    const isPending = ['pending', 'processing', 'needs_review'].includes(refund.status);
+                    const statusLabel = refund.status === 'needs_review' ? 'En revision'
+                        : refund.status === 'processing' ? 'Procesando con proveedor'
+                          : refund.status === 'pending' ? 'Pendiente de confirmacion' : 'Confirmada';
                     return (
                         <div
                             key={refund.id}
@@ -52,7 +55,7 @@ export default function OrderRefundPanel({ orderId, refunds = [] }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                                 <span className={`mac-status mac-status--${isPending ? 'warn' : 'ok'}`}>
                                     <span className="mac-dot" />
-                                    {isPending ? 'Pendiente de confirmación' : 'Confirmada'}
+                                    {statusLabel}
                                 </span>
                                 <span style={{ fontSize: 12.5, fontWeight: 600 }}>
                                     Solicitud #{refund.id} · S/ {fmt(refund.amount)}
@@ -64,7 +67,7 @@ export default function OrderRefundPanel({ orderId, refunds = [] }) {
                                 )}
                             </div>
 
-                            {isPending && (
+                            {isPending && paymentProvider !== 'culqi' && refund.status === 'pending' && (
                                 <button
                                     type="button"
                                     className="mac-btn mac-btn--primary"

@@ -25,6 +25,7 @@ Schedule::command('store:database-backup --verify')->weeklyOn(0, '02:00')->witho
 Schedule::command('store:prune-operational')->dailyAt('03:00')->withoutOverlapping();
 Schedule::command('store:archive-binlogs')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('store:review-payment-attempts')->everyMinute()->withoutOverlapping();
+Schedule::command('payments:reconcile --provider=culqi')->everyTenMinutes()->withoutOverlapping();
 Schedule::call(fn () => \App\Services\Orders\StorefrontTaskService::recover())
     ->name('recover-storefront-tasks')->everyMinute()->withoutOverlapping();
 

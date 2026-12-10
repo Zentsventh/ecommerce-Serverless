@@ -10,6 +10,7 @@ use App\Services\Orders\ExportOrderService;
 use App\Services\Orders\OrderQueryService;
 use App\Services\Orders\RefundOrderService;
 use App\Services\Orders\UpdateOrderStatusService;
+use App\Services\Payments\CulqiRefundService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -21,6 +22,7 @@ class OrderController extends Controller
         private readonly OrderQueryService $orderQueryService,
         private readonly UpdateOrderStatusService $updateOrderStatusService,
         private readonly RefundOrderService $refundOrderService,
+        private readonly CulqiRefundService $culqiRefundService,
         private readonly ExportOrderService $exportOrderService
     ) {}
 
@@ -48,8 +50,9 @@ class OrderController extends Controller
 
         return Inertia::render('Admin/Pedidos/Show', [
             'pedido' => $pedido,
-            'paymentReviews' => DB::table('payment_reconciliations')->where('pedido_id', $pedido->id)->whereIn('status', ['authorizing', 'approved', 'needs_review'])->select('purchase_number', 'amount', 'status', 'created_at')->get(),
+            'paymentReviews' => DB::table('payment_reconciliations')->where('pedido_id', $pedido->id)->whereIn('status', ['authorizing', 'requires_action', 'approved', 'needs_review'])->select('purchase_number', 'amount', 'status', 'provider', 'created_at')->get(),
             'refunds' => DB::table('refund_requests')->where('pedido_id', $pedido->id)->orderByDesc('id')->get(),
+            'paymentProvider' => $pedido->pago?->metodo,
         ]);
     }
 
@@ -66,9 +69,19 @@ class OrderController extends Controller
         }
     }
 
-    public function reembolsar(int $id)
+    public function reembolsar(Request $request, int $id)
     {
         $pedido = $this->orderQueryService->getOrderForRefund($id);
+
+        if ($pedido->pago?->metodo === 'culqi') {
+            $data = $request->validate([
+                'amount' => ['required', 'regex:/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/'],
+                'reason' => ['required', 'in:solicitud_comprador,fraudulento,duplicado,error_operativo'],
+                'verified' => ['required', 'accepted'],
+            ]);
+            $result = $this->culqiRefundService->refund($pedido, $data['amount'], $data['reason'], (int) auth('admin')->id());
+            return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+        }
 
         $result = $this->refundOrderService->execute($pedido);
 

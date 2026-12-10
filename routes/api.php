@@ -1,11 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\DocumentoController;
+use App\Http\Controllers\Api\CulqiWebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/documento/consultar', [DocumentoController::class, 'consultar'])->middleware('throttle:20,1')->name('api.documento.consultar');
+
+Route::post('/webhooks/culqi', CulqiWebhookController::class)->middleware('throttle:120,1')->name('api.webhooks.culqi');
 
 Route::post('/log-frontend-error', function (Request $request) {
     $request->validate(['message' => 'required|string|max:2000', 'stack' => 'nullable|string|max:10000']);

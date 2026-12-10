@@ -408,40 +408,6 @@
         </div>
     @endforeach
 
-    @if(!empty($doc['roleSummary']))
-        <div class="part-block">
-            <div class="part-heading">
-                <div class="part-heading-label">Síntesis Organizacional</div>
-                <h1>Comparativa de Opciones Visibles en el Panel por Rol</h1>
-            </div>
-            <p class="table-caption">
-                <strong>Tabla 1.</strong> <em>Módulos visibles en Centro de operaciones, secciones del menú lateral y responsabilidades operativas según cada rol.</em>
-            </p>
-            <table class="booktabs">
-                <thead>
-                    <tr>
-                        <th style="width: 19%;">Función / Rol</th>
-                        <th style="width: 26%;">Áreas en Centro de operaciones</th>
-                        <th style="width: 30%;">Opciones visibles en menú lateral</th>
-                        <th style="width: 25%;">Tareas principales</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($doc['roleSummary'] as $roleItem)
-                        <tr class="{{ $loop->last ? 'last-row' : '' }}">
-                            <td>
-                                <strong>{{ $roleItem['title'] }}</strong><br>
-                                <span class="mono">{{ $roleItem['role'] }}</span>
-                            </td>
-                            <td>{{ $roleItem['areas'] }}</td>
-                            <td>{{ $roleItem['menu'] }}</td>
-                            <td>{{ $roleItem['tasks'] }}.</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
 
 </body>
 </html>

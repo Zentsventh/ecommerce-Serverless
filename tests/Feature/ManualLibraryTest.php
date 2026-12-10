@@ -56,22 +56,13 @@ class ManualLibraryTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Manuales/Index')
-                ->has('library.books', 9)
-                ->has('library.categories', 5)
-                ->has('library.journey', 7)
-                ->has('library.books.0.chapters', 12)
-                ->where('library.books.0.chapters.0.id', 'portada')
-                ->has('library.books.0.chapters.0.screens.0.callouts', 3)
-                ->has('library.books.1.chapters', 29)
-                ->where('library.books.1.chapters.21.id', 'funciones-detalle')
-                ->where('library.books.1.chapters.21.permissionGranted', false)
-                ->has('library.books.2.chapters', 5)
-                ->has('library.books.3.chapters', 5)
-                ->has('library.books.4.chapters', 37)
-                ->has('library.books.5.chapters', 31)
-                ->has('library.books.6.chapters', 21)
-                ->has('library.books.7.chapters', 18)
-                ->has('library.books.8.chapters', 25));
+                ->has('library.books', 6)
+                ->has('library.categories', 1)
+                ->has('library.journey', 0)
+                ->where('library.books.0.id', 'rol-admin')
+                ->where('library.books.0.assigned', false)
+                ->where('library.books.0.chapters.0.id', 'acceso')
+                ->has('library.books.0.chapters.0.screens.0.callouts', 3));
     }
 
     public function test_staff_can_read_their_role_guide_but_not_other_role_pdfs(): void
@@ -83,10 +74,10 @@ class ManualLibraryTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('library.books', 2)
                 ->where('library.books.0.id', 'rol-cajero')
+                ->where('library.books.1.id', 'tienda-cliente')
                 ->where('library.books.0.assigned', true)
-                ->where('library.books.0.chapters.1.permission', 'pos.vender')
-                ->where('library.books.0.chapters.1.permissionGranted', false)
-                ->where('library.books.1.id', 'tienda'));
+                ->has('library.books.0.chapters', 1)
+                ->where('library.books.0.chapters.0.id', 'acceso'));
         $this->get('/admin/manuales/rol-cajero/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->get('/admin/manuales/completo/pdf')->assertNotFound();
         $this->get('/admin/manuales/rol-admin/pdf')->assertNotFound();
@@ -100,9 +91,11 @@ class ManualLibraryTest extends TestCase
         $user->roles()->first()->permisos()->attach($permission);
         $this->actingAs($user, 'admin')->get('/admin/manuales')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->has('library.books', 2)
                 ->where('library.books.0.id', 'mi-funcion')
                 ->has('library.books.0.chapters', 3)
                 ->where('library.books.0.chapters.1.id', 'inventario')
+                ->where('library.books.1.id', 'tienda-cliente')
                 ->where('library.books.0.chapters.1.permissionGranted', true));
         $this->get('/admin/manuales/mi-funcion/pdf')->assertOk();
         $this->get('/admin/manuales/rol-almacen/pdf')->assertNotFound();
@@ -121,6 +114,7 @@ class ManualLibraryTest extends TestCase
                 ->has('library.books', 3)
                 ->where('library.books.0.id', 'rol-cajero')
                 ->where('library.books.1.id', 'rol-almacen')
+                ->where('library.books.2.id', 'tienda-cliente')
                 ->where('library.books.1.chapters.1.permissionGranted', true));
         $this->get('/admin/manuales/rol-almacen/pdf')->assertOk();
         $this->get('/admin/manuales/rol-atencion-digital/pdf')->assertNotFound();
@@ -149,7 +143,11 @@ class ManualLibraryTest extends TestCase
         foreach ($books as $book) {
             $this->assertCount(count($book['chapters']), collect($book['chapters'])->pluck('id')->unique());
             foreach ($book['chapters'] as $chapter) {
-                $this->assertNotEmpty($chapter['screens']);
+                if (($chapter['screenStatus'] ?? null) === 'not-captured') {
+                    $this->assertEmpty($chapter['screens']);
+                } else {
+                    $this->assertNotEmpty($chapter['screens']);
+                }
                 foreach ($chapter['screens'] as $screen) {
                     $this->assertFileExists(resource_path('manuals/images/'.basename($screen['src'])));
                     $this->assertFileExists(resource_path('manuals/images/'.preg_replace('/\.png$/', '.jpg', basename($screen['src']))));
@@ -172,8 +170,9 @@ class ManualLibraryTest extends TestCase
         $this->actingAs($this->staff('cajero'), 'admin');
         $this->get('/admin/manuales/imagen/pos-cajero.png')->assertNotFound();
         $this->get('/admin/manuales')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('library.books.0.chapters.1.permissionGranted', false)
-            ->has('library.books.0.chapters.1.screens', 0));
+            ->has('library.books.0.chapters', 1)
+            ->where('library.books.0.chapters.0.id', 'acceso')
+            ->where('library.books.1.id', 'tienda-cliente'));
     }
 
     public function test_role_permissions_control_manual_images_and_their_source_dates(): void
@@ -198,7 +197,7 @@ class ManualLibraryTest extends TestCase
     public function test_admin_downloads_real_pdf_for_each_book_and_unknown_books_are_rejected(): void
     {
         $this->actingAs($this->staff('admin'), 'admin');
-        foreach (['completo', 'tienda', 'usuario', 'roles', 'operaciones', 'rol-admin', 'rol-administracion', 'rol-cajero', 'rol-almacen', 'rol-atencion-digital'] as $id) {
+        foreach (['completo', 'tienda-cliente', 'rol-admin', 'rol-administracion', 'rol-cajero', 'rol-almacen', 'rol-atencion-digital'] as $id) {
             $response = $this->get('/admin/manuales/'.$id.'/pdf');
             $response->assertOk()->assertHeader('content-type', 'application/pdf');
             $this->assertStringContainsString('attachment;', (string) $response->headers->get('content-disposition'));
@@ -206,6 +205,9 @@ class ManualLibraryTest extends TestCase
             $this->assertStringStartsWith('%PDF-', $content);
             $this->assertGreaterThanOrEqual(2, preg_match_all('#/Subtype\s*/Image#', $content));
             $this->assertMatchesRegularExpression('#/BaseFont\s*/[A-Z]+\+CMUSerif#', $content);
+        }
+        foreach (['tienda', 'usuario', 'roles', 'operaciones'] as $id) {
+            $this->get('/admin/manuales/'.$id.'/pdf')->assertNotFound();
         }
         $this->get('/admin/manuales/desconocido/pdf')->assertNotFound();
     }

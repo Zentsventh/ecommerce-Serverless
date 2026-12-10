@@ -1,4 +1,4 @@
-import { loadNiubizCheckout, getNiubizMerchantLogo, prepareNiubizMerchantLogo } from '../utils/niubizCheckout';
+import { loadCulqiCheckout } from '../utils/culqiCheckout';
 import useDocumentLookup, { fullLastName } from '../Hooks/useDocumentLookup';
 import React, { useState, useEffect, useRef } from 'react';
 import { usePage } from '@inertiajs/react';
@@ -94,7 +94,14 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         setFacturacionData((prev) => ({ ...prev, [field]: value }));
     };
 
-    const [niubizSession, setNiubizSession] = useState(null);
+    const [culqiSession, setCulqiSession] = useState(null);
+    const [culqiMethod, setCulqiMethod] = useState('card');
+    const paymentProvider = 'culqi';
+    const [culqiError, setCulqiError] = useState(null);
+    const [isFetchingCulqi, setIsFetchingCulqi] = useState(false);
+    const [isProcessingCulqi, setIsProcessingCulqi] = useState(false);
+    const culqiCheckoutRef = useRef(null);
+    const culqiContext = useRef(null);
     const [paymentRetry, setPaymentRetry] = useState(0);
     const paymentRequests = useRef(Promise.resolve());
 
@@ -387,112 +394,203 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         } finally { setIsCreating(false); }
     };
 
-    const [isFetchingNiubiz, setIsFetchingNiubiz] = useState(false);
-    const [niubizError, setNiubizError] = useState(null);
-    const [niubizErrorCode, setNiubizErrorCode] = useState(null);
-
-
     const paymentKey = JSON.stringify({ cartItems, deliveryType, addressData, facturacionData, coupon: appliedCoupon?.codigo || '', usePoints });
     useEffect(() => {
         let cancelled = false;
-        setNiubizSession(null);
-        if (step !== 3 || !billingConfirmed) { setIsFetchingNiubiz(false); return; }
-        setIsFetchingNiubiz(true);
+        setCulqiSession(null);
+        setCulqiError(null);
+        if (step !== 3 || !billingConfirmed) { setIsFetchingCulqi(false); return; }
+        setIsFetchingCulqi(true);
         const timer = setTimeout(() => {
             paymentRequests.current = paymentRequests.current.catch(() => {}).then(async () => {
-                if (!cancelled) await fetchNiubizSession(appliedCoupon?.codigo || '', () => !cancelled, paymentKey);
+                if (cancelled) return;
+                const isCurrent = () => !cancelled;
+                await fetchCulqiSession(appliedCoupon?.codigo || '', isCurrent, paymentKey);
             });
         }, 350);
         return () => { cancelled = true; clearTimeout(timer); };
     }, [step, paymentKey, paymentRetry, billingConfirmed]);
 
-    // Eliminamos el useEffect que cargaba el script estáticamente.
-    // Lo cargaremos dinámicamente cuando tengamos la sesión de Niubiz para usar el entorno correcto.
+    useEffect(() => {
+        if (culqiSession?.methods?.[culqiMethod]) return;
+        if (culqiSession?.methods?.card) setCulqiMethod('card');
+        else if (culqiSession?.methods?.yape) setCulqiMethod('yape');
+    }, [culqiSession]);
 
-    const openNiubizModal = () => {
-        if (niubizSession && niubizSession.expiresAt <= Date.now() + 300000) {
-            setPaymentRetry(value => value + 1);
-            return;
-        }
-        if (!niubizSession || niubizSession.quoteKey !== paymentKey || isFetchingNiubiz || isApplyingCoupon || !billingConfirmed || !window.VisanetCheckout) {
-            Swal.fire('Error', 'La pasarela aún no está lista', 'error');
-            return;
-        }
-
-        window.VisanetCheckout.configure({
-            sessiontoken: niubizSession.sessionKey,
-            channel: 'web',
-            merchantid: niubizSession.merchantId,
-            purchasenumber: niubizSession.purchaseNumber,
-            amount: niubizSession.amount,
-            expirationminutes: String(Math.floor((niubizSession.expiresAt - Date.now()) / 60000)),
-            ...(niubizSession.env === 'sandbox' ? {
-                cardholdername: addressData.nombres.trim(),
-                cardholderlastname: addressData.apellidos.trim(),
-                cardholderemail: facturacionData.email.trim(),
-            } : {}),
-            timeouturl: window.location.origin + '/checkout',
-            merchantname: globalConfig?.business_trade_name || 'KIMORA Ferretería',
-            merchantlogo: getNiubizMerchantLogo(),
-            formbuttoncolor: '#004797',
-            action: niubizSession.callbackUrl,
-            complete: function(params) {
-                // Not strictly needed if action URL is set, the form will auto-submit
+    useEffect(() => {
+        const onThreeDsMessage = async (event) => {
+            if (event.origin !== window.location.origin || !culqiContext.current) return;
+            const response = event.data;
+            if (!response || typeof response !== 'object') return;
+            if (response.error) {
+                setCulqiError('No se pudo completar la autenticación bancaria. Puedes volver a intentarlo o contactar con ayuda.');
+                setIsProcessingCulqi(false);
+                return;
             }
-        });
-        window.VisanetCheckout.open();
-    };
+            if (!response.parameters3DS) return;
+            const { token, deviceId, quote, method } = culqiContext.current;
+            await submitCulqiPayment(token, deviceId, response.parameters3DS, quote, method);
+        };
+        window.addEventListener('message', onThreeDsMessage);
+        return () => window.removeEventListener('message', onThreeDsMessage);
+    }, []);
 
-    const fetchNiubizSession = async (couponCodeStr, isCurrent, quoteKey) => {
-
-        setIsFetchingNiubiz(true);
-        setNiubizError(null);
-        setNiubizErrorCode(null);
-        const emailValue =
-            facturacionData.email || document.getElementById('checkout-email')?.value || '';
+    const fetchCulqiSession = async (couponCodeStr, isCurrent, quoteKey) => {
+        setIsFetchingCulqi(true);
+        setCulqiError(null);
+        const emailValue = facturacionData.email || document.getElementById('checkout-email')?.value || '';
         try {
-
-            const res = await axios.post('/api/checkout/niubiz/session', {
+            const response = await axios.post('/api/checkout/culqi/session', {
                 email: emailValue,
                 coupon: couponCodeStr || '',
-                deliveryType: deliveryType,
+                deliveryType,
                 distrito: addressData.distrito,
                 shippingCost: apiShippingCost,
                 facturacion: facturacionData,
                 shippingAddress: addressData,
-                usePoints: usePoints,
-                items: cartItems.map(item => ({ id: item.id, precio_final: item.precio_final, cantidad: item.cantidad }))
+                usePoints,
             });
-            const data = res.data;
             if (!isCurrent()) return;
-
-            if (data.sessionKey) {
-                setNiubizSession(null);
-
-                await Promise.all([
-                    loadNiubizCheckout(data.env, globalConfig?.logo_url),
-                    prepareNiubizMerchantLogo(globalConfig?.logo_url),
-                ]);
-                if (isCurrent()) setNiubizSession({ ...data, quoteKey });
-
-            } else if (data.error) {
-                setNiubizError(data.error);
-            } else {
-                setNiubizError("Respuesta desconocida del servidor");
-            }
-        } catch (e) {
+            await loadCulqiCheckout();
+            if (isCurrent()) setCulqiSession({
+                ...response.data,
+                amountMinor: Number(response.data.amount),
+                amount: Number(response.data.amountPEN),
+                email: emailValue,
+                quoteKey,
+            });
+        } catch (error) {
             if (!isCurrent()) return;
-            if (e.response && e.response.data && e.response.data.error) {
-                setNiubizError(e.response.data.error);
-                setNiubizErrorCode(e.response.data.code || null);
-            } else if (e.response?.data?.errors) {
-                setNiubizError(Object.values(e.response.data.errors).flat()[0]);
-            } else {
-                setNiubizError('No pudimos preparar el pago. Comprueba tu conexión y reintenta.');
-            }
+            setCulqiError(error.response?.data?.error || error.message || 'No pudimos preparar el pago con Culqi.');
         } finally {
-            if (isCurrent()) setIsFetchingNiubiz(false);
+            if (isCurrent()) setIsFetchingCulqi(false);
         }
+    };
+
+    const submitCulqiPayment = async (token, deviceId, threeDs, quote, method = 'card') => {
+        if (culqiContext.current?.submitting) return;
+        culqiContext.current = { ...culqiContext.current, token, deviceId, quote, method, submitting: true };
+        setIsProcessingCulqi(true);
+        setCulqiError(null);
+        try {
+            const response = await axios.post('/api/checkout/culqi/authorize', {
+                purchaseNumber: quote.purchaseNumber,
+                token,
+                paymentMethod: method,
+                ...(deviceId ? { deviceId } : {}),
+                ...(threeDs ? { threeDs } : {}),
+            });
+            if (response.data.status === 'requires_action') {
+                const threeDsClient = window.Culqi3DS;
+                if (!threeDsClient?.initAuthentication) throw new Error('La autenticación 3DS no está disponible. El intento quedó pendiente de verificación.');
+                culqiContext.current.submitting = false;
+                threeDsClient.publicKey = quote.publicKey;
+                threeDsClient.settings = {
+                    charge: { totalAmount: quote.amountMinor, currency: 'PEN', returnUrl: window.location.origin + '/checkout' },
+                    card: { email: quote.email },
+                };
+                threeDsClient.initAuthentication(token);
+                return;
+            }
+            if (response.data.status === 'approved' && response.data.redirectUrl) {
+                window.location.assign(response.data.redirectUrl);
+                return;
+            }
+            throw new Error('Culqi no devolvió un estado de pago reconocido.');
+        } catch (error) {
+            culqiContext.current = null;
+            setIsProcessingCulqi(false);
+            setCulqiError(error.response?.data?.error || error.message || 'No pudimos confirmar el pago.');
+        } finally {
+            if (culqiContext.current) culqiContext.current.submitting = false;
+        }
+    };
+
+    const openCulqiCheckout = async () => {
+        if (!culqiSession || culqiSession.quoteKey !== paymentKey || isFetchingCulqi || !billingConfirmed) return;
+        if (!culqiSession.methods?.[culqiMethod]) {
+            setCulqiError('Este medio de pago no está disponible para el importe actual.');
+            return;
+        }
+        if (culqiSession.expiresAt <= Date.now() + 300000) {
+            setPaymentRetry(value => value + 1);
+            return;
+        }
+        try {
+            const { checkout: CulqiCheckout } = await loadCulqiCheckout();
+            const email = facturacionData.email || document.getElementById('checkout-email')?.value || '';
+            const names = `${addressData.nombres || ''} ${addressData.apellidos || ''}`.trim().split(/\s+/);
+            const isYape = culqiMethod === 'yape';
+            const instance = new CulqiCheckout(culqiSession.publicKey, {
+                settings: {
+                    title: 'KIMORA Ferretería',
+                    currency: 'PEN',
+                    amount: culqiSession.amountMinor,
+                    ...(isYape ? { order: culqiSession.orderId } : {}),
+                },
+                client: { email, firstName: names[0] || '', lastName: names.slice(1).join(' ') },
+                options: {
+                    lang: 'es', installments: !isYape, modal: true,
+                    paymentMethods: {
+                        tarjeta: !isYape,
+                        yape: isYape,
+                        billetera: false,
+                        bancaMovil: false,
+                        agente: false,
+                        cuotealo: false,
+                    },
+                },
+                appearance: { theme: 'default', hiddenCulqiLogo: false, hiddenBanner: false },
+            });
+            culqiCheckoutRef.current = instance;
+            culqiContext.current = { quote: culqiSession, method: culqiMethod, submitting: false };
+            instance.culqi = async () => {
+                if (instance.token?.id) {
+                    instance.close?.();
+                    try {
+                        if (isYape) {
+                            await submitCulqiPayment(instance.token.id, null, null, culqiSession, 'yape');
+                            return;
+                        }
+                        const threeDsClient = window.Culqi3DS;
+                        if (!threeDsClient?.generateDevice) {
+                            throw new Error('La validación antifraude de Culqi no está disponible. Recarga la página e inténtalo nuevamente.');
+                        }
+                        threeDsClient.publicKey = culqiSession.publicKey;
+                        threeDsClient.settings = {
+                            charge: { totalAmount: culqiSession.amountMinor, currency: 'PEN', returnUrl: window.location.origin + '/checkout' },
+                            card: { email: culqiSession.email || facturacionData.email },
+                        };
+                        const deviceId = await threeDsClient.generateDevice();
+                        if (!deviceId) throw new Error('No se pudo iniciar la validación antifraude.');
+                        culqiContext.current = { ...culqiContext.current, token: instance.token.id, deviceId, quote: culqiSession, method: 'card' };
+                        await submitCulqiPayment(instance.token.id, deviceId, null, culqiSession, 'card');
+                    } catch (error) {
+                        culqiContext.current = null;
+                        setIsProcessingCulqi(false);
+                        setCulqiError(error.message || 'No se pudo iniciar la validación antifraude.');
+                    }
+                } else if (instance.error) {
+                    setCulqiError('Culqi no pudo tokenizar el medio de pago. Verifica los datos e inténtalo otra vez.');
+                }
+            };
+            instance.open();
+        } catch (error) {
+            setCulqiError(error.message || 'No se pudo abrir el formulario seguro de Culqi.');
+        }
+    };
+
+    const retryCulqiAuthentication = () => {
+        const context = culqiContext.current;
+        if (!context?.token || !context?.deviceId || !window.Culqi3DS?.initAuthentication) return;
+        window.Culqi3DS.publicKey = context.quote.publicKey;
+        window.Culqi3DS.settings = {
+            charge: { totalAmount: context.quote.amountMinor, currency: 'PEN', returnUrl: window.location.origin + '/checkout' },
+            card: { email: context.quote.email },
+        };
+        setCulqiError(null);
+        setIsProcessingCulqi(true);
+        window.Culqi3DS.initAuthentication(context.token);
     };
 
     const handleDeliveryConfirm = async () => {
@@ -559,7 +657,10 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
     }
 
     const deliveryCost = deliveryType === 'tienda' ? 0 : ((shippingCalculated || addressSaved) && addressData.distrito ? apiShippingCost : 0);
-    const cartTotal = niubizSession?.quoteKey === paymentKey ? niubizSession.amount : Math.max(0, baseCartTotal - discountAmount - pointsDiscount) + deliveryCost;
+    const activePaymentQuote = culqiSession;
+    const activePaymentError = culqiError;
+    const activePaymentLoading = isFetchingCulqi;
+    const cartTotal = activePaymentQuote?.quoteKey === paymentKey ? activePaymentQuote.amount : Math.max(0, baseCartTotal - discountAmount - pointsDiscount) + deliveryCost;
 
     const editAddress = () => { setAddressSaved(false); setBillingConfirmed(false); setStep(1); };
     return <CheckoutFlow model={{
@@ -583,9 +684,14 @@ export default function Checkout({ cart = [], total = 0, loyaltyPoints = 0, save
         onBillingConfirm: () => setBillingConfirmed(true), onEditBilling: () => setBillingConfirmed(false),
         couponCode, setCouponCode, appliedCoupon, couponMessage, couponPending: isApplyingCoupon,
         onApplyCoupon: handleApplyCoupon, onRemoveCoupon: () => { setAppliedCoupon(null); setCouponCode(''); setCouponMessage(null); },
-        loyaltyPoints, usePoints, setUsePoints, quote: niubizSession, quoteKey: paymentKey,
-        quoteFetching: isFetchingNiubiz, quoteError: niubizError, quoteErrorCode: niubizErrorCode,
-        onPay: openNiubizModal, onRetry: () => setPaymentRetry(value => value + 1),
+        loyaltyPoints, usePoints, setUsePoints, quote: activePaymentQuote, quoteKey: paymentKey,
+        quoteFetching: activePaymentLoading, quoteError: activePaymentError,
+        paymentProvider, culqiMethod, onCulqiMethodChange: setCulqiMethod,
+        paymentProcessing: isProcessingCulqi,
+        culqiChallengeRetry: Boolean(culqiContext.current?.token && culqiError),
+        onPay: openCulqiCheckout,
+        onRetry: () => setPaymentRetry(value => value + 1),
+        onRetryCulqiAuthentication: retryCulqiAuthentication,
         cartItems, baseTotal: baseCartTotal, discountAmount, pointsDiscount, cartTotal, flashError: flash?.error,
         whatsappUrl: globalConfig?.whatsapp_url || 'https://wa.me/51988262351',
         businessRuc: globalConfig?.business_ruc || '20547867352',

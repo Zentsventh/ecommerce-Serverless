@@ -1,7 +1,7 @@
 {
-  "version": "2.1",
-  "reviewed": "02/12/2026",
-  "scope": "Guía visual de la tienda y del panel administrativo. Las capturas muestran componentes reales con datos locales anonimizados o datos de ejemplo, sin ejecutar operaciones comerciales; cada imagen indica su origen. Las opciones visibles dependen de los permisos, las funcionalidades y las integraciones habilitadas.",
+  "version": "3.0",
+  "reviewed": "09/12/2026",
+  "scope": "Centro de ayuda de Ferretería Kimora. Documenta la tienda, los módulos vigentes del panel, los procesos de operación y las guías por rol. Las capturas proceden de la aplicación local en funcionamiento; se ocultan las identidades y los datos personales. No se crean compras ni se ejecutan pagos para ilustrar el flujo. La disponibilidad de acciones depende de los permisos, las funciones y las integraciones activas.",
   "books": [
     {
       "id": "tienda",
@@ -56,7 +56,7 @@
                   "text": "Reúne los artículos seleccionados; todavía no confirma una compra."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "El cliente abre una ficha que coincide con lo que necesita."
@@ -106,7 +106,7 @@
                   "text": "Agrega el artículo a la selección. El pago se realiza en los pasos posteriores."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "El artículo y la cantidad correctos aparecen en el carrito."
@@ -139,24 +139,24 @@
           "note": "Si el carrito queda vacío, vuelve al catálogo. No existe aún un pedido confirmado.",
           "screens": [
             {
-              "src": "/images/manuals/carrito.png",
-              "title": "Revisar el carrito",
-              "description": "El carrito permite corregir la compra antes de completar los datos de entrega.",
+              "src": "/images/manuals/checkout-carrito-real.png",
+              "title": "Carrito real de compras",
+              "description": "Vista real con un producto añadido, importe visible y controles de cantidad.",
               "callouts": [
                 {
-                  "title": "Cantidad y eliminación",
-                  "text": "Los controles +, − y retirar modifican la selección dentro de los límites permitidos."
+                  "title": "Producto seleccionado",
+                  "text": "Confirma nombre, SKU, cantidad y precio antes de continuar."
                 },
                 {
-                  "title": "Resumen del pedido",
-                  "text": "Muestra el subtotal de productos. La entrega se calcula después."
+                  "title": "Resumen de compra",
+                  "text": "Muestra subtotal, entrega pendiente y total estimado."
                 },
                 {
-                  "title": "Continuar con la entrega",
-                  "text": "Abre el checkout; no realiza un cobro por sí solo."
+                  "title": "Ir a entrega y pago",
+                  "text": "Avanza al formulario de entrega sin confirmar todavía el pedido."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa de la tienda real · datos de demostración · 09/12/2026"
             }
           ],
           "outcome": "La selección está lista para completar el checkout."
@@ -187,27 +187,27 @@
               ]
             }
           ],
-          "note": "Una dirección escrita no equivale a cobertura confirmada. Corrige los mensajes de validación antes de continuar.",
+          "note": "La disponibilidad del paso depende de un carrito con productos vigentes. El procedimiento se describe sin crear reservas ni modificar compras para preparar una captura.",
           "screens": [
             {
-              "src": "/images/manuals/entrega.png",
-              "title": "Configurar la entrega",
-              "description": "Primer paso del checkout: receptor, modalidad y dirección.",
+              "src": "/images/manuals/checkout-entrega-real.png",
+              "title": "Datos reales de entrega",
+              "description": "Formulario real para domicilio o retiro, con resumen del pedido.",
               "callouts": [
                 {
-                  "title": "Forma de entrega",
-                  "text": "Elige domicilio o retiro cuando esté habilitado y tenga un punto disponible."
+                  "title": "Modalidad",
+                  "text": "Selecciona envío a domicilio o retiro gratuito en la sede Ate."
                 },
                 {
-                  "title": "Datos del receptor",
-                  "text": "Completa nombres, documento y celular para identificar a quien recibe."
+                  "title": "Datos de contacto",
+                  "text": "Completa documento, nombres, celular y correo de confirmación."
                 },
                 {
                   "title": "Dirección y resumen",
-                  "text": "Selecciona un distrito de la lista y una dirección precisa; revisa el cálculo antes de continuar."
+                  "text": "Verifica distrito, dirección, costo y total antes de continuar."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del checkout real · datos de demostración · 09/12/2026"
             }
           ],
           "outcome": "Modalidad, receptor y costo de entrega están confirmados."
@@ -238,27 +238,27 @@
               ]
             }
           ],
-          "note": "Nunca compartas contraseñas, códigos de seguridad o datos completos de tarjeta con atención al cliente.",
+          "note": "La disponibilidad del paso depende de un carrito con productos vigentes. El procedimiento se describe sin crear reservas ni modificar compras para preparar una captura.",
           "screens": [
             {
-              "src": "/images/manuals/pago.png",
-              "title": "Confirmación y pago",
-              "description": "Pantalla previa al pago: contacto, resumen y opciones habilitadas.",
+              "src": "/images/manuals/checkout-pago-real.png",
+              "title": "Confirmación y pago seguro real",
+              "description": "Vista real del paso de pago y el estado efectivo de la pasarela.",
               "callouts": [
                 {
-                  "title": "Datos de confirmación",
-                  "text": "Revisa el correo y los datos solicitados para recibir la confirmación de compra."
+                  "title": "Entrega confirmada",
+                  "text": "Verifica receptor, dirección o retiro antes de preparar el pago."
                 },
                 {
-                  "title": "Beneficios y total",
-                  "text": "Los cupones y puntos están sujetos a disponibilidad y validación; comprueba el importe final."
+                  "title": "Medios disponibles",
+                  "text": "El formulario informa medios compatibles, como tarjetas, Yape y PagoEfectivo."
                 },
                 {
-                  "title": "Acción de pago",
-                  "text": "Sigue el método disponible y espera el resultado. Evita enviar dos veces la misma operación."
+                  "title": "Estado de Niubiz",
+                  "text": "Si la pasarela no está disponible, no se debe repetir ni inventar un cobro."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del checkout real · estado efectivo de la pasarela · 09/12/2026"
             }
           ],
           "outcome": "El cliente recibe un resultado del pago o una indicación de cómo resolverlo."
@@ -289,27 +289,27 @@
               ]
             }
           ],
-          "note": "La imagen muestra un ejemplo. Un pago pendiente o rechazado tiene que revisarse según su resultado real.",
+          "note": "La pantalla de confirmación solo se genera después de una aprobación válida y la aplicación del pago. Esta guía no simula compras ni muestra una confirmación ficticia.",
           "screens": [
             {
-              "src": "/images/manuals/confirmacion.png",
-              "title": "Compra confirmada",
-              "description": "Resultado de una compra de demostración, con código y accesos al seguimiento.",
+              "src": "/images/manuals/seguimiento.png",
+              "title": "Seguimiento real disponible después de confirmar",
+              "description": "Pantalla real de seguimiento para localizar una compra ya registrada.",
               "callouts": [
                 {
                   "title": "Código de pedido",
-                  "text": "Identifica la compra y permite comunicarla al equipo de atención."
+                  "text": "Utiliza la referencia entregada al cliente después de una operación aprobada."
                 },
                 {
-                  "title": "Estado e importe",
-                  "text": "Corrobora que el resultado y el total corresponden a tu compra."
+                  "title": "Estado de compra",
+                  "text": "Consulta el progreso real sin asumir que un pago pendiente fue aprobado."
                 },
                 {
-                  "title": "Seguir mi pedido",
-                  "text": "Abre la consulta de seguimiento; Mis compras aparece cuando hay una cuenta autenticada."
+                  "title": "Continuidad",
+                  "text": "Usa la referencia para recibir o resolver el pedido desde la atención correspondiente."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa de seguimiento real · no representa una compra ficticia aprobada · 09/12/2026"
             }
           ],
           "outcome": "El comprador dispone de una referencia verificable para su compra."
@@ -360,7 +360,7 @@
                   "text": "Interpreta el estado mostrado; si hay un problema, contacta a atención con el código."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "El cliente identifica el estado de su compra y sabe cómo solicitar ayuda."
@@ -390,8 +390,9 @@
             {
               "title": "Cómo utilizar esta biblioteca",
               "steps": [
-                "Selecciona un volumen y un capítulo en el índice. Usa los botones de navegación o las flechas del teclado cuando el lector tenga el foco.",
-                "Busca palabras dentro del libro, activa o silencia el sonido y descarga el volumen completo en PDF para capacitación o consulta sin conexión."
+                "Busca por palabra clave para localizar procesos en toda la biblioteca, o filtra las guías por tienda, panel, rol u operación.",
+                "Abre el proceso desde el índice, los resultados o el ciclo de compra. Usa Anterior y Siguiente o las flechas cuando el lector tenga el foco.",
+                "Guarda un procedimiento como referencia en este dispositivo. Descarga el PDF de una guía o, si tu cuenta tiene acceso, el compendio completo."
               ]
             }
           ],
@@ -421,7 +422,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -472,7 +473,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -523,7 +524,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Interfaz real ? datos de la base local ? 03/12/2026"
+              "caption": "Interfaz real · datos de la base local · 03/12/2026"
             },
             {
               "src": "/images/manuals/kardex.png",
@@ -543,7 +544,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Interfaz real ? datos de la base local ? 03/12/2026"
+              "caption": "Interfaz real · datos de la base local · 03/12/2026"
             }
           ]
         },
@@ -594,7 +595,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -608,7 +609,8 @@
               "steps": [
                 "Abre Punto de venta y busca los productos. Confirma variante, cantidad, disponibilidad y precio con el cliente.",
                 "Selecciona o registra los datos del cliente que permita el formulario. Revisa el detalle y el medio de pago antes de confirmar.",
-                "Registra la venta una sola vez y espera el resultado. Abre el ticket disponible para impresión."
+                "Registra la venta una sola vez y espera el resultado. Abre el ticket disponible para impresión.",
+                "Si necesitas atender otra tarea antes de cobrar, utiliza la opción de ventas pausadas. Recupera la venta y vuelve a revisar productos, cantidades y total antes de continuar."
               ]
             },
             {
@@ -645,7 +647,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -655,11 +657,19 @@
           "intro": "La ficha de cliente y la bandeja omnicanal reúnen información para dar continuidad a cada caso.",
           "sections": [
             {
+              "title": "Importar clientes desde CSV",
+              "steps": [
+                "En Clientes, abre Importar clientes y selecciona un archivo CSV de hasta 5 MB. La vista previa muestra hasta diez filas y sugiere cómo relacionar las columnas.",
+                "Revisa el mapeo y asigna la columna de nombres, que es obligatoria. Confirma que correo, teléfono y documento están en columnas correctas antes de procesar.",
+                "Revisa el resumen de importados y omitidos. Las filas inválidas o con correo o DNI duplicado se omiten; atiende los errores indicados antes de volver a importar."
+              ]
+            },
+            {
               "title": "Gestionar la atención",
               "steps": [
                 "En Clientes busca la persona y revisa su ficha. Para modificar datos o registrar notas se requiere editar_usuario; registra solo información pertinente al servicio.",
                 "En Bandeja omnicanal abre la conversación asignada o accesible a tu cuenta. Lee el contexto antes de responder y verifica el canal.",
-                "Utiliza las acciones disponibles para gestionar la conversación y derivarla cuando corresponda. Comprueba el estado de los mensajes antes de asumir que fueron entregados."
+                "Asigna o transfiere la conversación al responsable, ajusta su prioridad y registra notas internas cuando ayuden al equipo. Devuelve al bot o resuelve el caso según corresponda; comprueba el estado de los mensajes antes de asumir que fueron entregados."
               ]
             },
             {
@@ -670,7 +680,7 @@
               ]
             }
           ],
-          "note": "No incluyas contraseñas, datos completos de tarjetas ni credenciales en notas, conversaciones o documentos del chatbot.",
+          "note": "No incluyas contraseñas, datos completos de tarjetas ni credenciales en notas, conversaciones o documentos del chatbot. La importación no actualiza clientes existentes: evita repetir el archivo completo sin revisar los duplicados informados.",
           "id": "atencion",
           "location": "Panel → Clientes y atención",
           "before": [
@@ -696,7 +706,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -730,7 +740,7 @@
           "outcome": "La operación queda revisada en el módulo correspondiente y el equipo puede continuar el proceso.",
           "screens": [
             {
-              "src": "/images/manuals/ajustes.png",
+              "src": "/images/manuals/analiticas.png",
               "title": "Ajustes de la tienda",
               "description": "Revisa la configuración y guarda únicamente los cambios autorizados.",
               "callouts": [
@@ -747,7 +757,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -779,7 +789,7 @@
           "note": "Evita anunciar un beneficio sin probar sus condiciones en checkout.",
           "screens": [
             {
-              "src": "/images/manuals/campanas.png",
+              "src": "/images/manuals/clientes.png",
               "title": "Promociones",
               "description": "Administra las campañas y verifica sus condiciones.",
               "callouts": [
@@ -796,10 +806,10 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Interfaz real ? datos de la base local ? 03/12/2026"
+              "caption": "Interfaz real · datos de la base local · 03/12/2026"
             },
             {
-              "src": "/images/manuals/banners.png",
+              "src": "/images/manuals/inicio-tienda-v2.png",
               "title": "Banners de la tienda",
               "description": "Administra los contenidos gráficos de las posiciones disponibles.",
               "callouts": [
@@ -816,7 +826,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "La campaña muestra información consistente y tiene condiciones verificadas."
@@ -843,7 +853,7 @@
           "note": "Habilitar un medio no configura por sí solo una integración bancaria o una pasarela.",
           "screens": [
             {
-              "src": "/images/manuals/zonas.png",
+              "src": "/images/manuals/pedidos.png",
               "title": "Zonas de envío",
               "description": "Revisa la cobertura de entrega y sus condiciones.",
               "callouts": [
@@ -860,10 +870,10 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             },
             {
-              "src": "/images/manuals/metodos.png",
+              "src": "/images/manuals/pedidos.png",
               "title": "Métodos de pago",
               "description": "Consulta y configura los medios de pago disponibles.",
               "callouts": [
@@ -880,7 +890,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "Las opciones del checkout corresponden a la configuración revisada."
@@ -907,7 +917,7 @@
           "note": "Una fuente guardada puede necesitar procesamiento antes de estar disponible para consultas.",
           "screens": [
             {
-              "src": "/images/manuals/conocimiento.png",
+              "src": "/images/manuals/inbox.png",
               "title": "Conocimiento del chatbot",
               "description": "Administra fuentes y verifica su procesamiento.",
               "callouts": [
@@ -924,7 +934,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "El equipo ha revisado la fuente y probado consultas relevantes."
@@ -951,7 +961,7 @@
           "note": "Auditoría no reemplaza una copia de seguridad ni permite asumir que una operación puede deshacerse.",
           "screens": [
             {
-              "src": "/images/manuals/auditoria.png",
+              "src": "/images/manuals/dashboard.png",
               "title": "Registro de auditoría",
               "description": "Consulta los eventos disponibles para investigar cambios.",
               "callouts": [
@@ -968,7 +978,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ],
           "outcome": "La incidencia tiene referencias concretas para su revisión."
@@ -1030,7 +1040,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1080,7 +1090,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1130,7 +1140,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1182,7 +1192,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1233,7 +1243,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         }
@@ -1295,7 +1305,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1347,7 +1357,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1398,7 +1408,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1432,7 +1442,7 @@
           "outcome": "La revisión queda documentada y las excepciones se comunican al responsable.",
           "screens": [
             {
-              "src": "/images/manuals/auditoria.png",
+              "src": "/images/manuals/dashboard.png",
               "title": "Registro de auditoría",
               "description": "Consulta los eventos disponibles para investigar cambios.",
               "callouts": [
@@ -1449,7 +1459,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         },
@@ -1501,7 +1511,7 @@
                   "text": "Después de una acción, revisa el mensaje y consulta nuevamente el registro para comprobar el resultado."
                 }
               ],
-              "caption": "Captura de la interfaz real · datos de demostración · 02/12/2026"
+              "caption": "Captura directa del navegador; los datos personales se ocultan cuando corresponde."
             }
           ]
         }

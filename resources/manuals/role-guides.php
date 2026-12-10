@@ -19,7 +19,7 @@ $screens['inbox'] = [
         ['title' => 'Filtros y búsqueda', 'text' => 'Busca al cliente o filtra por canal y estado.'],
         ['title' => 'Área de conversación', 'text' => 'Selecciona una conversación para consultar y responder sus mensajes.'],
     ],
-    'caption' => 'Captura de la interfaz real · datos de demostración · 02/12/2026',
+    'caption' => 'Captura directa del navegador; los datos personales se ocultan.',
 ];
 foreach (['pos-cajero' => 'pos', 'inventario-almacen' => 'inventario', 'kardex-almacen' => 'kardex', 'inbox-atencion' => 'inbox', 'pedidos-atencion' => 'pedidos'] as $roleScreen => $baseScreen) {
     $screens[$roleScreen] = $screens[$baseScreen];
@@ -82,6 +82,8 @@ $screens['panel-rol-atencion'] = [
 ];
 
 $chapter = static function (string $id, string $title, string $tag, string $intro, string $location, ?string $permission, string $screen, array $steps, array $checks, string $outcome, string $note) use ($screens): array {
+    $screenAliases = [];
+    $screen = $screenAliases[$screen] ?? $screen;
     return [
         'id' => $id, 'title' => $title, 'tag' => $tag, 'intro' => $intro,
         'location' => $location, 'permission' => $permission,
@@ -112,14 +114,14 @@ $definitions = [
                 ['Busca la ficha antes de crear otra cuenta.', 'El responsable empresarial registra o actualiza los datos y asigna el rol autorizado.', 'Ante una salida, bloquea la cuenta y revisa quién asumirá sus tareas.'],
                 ['Confirma el estado de la cuenta y los roles asignados.', 'La consulta requiere trabajadores.ver; administrar cuentas requiere el rol admin.'],
                 'Cada integrante tiene una cuenta identificable y accesos revisados.', 'No incluyas contraseñas en notas ni documentación.'),
+            $chapter('catalogo', 'Catálogo de la tienda', 'Catálogo', 'Mantén los productos que se muestran en la tienda y en sus variantes.', 'Catálogo → Productos', 'ver_productos', 'productos',
+                ['Abre Catálogo → Productos y busca por nombre o SKU para evitar duplicados.', 'Revisa nombre, categoría, precio, imágenes y variantes antes de crear o editar una ficha.', 'Guarda únicamente cambios autorizados y verifica el resultado en la ficha y en la tienda.'],
+                ['Las acciones crear, editar y eliminar dependen de permisos independientes.', 'Coordina cambios de precio o disponibilidad con Administración y Almacén.'],
+                'El catálogo publicado coincide con los productos disponibles.', 'Comprueba siempre la variante exacta antes de modificar precio o datos.'),
             $chapter('supervision', 'Revisar pedidos y excepciones', 'Operación', 'Supervisa la continuidad de los pedidos y las incidencias pendientes.', 'Ventas y pedidos → Pedidos web', 'ver_pedidos', 'pedidos',
                 ['Filtra por código, cliente o fecha y abre el detalle del pedido.', 'Revisa artículos, modalidad de entrega, estado del pedido y resultado del pago.', 'Coordina la preparación, entrega o atención de la incidencia con el área correspondiente.'],
-                ['Los cambios de estado y reembolsos requieren editar_pedido; verifica el resultado de la operación.', 'Si existe un pago incierto, revisa Operación de tienda antes de autorizar otro cobro.'],
+                ['Los cambios de estado y reembolsos requieren editar_pedido; verifica el resultado de la operación.', 'Si existe un pago incierto, confirma el estado antes de autorizar otro cobro.'],
                 'La incidencia tiene responsable y una referencia verificable.', 'Un pedido y un pago tienen estados independientes.'),
-            $chapter('ajustes', 'Revisar configuración y auditoría', 'Control', 'Antes de cambiar la tienda, verifica el impacto y deja trazabilidad.', 'Administración → Ajustes de la tienda', 'gestionar_ajustes', 'ajustes',
-                ['Revisa los valores actuales y confirma qué parte de la tienda depende de ellos.', 'Realiza el cambio autorizado y guarda.', 'Consulta la tienda o el proceso afectado para comprobar el resultado.'],
-                ['Consulta Registro de auditoría para investigar eventos disponibles.', 'Funcionalidades requiere además el rol admin; evalúa el alcance antes de activarlas o desactivarlas.'],
-                'La configuración se aplica y se comprueba con una referencia de cambio.', 'No publiques credenciales ni datos sensibles en este manual.'),
         ],
     ],
     [
@@ -135,7 +137,7 @@ $definitions = [
                 ['Busca el pedido por código, correo o fecha y entra en Ver detalle.', 'Revisa artículos, cantidades, dirección o retiro y estado del pago.', 'Si cuentas con editar_pedido, actualiza el estado solo después de realizar la acción correspondiente.'],
                 ['Para envío, sigue el flujo aplicable de preparación, envío y cierre; para retiro utiliza las acciones de recogida disponibles.', 'Deriva los pagos pendientes o inciertos para revisión antes de prometer la entrega.'],
                 'El pedido queda revisado y coordinado con almacén y atención.', 'No marques una operación como pagada sin confirmar el pago.'),
-            $chapter('catalogo', 'Mantener productos', 'Catálogo', 'Revisa la información que el cliente ve antes de comprar.', 'Catálogo → Productos', 'ver_productos', 'productos',
+            $chapter('catalogo', 'Catálogo de la tienda', 'Catálogo', 'Revisa la información que el cliente ve antes de comprar.', 'Catálogo → Productos', 'ver_productos', 'productos',
                 ['Busca por nombre o SKU para evitar duplicados.', 'Abre la ficha; con el permiso correspondiente crea o edita datos, categoría, marca, imágenes y variantes.', 'Guarda y comprueba el resultado en la ficha y en la tienda cuando corresponda.'],
                 ['Coordina precios y disponibilidad con las áreas responsables.', 'Las acciones de crear, editar y eliminar usan permisos separados.'],
                 'La información publicada coincide con el producto disponible.', 'Comprueba la variante antes de cambiar precio o datos.'),
@@ -143,14 +145,6 @@ $definitions = [
                 ['Busca por nombre, correo u otro dato disponible y abre la ficha.', 'Revisa el contexto y los datos necesarios para la solicitud.', 'Si tienes editar_usuario, realiza el cambio autorizado y vuelve a comprobarlo.'],
                 ['Deriva las solicitudes de acceso o datos que excedan tu función.', 'Registra solo información pertinente para la atención.'],
                 'La solicitud queda asociada al cliente correcto.', 'Ver información no implica autorización para modificarla.'),
-            $chapter('campanas', 'Coordinar promociones y contenido', 'Comercial', 'Comprueba condiciones y vigencia antes de publicar.', 'Promociones → Promociones', 'gestionar_cupones', 'campanas',
-                ['Revisa campañas existentes y crea o edita la promoción autorizada.', 'Comprueba artículos, fechas, descuentos y condiciones disponibles en el formulario.', 'Verifica el resultado en una compra de prueba autorizada.'],
-                ['Para banners y ajustes se necesita gestionar_ajustes.', 'Coordina con atención el mensaje que verá el cliente.'],
-                'La campaña comunicada coincide con sus condiciones configuradas.', 'No supongas que un cupón se aplica hasta comprobar su validación.'),
-            $chapter('ajustes', 'Comprobar ajustes y reportes', 'Seguimiento', 'Supervisa resultados y cambios de la tienda según tus permisos.', 'Administración → Ajustes de la tienda', 'gestionar_ajustes', 'ajustes',
-                ['Revisa el ajuste actual, confirma el cambio autorizado y guarda.', 'Comprueba la tienda o el proceso afectado después del cambio.', 'Consulta Reportes y analíticas con el período adecuado si tienes ver_analiticas.'],
-                ['Comunica discrepancias al responsable empresarial.', 'La gestión de roles y funcionalidades tiene restricciones adicionales de administrador.'],
-                'La configuración y sus resultados quedan revisados.', 'No cambies parámetros de pago o entrega sin coordinación operativa.'),
         ],
     ],
     [
@@ -197,7 +191,7 @@ $definitions = [
                 ['Pulsa Registrar movimiento y selecciona la variante exacta.', 'Elige entrada, salida o ajuste; para un ajuste selecciona suma o resta.', 'Introduce una cantidad positiva y un motivo concreto. Revisa los datos y confirma una sola vez.'],
                 ['Consulta el Kardex y comprueba el stock final y el registro.', 'Si aparece un error o se pierde la conexión, revisa el historial antes de repetir.'],
                 'El movimiento queda registrado con cantidad, tipo y motivo.', 'Un ajuste debe reflejar una diferencia investigada, no ocultar una venta o reserva.'),
-            $chapter('catalogo', 'Revisar la ficha de producto', 'Catálogo', 'Usa el código y la variante para evitar errores de identificación.', 'Catálogo → Productos', 'ver_productos', 'productos',
+            $chapter('catalogo', 'Catálogo de la tienda', 'Catálogo', 'Usa el código y la variante para evitar errores de identificación.', 'Catálogo → Productos', 'ver_productos', 'productos',
                 ['Busca el producto por nombre o SKU y abre su ficha.', 'Comprueba nombre, código, variantes e información disponible.', 'Si debes corregir la ficha, utiliza la edición solo cuando tengas editar_producto.'],
                 ['Coordina los cambios comerciales con administración.', 'Vuelve a consultar el artículo después de guardar.'],
                 'La mercancía se identifica con su ficha y variante correctas.', 'Modificar la ficha y registrar stock son acciones distintas.'),
@@ -213,13 +207,13 @@ $definitions = [
         'chapters' => [
             $chapter('acceso', 'Opciones del panel para Atención digital', 'Panel por rol',
                 'El centro de operaciones destaca herramientas de atención y seguimiento disponibles para la cuenta.', 'Panel → Centro de operaciones (rol atencion_digital)', null, 'panel-rol-atencion',
-                ['Comprueba el rol en Tu espacio de trabajo.', 'Abre la Bandeja omnicanal desde Funciones principales si tienes gestionar_omnichannel.', 'Consulta el menú lateral para acceder a pedidos, clientes o promociones cuando estén habilitados.'],
-                ['Usa Pedidos web, Productos y Promociones para brindar respuestas verificadas en la Bandeja omnicanal.', 'Escala reembolsos, conciliación de pagos o ajustes técnicos al área de Administración.'],
+                ['Comprueba el rol en Tu espacio de trabajo.', 'Abre la Bandeja omnicanal desde el menú lateral si tienes gestionar_omnichannel.', 'Consulta Pedidos web y Clientes únicamente cuando estén habilitados por tus permisos.'],
+                ['Usa Pedidos web y Clientes para brindar respuestas verificadas desde la Bandeja omnicanal.', 'Escala reembolsos, pagos inciertos o cambios técnicos al área de Administración.'],
                 'El agente identifica sus herramientas de mensajería y consulta.', 'Los accesos dependen de los permisos efectivos y pueden variar entre cuentas.'),
             $chapter('conversacion', 'Atender una conversación', 'Bandeja', 'Lee el contexto, responde y da seguimiento a la solicitud.', 'Clientes y atención → Bandeja omnicanal', 'gestionar_omnichannel', 'inbox-atencion',
                 ['Abre Bandeja omnicanal y selecciona una conversación disponible.', 'Lee los mensajes anteriores y confirma qué necesita la persona.', 'Responde en el canal correspondiente y utiliza las acciones de asignación, transferencia o resolución disponibles.'],
                 ['Comprueba el estado del mensaje y deja una nota interna si es necesaria para la continuidad.', 'Deriva pagos, reembolsos o cambios que requieran autorización.'],
-                'La consulta tiene respuesta o queda asignada para seguimiento.', 'La captura muestra una bandeja de demostración sin conversaciones.'),
+                'La consulta tiene respuesta o queda asignada para seguimiento.', 'La referencia visual oculta los datos personales y el contenido de conversaciones.'),
             $chapter('pedido', 'Responder sobre un pedido', 'Seguimiento', 'Localiza la compra y comunica solo estados verificados.', 'Ventas y pedidos → Pedidos web', 'ver_pedidos', 'pedidos-atencion',
                 ['Solicita el código del pedido y búscalo en Pedidos web.', 'Abre el detalle y revisa el estado, los artículos y la modalidad de entrega.', 'Explica el estado visible y deriva al responsable si se requiere una acción.'],
                 ['Un cambio de estado o un reembolso requiere editar_pedido.', 'Si el pago es incierto, solicita verificación; no confirmes un pago únicamente por una captura enviada por el cliente.'],
@@ -228,29 +222,21 @@ $definitions = [
                 ['Busca al cliente por el dato proporcionado y confirma la ficha.', 'Revisa los datos y la actividad disponibles que sean relevantes para la consulta.', 'Para modificar información o registrar notas en la ficha se requiere editar_usuario.'],
                 ['Evita compartir información de otra persona.', 'Si no encuentras la ficha, confirma el dato antes de solicitar la creación.'],
                 'La conversación se atiende con el contexto correcto.', 'Consultar una ficha no habilita automáticamente su modificación.'),
-            $chapter('promociones', 'Consultar condiciones de una campaña', 'Comercial', 'Verifica las condiciones antes de comunicarlas.', 'Promociones → Promociones', 'gestionar_cupones', 'campanas',
-                ['Abre la promoción o consulta sus condiciones vigentes.', 'Revisa fecha, productos y restricciones disponibles.', 'Comunica el beneficio tal como está configurado y deriva dudas sobre su aplicación.'],
-                ['Comprueba con administración los cambios de campaña.', 'No prometas un descuento sin verificar las condiciones.'],
-                'El cliente recibe condiciones consistentes con la campaña.', 'Un cupón puede estar sujeto a validaciones adicionales.'),
-            $chapter('chatbot', 'Coordinar información del chatbot', 'Conocimiento', 'Escala información desactualizada al responsable de las fuentes.', 'Clientes y atención → Conocimiento del chatbot', 'gestionar_ajustes', 'conocimiento',
-                ['Si cuentas con gestionar_ajustes, revisa la fuente relacionada con la consulta.', 'Actualiza información autorizada y comprueba su procesamiento.', 'Prueba una pregunta representativa y comunica cualquier diferencia.'],
-                ['Sin ese permiso, entrega al administrador la pregunta y la respuesta incorrecta.', 'Los casos que exigen confirmar pagos o excepciones deben atenderse por una persona responsable.'],
-                'La información incorrecta se documenta y se canaliza para corrección.', 'El acceso a la bandeja no concede automáticamente acceso a la configuración del chatbot.'),
         ],
     ],
 ];
 
 $roleExtensions = [
-    'admin' => ['portada', 'vitrinas', 'cuenta-tienda', 'acceso-cliente', 'perfil-cliente', 'centro-operaciones', 'reportes', 'catalogo', 'categorias-detalle', 'marcas-detalle', 'resenas-detalle', 'inventario', 'pedidos', 'operacion-tienda', 'pos', 'atencion', 'bandeja-detalle', 'campanas', 'cupones-detalle', 'envio-pago', 'chatbot', 'cms-detalle', 'identidad', 'auditoria', 'funciones-detalle', 'banners-detalle', 'zonas-detalle', 'pagos-metodos', 'kardex-detalle', 'trabajadores-detalle', 'roles-detalle', 'ajustes-detalle'],
-    'administracion' => ['portada', 'vitrinas', 'perfil-cliente', 'centro-operaciones', 'reportes', 'categorias-detalle', 'marcas-detalle', 'resenas-detalle', 'inventario', 'operacion-tienda', 'pos', 'bandeja-detalle', 'cupones-detalle', 'envio-pago', 'chatbot', 'cms-detalle', 'identidad', 'auditoria', 'banners-detalle', 'zonas-detalle', 'pagos-metodos', 'kardex-detalle', 'trabajadores-detalle', 'roles-detalle', 'ajustes-detalle'],
-    'cajero' => ['portada', 'vitrinas', 'cuenta-tienda', 'acceso-cliente', 'perfil-cliente', 'explorar', 'producto', 'carrito', 'entrega', 'pago', 'confirmacion', 'seguimiento', 'centro-operaciones', 'catalogo', 'resenas-detalle', 'cupones-detalle'],
-    'almacen' => ['portada', 'explorar', 'producto', 'carrito', 'entrega', 'seguimiento', 'centro-operaciones', 'categorias-detalle', 'marcas-detalle', 'operacion-tienda', 'envio-pago', 'zonas-detalle', 'kardex-detalle'],
-    'atencion_digital' => ['portada', 'vitrinas', 'cuenta-tienda', 'acceso-cliente', 'perfil-cliente', 'explorar', 'producto', 'carrito', 'entrega', 'pago', 'confirmacion', 'seguimiento', 'centro-operaciones', 'resenas-detalle', 'cupones-detalle', 'operacion-tienda', 'cms-detalle', 'identidad', 'banners-detalle'],
+    'admin' => [],
+    'administracion' => [],
+    'cajero' => [],
+    'almacen' => [],
+    'atencion_digital' => [],
 ];
 
 $roleContext = [
     'admin' => 'Supervisa este proceso, define responsables y verifica los cambios de impacto comercial o de acceso.',
-    'administracion' => 'Coordina este proceso con catálogo, pedidos, promociones y atención según tus permisos efectivos.',
+    'administracion' => 'Coordina este proceso con catálogo, pedidos, clientes y atención según tus permisos efectivos.',
     'cajero' => 'Consulta esta referencia para orientar al cliente en mostrador y derivar gestiones que excedan caja.',
     'almacen' => 'Utiliza esta referencia para alinear existencias, embalaje y preparación física con el pedido.',
     'atencion_digital' => 'Consulta este proceso para orientar al cliente con información verificada y escalar incidencias.',
@@ -268,8 +254,8 @@ foreach ($library['books'] as $book) {
 $modulePermissions = [
     'catalogo' => 'ver_productos', 'inventario' => 'inventario.gestionar',
     'pedidos' => 'ver_pedidos', 'pos' => 'pos.vender', 'atencion' => 'ver_usuarios',
-    'configuracion' => 'gestionar_ajustes', 'campanas' => 'gestionar_cupones',
-    'envio-pago' => 'gestionar_ajustes', 'chatbot' => 'gestionar_ajustes', 'auditoria' => 'gestionar_ajustes',
+    'configuracion' => 'gestionar_ajustes',
+    'auditoria' => 'gestionar_ajustes',
 ];
 
 $books = [];
