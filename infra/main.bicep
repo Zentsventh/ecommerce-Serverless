@@ -9,6 +9,8 @@ param appKey string
 param databasePassword string
 @secure()
 param databaseAppPassword string
+@allowed(['true', 'false'])
+param createDatabase string = 'true'
 @allowed(['kimora_app'])
 param databaseAppUsername string
 @allowed(['true', 'false'])
@@ -36,6 +38,7 @@ module resources './resources.bicep' = {
     appKey: appKey
     databasePassword: databasePassword
     databaseAppPassword: databaseAppPassword
+    createDatabase: createDatabase
     databaseAppUsername: databaseAppUsername
     databaseAppUserActive: databaseAppUserActive
     webIngressExternal: webIngressExternal

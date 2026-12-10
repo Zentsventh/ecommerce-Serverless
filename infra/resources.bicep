@@ -10,6 +10,8 @@ param appKey string
 param databasePassword string
 @secure()
 param databaseAppPassword string
+@allowed(['true', 'false'])
+param createDatabase string = 'true'
 @allowed(['kimora_app'])
 param databaseAppUsername string
 @allowed(['true', 'false'])
@@ -148,7 +150,7 @@ resource mysql 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
   }
   dependsOn: [mysqlDnsLink, mysqlNetworkDnsLink, appToMysqlPeering, mysqlToAppPeering]
 }
-resource db 'Microsoft.DBforMySQL/flexibleServers/databases@2023-12-30' = {
+resource db 'Microsoft.DBforMySQL/flexibleServers/databases@2023-12-30' = if (createDatabase == 'true') {
   parent: mysql
   name: databaseName
   properties: { charset: 'utf8mb4', collation: 'utf8mb4_unicode_ci' }

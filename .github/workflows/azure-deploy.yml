@@ -106,6 +106,7 @@ jobs:
           azd env set DB_ADMIN_PASSWORD "$DB_ADMIN_PASSWORD" --environment production
           azd env set DB_APP_PASSWORD "$DB_APP_PASSWORD" --environment production
           azd env set DB_APP_USERNAME "kimora_app" --environment production
+          azd env set CREATE_DATABASE "false" --environment production
           azd env set AZURE_MYSQL_LOCATION "$AZURE_MYSQL_LOCATION" --environment production
       - name: Preserve the deployed app state during provisioning
         shell: bash

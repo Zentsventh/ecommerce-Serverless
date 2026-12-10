@@ -8,6 +8,7 @@
     "appKey": { "value": "${APP_KEY}" },
     "databasePassword": { "value": "${DB_ADMIN_PASSWORD}" },
     "databaseAppPassword": { "value": "${DB_APP_PASSWORD}" },
+    "createDatabase": { "value": "${CREATE_DATABASE}" },
     "databaseAppUsername": { "value": "${DB_APP_USERNAME}" },
     "databaseAppUserActive": { "value": "${DATABASE_APP_USER_ACTIVE}" },
     "webIngressExternal": { "value": "${WEB_INGRESS_EXTERNAL}" },
