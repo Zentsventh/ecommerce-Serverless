@@ -247,6 +247,7 @@ jobs:
             echo "::error::Could not start the application database-user setup job."
             exit 1
           fi
+          bootstrap_succeeded=false
           for attempt in {1..30}; do
             status="$(az containerapp job execution show \
               --name "$MIGRATE_NAME" \
@@ -256,7 +257,7 @@ jobs:
               --output tsv)"
             case "$status" in
               Succeeded)
-                echo "Least-privilege application database user is ready."
+                bootstrap_succeeded=true
                 break
                 ;;
               Failed|Canceled|Degraded)
@@ -266,6 +267,10 @@ jobs:
             esac
             sleep 10
           done
+          if [[ "$bootstrap_succeeded" == true ]]; then
+            echo "Least-privilege application database user is ready."
+            exit 0
+          fi
           echo "::error::Timed out waiting for the application database-user setup job."
           exit 1
       - name: Switch web and scheduler to the application database user
