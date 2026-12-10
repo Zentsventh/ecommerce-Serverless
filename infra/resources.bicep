@@ -302,6 +302,8 @@ var runtimeDatabaseEnv = databaseAppUserActive == 'true'
 var migrationDatabaseEnv = [
   { name: 'DB_USERNAME', value: databaseAdmin }
   { name: 'DB_PASSWORD', secretRef: 'db-password' }
+  { name: 'DB_APP_USERNAME', value: databaseAppUsername }
+  { name: 'DB_APP_PASSWORD', secretRef: 'db-app-password' }
 ]
 var backupEnv = [
   { name: 'DB_BACKUP_CONNECTION', value: 'mysql_backup' }

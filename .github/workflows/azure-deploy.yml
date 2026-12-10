@@ -234,7 +234,6 @@ jobs:
             --image "$web_image" \
             --command php \
             --args artisan cloud:ensure-app-database-user \
-            --env-vars "DB_APP_USERNAME=$DB_APP_USERNAME" "DB_APP_PASSWORD=secretref:db-app-password" \
             --query name \
             --output tsv)"
           if [[ -z "$execution_name" || "$execution_name" == "None" ]]; then
