@@ -9,7 +9,6 @@ use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\Omnichannel\InboxController;
 use App\Http\Controllers\Admin\OrderController;
-use App\Http\Controllers\Admin\PaymentsController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\RoleController;
@@ -204,10 +203,6 @@ Route::prefix('admin')->middleware(['auth:admin', 'admin.staff', 'throttle:60,1'
     });
 
     Route::get('/analiticas', [AnaliticasController::class, 'index'])->name('admin.analiticas')->middleware('permiso:ver_analiticas');
-    Route::get('/pagos', [PaymentsController::class, 'index'])->name('admin.pagos')->middleware('permiso:ver_analiticas');
-        Route::get('/pagos/exportar', [PaymentsController::class, 'export'])->name('admin.pagos.exportar')->middleware('permiso:ver_analiticas');
-        Route::get('/pagos/{payment}', [PaymentsController::class, 'show'])->whereNumber('payment')->name('admin.pagos.show')->middleware('permiso:ver_analiticas');
-
     // Notificaciones
     Route::controller(NotificationController::class)->prefix('notificaciones')->group(function () {
         Route::get('/', 'index')->name('admin.notificaciones');
