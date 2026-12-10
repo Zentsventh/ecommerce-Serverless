@@ -219,21 +219,28 @@ jobs:
         run: |
           set -euo pipefail
           eval "$(azd env get-values --environment production)"
-          web_image="$(az containerapp show \
-            --name "$WEB_NAME" \
+          restore_migration_command() {
+            local exit_code=$?
+            trap - EXIT
+            if ! az containerapp job update \
+              --name "$MIGRATE_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --command start-app \
+              --args migrate; then
+              echo "::error::Could not restore the migration job command."
+              exit 1
+            fi
+            exit "$exit_code"
+          }
+          trap restore_migration_command EXIT
+          az containerapp job update \
+            --name "$MIGRATE_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --query 'properties.template.containers[0].image' \
-            --output tsv)"
-          if [[ -z "$web_image" || "$web_image" == "None" ]]; then
-            echo "::error::Could not resolve the deployed image for database-user setup."
-            exit 1
-          fi
+            --command php \
+            --args artisan cloud:ensure-app-database-user
           execution_name="$(az containerapp job start \
             --name "$MIGRATE_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --image "$web_image" \
-            --command php \
-            --args artisan cloud:ensure-app-database-user \
             --query name \
             --output tsv)"
           if [[ -z "$execution_name" || "$execution_name" == "None" ]]; then
@@ -250,7 +257,7 @@ jobs:
             case "$status" in
               Succeeded)
                 echo "Least-privilege application database user is ready."
-                exit 0
+                break
                 ;;
               Failed|Canceled|Degraded)
                 echo "::error::Application database-user setup ended with status $status."
