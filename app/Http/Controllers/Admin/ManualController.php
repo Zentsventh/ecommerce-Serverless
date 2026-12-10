@@ -10,7 +10,7 @@ use Inertia\Inertia;
 
 class ManualController extends Controller
 {
-    private function library(): array
+    private function library(bool $includeImageVersions = true): array
     {
         $library = json_decode(file_get_contents(resource_path('manuals/library.json')), true, 512, JSON_THROW_ON_ERROR);
         $additional = require resource_path('manuals/complete-guide.php');
@@ -31,6 +31,23 @@ class ManualController extends Controller
             return require resource_path('manuals/role-guides.php');
         })($library);
 
+        $storeBook = collect($library['books'])->firstWhere('id', 'tienda');
+        if (is_array($storeBook)) {
+            $storeBook['id'] = 'tienda-cliente';
+            $storeBook['role'] = 'cliente';
+            $storeBook['category'] = 'funciones';
+            $storeBook['volume'] = 'Guía pública';
+            $storeBook['title'] = 'Tienda para el cliente';
+            $storeBook['description'] = 'Recorrido real de la tienda: explorar, elegir, pagar y seguir el pedido.';
+            $storeBook['assigned'] = false;
+            foreach ($storeBook['chapters'] as &$storeChapter) {
+                $storeChapter['permission'] = null;
+                $storeChapter['permissionGranted'] = true;
+            }
+            unset($storeChapter);
+            $roleBooks[] = $storeBook;
+        }
+
         foreach ($roleBooks as &$roleBook) {
             $roleBook['assigned'] = $roles->contains($roleBook['role']);
             foreach ($roleBook['chapters'] as &$chapter) {
@@ -38,6 +55,12 @@ class ManualController extends Controller
                     && ($chapter['permission'] === null || $isAdmin || $permissions->contains($chapter['permission']));
             }
             unset($chapter);
+
+            $roleBook['chapters'] = array_values(array_filter(
+                $roleBook['chapters'],
+                static fn (array $chapter): bool => ($chapter['permissionGranted'] ?? true) === true
+                    || ($chapter['id'] ?? '') === 'acceso'
+            ));
         }
         unset($roleBook);
 
@@ -50,8 +73,8 @@ class ManualController extends Controller
             $modulePermissions = [
                 'catalogo' => 'ver_productos', 'inventario' => 'inventario.gestionar',
                 'pedidos' => 'ver_pedidos', 'pos' => 'pos.vender', 'atencion' => 'ver_usuarios',
-                'configuracion' => 'gestionar_ajustes', 'campanas' => 'gestionar_cupones',
-                'envio-pago' => 'gestionar_ajustes', 'chatbot' => 'gestionar_ajustes', 'auditoria' => 'gestionar_ajustes',
+                'bandeja-detalle' => 'gestionar_omnichannel', 'reportes' => 'ver_analiticas',
+                'trabajadores-detalle' => 'trabajadores.ver',
             ];
             $chapters = [$panel['chapters'][0]];
             foreach ($panel['chapters'] as $chapter) {
@@ -68,18 +91,28 @@ class ManualController extends Controller
         }
 
         if ($hasFullLibrary) {
-            $library['books'] = array_merge($library['books'], $roleBooks, $customBook ? [$customBook] : []);
+            $library['books'] = array_merge($roleBooks, $customBook ? [$customBook] : []);
         } else {
             if ($customBook) {
                 $ownBooks[] = $customBook;
             }
-            $store = collect($library['books'])->firstWhere('id', 'tienda');
-            $library['books'] = array_merge($ownBooks, [$store]);
+            $customerStoreBook = collect($roleBooks)->firstWhere('id', 'tienda-cliente');
+            if (is_array($customerStoreBook)) {
+                $ownBooks[] = $customerStoreBook;
+            }
+            $library['books'] = array_values($ownBooks);
         }
 
         $manifestPath = resource_path('manuals/images/manifest.json');
         $manifest = is_file($manifestPath) ? json_decode(file_get_contents($manifestPath), true) : [];
         $sources = collect($manifest['screens'] ?? [])->keyBy('id');
+        $screenVersions = [];
+        if ($includeImageVersions) {
+            foreach ($sources->keys() as $imageId) {
+                $imagePath = resource_path('manuals/images/'.$imageId.'.png');
+                $screenVersions[$imageId] = is_file($imagePath) ? substr(hash_file('sha256', $imagePath), 0, 16) : 'missing';
+            }
+        }
         foreach ($library['books'] as &$book) {
             foreach ($book['chapters'] as &$chapter) {
                 if ($book['id'] === 'roles') {
@@ -92,8 +125,11 @@ class ManualController extends Controller
                 if (($chapter['permissionGranted'] ?? true) === false) {
                     $chapter['screens'] = [];
                 }
-                $chapter['screens'] = array_values(array_filter($chapter['screens'], function ($screen) use ($isAdmin, $permissions) {
+                $chapter['screens'] = array_values(array_filter($chapter['screens'], function ($screen) use ($isAdmin, $permissions, $sources) {
                     $id = basename($screen['src'], '.png');
+                    if (! $sources->has($id)) {
+                        return false;
+                    }
                     if (in_array($id, ['roles', 'permisos'], true)) {
                         return $isAdmin;
                     }
@@ -104,10 +140,13 @@ class ManualController extends Controller
                     return true;
                 }));
                 foreach ($chapter['screens'] as &$screen) {
-                    $metadata = $sources->get(basename($screen['src'], '.png'));
+                    $id = basename($screen['src'], '.png');
+                    $screen['version'] = $screenVersions[$id] ?? 'missing';
+                    $metadata = $sources->get($id);
                     $label = match ($metadata['source'] ?? null) {
+                        'live' => 'captura directa de la aplicación',
                         'local' => 'Datos de la base local',
-                        'anonymized' => 'Datos de la base local con identidades reservadas',
+                        'anonymized' => 'captura directa con datos personales ocultos',
                         'example' => 'Datos de ejemplo',
                         default => null,
                     };
@@ -115,7 +154,9 @@ class ManualController extends Controller
                         $captured = $metadata['captured'] ?? $manifest['captured'] ?? null;
                         $date = $captured ? date('d/m/Y', strtotime($captured)) : '';
                         $screen['caption'] = 'Captura de la interfaz · '.$label.($date ? ' · '.$date : '');
-                        $id = basename($screen['src'], '.png');
+                        if (str_starts_with($id, 'panel-rol-')) {
+                            $screen['caption'] .= ' · Captura real con permisos administrativos, como referencia visual y no como sesión de ese rol; el menú y las acciones dependen de los permisos asignados.';
+                        }
                         if (($book['category'] ?? '') === 'funciones'
                             && str_starts_with($metadata['component'] ?? '', 'Admin/')
                             && ! str_starts_with($id, 'panel-rol-')
@@ -130,7 +171,7 @@ class ManualController extends Controller
         }
         unset($book);
 
-        $library['categories'][] = ['id' => 'funciones', 'title' => 'Guías por función', 'description' => 'Procedimientos para cada puesto del equipo.'];
+        $library['categories'] = [['id' => 'funciones', 'title' => 'Guías por función', 'description' => 'Procedimientos visibles para cada puesto del panel de control.']];
         $ids = collect($library['books'])->pluck('id');
         $library['journey'] = array_values(array_filter($library['journey'], fn ($step) => $ids->contains($step['book'])));
         $library['fullLibrary'] = $hasFullLibrary;
@@ -146,7 +187,7 @@ class ManualController extends Controller
     public function image(string $image)
     {
         $src = '/images/manuals/'.$image;
-        $permitted = collect($this->library()['books'])
+        $permitted = collect($this->library(false)['books'])
             ->flatMap(fn ($book) => $book['chapters'])
             ->flatMap(fn ($chapter) => $chapter['screens'] ?? [])
             ->contains(fn ($screen) => ($screen['src'] ?? null) === $src);
@@ -154,12 +195,12 @@ class ManualController extends Controller
         $file = resource_path('manuals/images/'.$image);
         abort_unless(is_file($file), 404);
 
-        return response()->file($file, ['Cache-Control' => 'private, max-age=3600']);
+        return response()->file($file, ['Cache-Control' => 'private, max-age=31536000, immutable']);
     }
 
     public function download(string $manual, ManualPdfService $pdfService)
     {
-        $rendered = $pdfService->render($this->library(), $manual);
+        $rendered = $pdfService->render($this->library(false), $manual);
 
         return response($rendered['content'], 200, [
             'Content-Type' => 'application/pdf',

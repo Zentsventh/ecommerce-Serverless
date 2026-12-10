@@ -4,8 +4,8 @@
 $screens = [
     'inicio-tienda' => ['Portada de la tienda', 'Cabecera, navegación, banner y primeras categorías.', ['Buscar' => 'Busca un producto por nombre desde la cabecera.', 'Banner principal' => 'Presenta una campaña y puede conducir al catálogo.', 'Categorías favoritas' => 'Abren una selección de productos de la categoría.']],
     'login-cliente' => ['Acceso del cliente', 'Inicio de sesión y enlaces de registro o recuperación.', ['Correo y contraseña' => 'Permiten ingresar con una cuenta existente.', 'Recuperación' => 'Inicia el proceso si olvidaste tu contraseña.', 'Registro' => 'Abre la creación de una cuenta de cliente.']],
-    'cuenta-cliente' => ['Mi cuenta', 'Resumen y navegación de la cuenta del cliente.', ['Menú de cuenta' => 'Abre compras, datos, direcciones y listas.', 'Datos personales' => 'Permite consultar y editar información disponible.', 'Compras' => 'Muestra las compras asociadas a la cuenta.']],
-    'dashboard' => ['Centro de operaciones', 'Accesos a los módulos y filtros del resumen.', ['Áreas de trabajo' => 'Abren los módulos disponibles para tu cuenta.', 'Filtros' => 'Delimitan fechas y estado para el resumen.', 'Exportación' => 'Descarga los reportes disponibles en Excel o PDF.']],
+    'cuenta-cliente' => ['Acceso a Mi cuenta', 'Sin una sesión iniciada, la ruta de cuenta conduce al acceso del cliente.', ['Iniciar sesión' => 'Usa tu propia cuenta para abrir el perfil y las compras.', 'Recuperación' => 'Solicita recuperar la contraseña si no puedes entrar.', 'Privacidad' => 'No compartas credenciales ni códigos de verificación.']],
+    'dashboard' => ['Centro de operaciones', 'Resumen actual y accesos directos a los módulos habilitados.', ['Menú lateral' => 'Muestra las áreas autorizadas para tu cuenta.', 'Seguimiento' => 'Resume pedidos pendientes, pagados, en preparación y alertas de inventario.', 'Accesos rápidos' => 'Abre las tareas y módulos más usados.']],
     'analiticas' => ['Analíticas y reportes', 'Indicadores, gráficos y comparaciones comerciales.', ['Indicadores' => 'Resume ingresos, pedidos, ticket y recurrencia.', 'Ventas' => 'Muestra ingresos completados por mes.', 'Estado de pedidos' => 'Presenta la distribución de los estados disponibles.']],
     'categorias' => ['Categorías', 'Listado y jerarquía de categorías del catálogo.', ['Nueva categoría' => 'Abre el formulario para crear una categoría.', 'Jerarquía' => 'Agrupa categorías principales y subcategorías.', 'Acciones' => 'Permiten editar o solicitar la eliminación.']],
     'marcas' => ['Marcas', 'Listado de marcas disponibles para los productos.', ['Nueva marca' => 'Abre el formulario de una marca.', 'Listado' => 'Muestra el nombre y los productos vinculados.', 'Acciones' => 'Permiten editar o solicitar la eliminación.']],
@@ -26,14 +26,24 @@ $screens = [
 ];
 
 $screen = static function (string $id) use ($screens): array {
+    // Reuse captures from current React pages; obsolete modules have no separate image anymore.
+    $currentScreens = [
+        'inicio-tienda' => 'inicio-tienda-v2',
+        'categorias' => 'productos', 'marcas' => 'productos', 'resenas' => 'productos',
+        'operacion' => 'dashboard', 'cupones' => 'productos', 'paginas' => 'dashboard',
+        'informacion' => 'dashboard', 'funcionalidades' => 'dashboard', 'banners' => 'inicio-tienda-v2',
+        'zonas' => 'pedidos', 'metodos' => 'pedidos', 'ajustes' => 'analiticas',
+        'auditoria' => 'dashboard', 'conocimiento' => 'inbox', 'campanas' => 'clientes',
+    ];
+    $imageId = $currentScreens[$id] ?? $id;
     [$title, $description, $points] = $screens[$id];
     $callouts = [];
     foreach ($points as $name => $text) {
         $callouts[] = ['title' => $name, 'text' => $text];
     }
 
-    return ['src' => '/images/manuals/'.$id.'.png', 'title' => $title, 'description' => $description,
-        'callouts' => $callouts, 'caption' => 'Interfaz con datos de demostración. Imágenes y precios son ilustrativos.'];
+    return ['src' => '/images/manuals/'.$imageId.'.png', 'title' => $title, 'description' => $description,
+        'callouts' => $callouts, 'caption' => 'Captura actual de la interfaz. Los datos visibles corresponden al momento de la captura.'];
 };
 
 $make = static function (string $id, string $title, string $tag, string $intro, string $location, ?string $permission, string $image, array $steps, array $checks, string $outcome, string $note) use ($screen): array {
@@ -46,7 +56,7 @@ $make = static function (string $id, string $title, string $tag, string $intro, 
 $home = [
     $make('portada', 'Conocer el inicio de la tienda', 'Portada', 'La portada presenta la navegación, campañas y accesos principales que ve el cliente.', 'Tienda → Inicio', null, 'inicio-tienda',
         ['Identifica el logo para volver al inicio, la búsqueda, el acceso a la cuenta, el carrito y el seguimiento del pedido.', 'En la barra de categorías abre el menú o selecciona una categoría disponible.', 'Observa el banner principal: sus flechas, indicadores y control de pausa permiten recorrer las promociones cuando hay varias.', 'Selecciona un banner con enlace para ir al destino configurado y revisa allí las condiciones vigentes.'],
-        ['El administrador mantiene los banners desde Promociones → Banners de la tienda.', 'Si la portada cambia, comprueba imagen, destino y visualización móvil; la captura es un ejemplo.'],
+        ['El administrador mantiene los banners desde Promociones → Banners de la tienda.', 'Si la portada cambia, comprueba imagen, destino y visualización móvil; la captura corresponde al estado actual de la portada.'],
         'El cliente identifica cómo encontrar productos y promociones desde el inicio.', 'Un precio incluido en una imagen promocional puede no ser el precio vigente; verifica la ficha.'),
     $make('vitrinas', 'Explorar categorías y ofertas de inicio', 'Descubrimiento', 'La portada agrupa accesos rápidos para descubrir artículos.', 'Tienda → Inicio → Categorías y ofertas', null, 'inicio-tienda',
         ['Desplázate a Categorías favoritas y selecciona una categoría para consultar su catálogo.', 'Cuando existan ofertas, usa el carrusel y el enlace para ver más resultados.', 'Explora los mosaicos comerciales y la vitrina por categorías; sus pestañas cambian la selección visible.', 'Abre una tarjeta o el enlace para ver todos los productos de la categoría.'],
@@ -106,7 +116,7 @@ $panel = [
     $make('identidad', 'Mantener información comercial', 'Administración', 'Esta sección centraliza identidad de la empresa, datos fiscales y reglas de negocio.', 'Administración → Información comercial', 'gestionar_ajustes', 'informacion',
         ['Revisa los datos actuales de razón social, nombre comercial, RUC y domicilio fiscal.', 'Modifica solo los campos autorizados y comprueba el formato exigido.', 'Revisa las reglas del carrito y entrega antes de cambiarlas.', 'Pulsa Guardar cambios y atiende los mensajes de validación.'],
         ['Comprueba cómo se refleja la información en las áreas conectadas.', 'Coordina valores fiscales y condiciones comerciales con el responsable.'],
-        'La información autorizada queda guardada y verificada.', 'Los datos de ejemplo de la captura no representan datos fiscales reales.'),
+        'La información autorizada queda guardada y verificada.', 'Comprueba los datos fiscales vigentes en el formulario antes de guardar cambios.'),
     $make('funciones-detalle', 'Controlar funcionalidades', 'Administración', 'El responsable empresarial controla el estado de funciones y dependencias.', 'Administración → Funcionalidades', 'gestionar_ajustes', 'funcionalidades',
         ['Como admin, revisa la función, su estado actual y las dependencias mostradas.', 'Selecciona uno de los estados disponibles y guarda solo el cambio autorizado.', 'Comprueba la navegación y la ruta afectada después de actualizar el estado.'],
         ['Informa al equipo si cambia su acceso a un módulo.', 'Si existe una dependencia o integración pendiente, coordina su revisión antes de habilitarla.'],

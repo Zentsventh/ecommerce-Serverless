@@ -22,9 +22,14 @@ class CheckoutCompletion
 
     public function complete(Pedido $order): RedirectResponse
     {
-        if (session('checkout_pedido') === $order->codigo) {
-            session()->forget(['cart', 'checkout_pedido', 'niubiz_amount', 'niubiz_purchaseNumber', 'niubiz_attempt', 'checkout_cupon_id', 'checkout_monto', 'niubiz_quote', 'checkout_guest_email', 'checkout_shipping_cost']);
-        }
+        $this->clearSuccessfulCheckout($order);
         return redirect(URL::temporarySignedRoute('checkout.niubiz.success', now()->addMinutes(30), ['pedido' => $order->codigo]));
+    }
+
+    public function clearSuccessfulCheckout(Pedido $order): void
+    {
+        if (session('checkout_pedido') === $order->codigo) {
+            session()->forget(['cart', 'checkout_pedido', 'niubiz_amount', 'niubiz_purchaseNumber', 'niubiz_attempt', 'niubiz_quote', 'culqi_attempt', 'culqi_quote', 'checkout_cupon_id', 'checkout_monto', 'checkout_guest_email', 'checkout_shipping_cost']);
+        }
     }
 }

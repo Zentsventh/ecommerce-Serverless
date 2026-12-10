@@ -16,6 +16,7 @@ use App\Models\ReservaStock;
 use App\Models\TransaccionPago;
 use App\Models\Usuario;
 use App\Models\Variante;
+use App\Services\Payments\MinorUnits;
 use App\Services\Orders\OrderTransitions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -207,7 +208,7 @@ class CheckoutService
             if ($pedido && ($pedido->usuario_id != auth()->id() || strtolower($pedido->estado) !== 'pendiente')) {
                 throw new \InvalidArgumentException('El pedido de esta sesión ya no puede modificarse.');
             }
-            if ($pedido && DB::table('payment_reconciliations')->where('pedido_id',$pedido->id)->whereIn('status',['authorizing','approved','needs_review'])->exists()) {
+            if ($pedido && DB::table('payment_reconciliations')->where('pedido_id',$pedido->id)->whereIn('status',['authorizing','requires_action','approved','needs_review'])->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['cart'=>'El pago está en verificación y la compra no puede modificarse.']);
             }
             $pedidoData = [
@@ -268,19 +269,22 @@ class CheckoutService
         });
     }
 
-    public function processSuccessfulPayment(string $codigoPedido, float $montoPagado, ?string $transactionReference = null): bool
+    public function processSuccessfulPayment(string $codigoPedido, float|int|string $montoPagado, ?string $transactionReference = null, string $provider = 'niubiz'): bool
     {
-        return DB::transaction(function () use ($codigoPedido, $montoPagado, $transactionReference) {
+        return DB::transaction(function () use ($codigoPedido, $montoPagado, $transactionReference, $provider) {
             $pedido = Pedido::with('items')->where('codigo', $codigoPedido)->lockForUpdate()->first();
 
             if ($pedido && strtolower($pedido->estado) === 'pendiente') {
-                if (abs($montoPagado - $pedido->total) > 0.01) {
-                    Log::warning("Webhook Niubiz: Monto pagado ($montoPagado) no coincide con total del pedido {$pedido->codigo} ({$pedido->total}).");
+                $amountMatches = $provider === 'culqi'
+                    ? MinorUnits::fromDecimal((string) $montoPagado) === MinorUnits::fromDecimal((string) $pedido->total)
+                    : abs((float) $montoPagado - (float) $pedido->total) <= 0.01;
+                if (! $amountMatches) {
+                    Log::warning('Provider payment amount does not match order total.', ['provider' => $provider, 'order_code' => $pedido->codigo]);
 
                     TransaccionPago::create([
                         'pedido_id' => $pedido->id,
                         'referencia_pasarela' => $transactionReference,
-                        'pasarela' => 'niubiz',
+                        'pasarela' => $provider,
                         'monto' => $montoPagado,
                         'estado' => 'fallido',
                         'error_message' => 'Monto inválido',
@@ -307,14 +311,14 @@ class CheckoutService
                 TransaccionPago::create([
                     'pedido_id' => $pedido->id,
                     'referencia_pasarela' => $transactionReference,
-                    'pasarela' => 'niubiz',
+                    'pasarela' => $provider,
                     'monto' => $montoPagado,
                     'estado' => 'exitoso',
                 ]);
 
                 Pago::updateOrCreate(
                     ['pedido_id' => $pedido->id],
-                    ['metodo' => 'niubiz', 'monto' => $montoPagado, 'estado' => 'completado']
+                    ['metodo' => $provider, 'monto' => $montoPagado, 'estado' => 'completado']
                 );
 
                 if ($pedido->cupon_id) {
@@ -345,7 +349,7 @@ class CheckoutService
                                 varianteId: $item->variante_id,
                                 cantidad: -$item->cantidad,
                                 tipo: 'salida',
-                                motivo: 'Venta Ecommerce Niubiz - '.$pedido->codigo,
+                                motivo: 'Venta Ecommerce '.strtoupper($provider).' - '.$pedido->codigo,
                                 usuarioId: $pedido->usuario_id,
                                 referencia: $pedido,
                                 costoUnitario: $variante->precio_compra === null ? null : (float) $variante->precio_compra,

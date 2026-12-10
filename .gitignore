@@ -75,3 +75,7 @@ docs/
 !/docs/AUDITORIA_BASE_DATOS_2026-10-08.md
 !/docs/kimora/
 !/docs/kimora/*.md
+
+# Informes solicitados de auditoria funcional y tecnica
+!/docs/auditoria-actualizada/
+!/docs/auditoria-actualizada/*.md

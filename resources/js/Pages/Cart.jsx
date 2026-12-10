@@ -366,7 +366,7 @@ export default function Cart() {
                                 </p>
                                 <p className="purchase-helper">
                                     <ShieldCheck size={15} aria-hidden="true" />
-                                    <span>Pago seguro procesado con Niubiz (Tarjetas, Yape y PagoEfectivo).</span>
+                                    <span>Pago con tarjeta mediante Culqi Sandbox. Los medios adicionales no están habilitados.</span>
                                 </p>
                             </div>
                         </aside>

@@ -106,7 +106,7 @@ export default function CheckoutFlow({ model: m, map }) {
                     </h1>
                     <p>
                         {isPaymentStep
-                            ? 'Verifica el resumen de tu pedido, aplica un cupón si dispones de uno y completa tu pago con Niubiz.'
+                            ? 'Verifica el resumen de tu pedido, aplica un cupón si dispones de uno y completa tu pago con Culqi.'
                             : 'Elige envío a domicilio en Lima Metropolitana o retiro gratuito en nuestra sede de Ate.'}
                     </p>
                 </div>
@@ -609,32 +609,60 @@ export default function CheckoutFlow({ model: m, map }) {
                                     </details>
                                 </section>
 
-                                {/* Pasarela Niubiz con sellos de confianza + nota B2B */}
                                 <section
                                     className="purchase-card purchase-section purchase-payment"
                                     aria-labelledby="purchase-payment-title"
-                                    aria-busy={m.quoteFetching}
+                                    aria-busy={m.quoteFetching || m.paymentProcessing}
                                 >
                                     <div className="purchase-section-heading">
                                         <span className="purchase-section-icon">
                                             <ShieldCheck size={20} />
                                         </span>
                                         <div>
-                                            <span className="purchase-payment-eyebrow">PAGO SEGURO</span>
-                                            <h2 id="purchase-payment-title">Pago electrónico con Niubiz</h2>
-                                            <p>
-                                                Elige tu medio de pago en la ventana segura de Niubiz.
-                                            </p>
+                                            <span className="purchase-payment-eyebrow">CULQI SANDBOX</span>
+                                            <h2 id="purchase-payment-title">Pago seguro con Culqi</h2>
+                                            <p>Usa el formulario seguro de Culqi. KIMORA no recibe los datos de tu tarjeta ni el código de Yape.</p>
                                         </div>
                                     </div>
 
                                     <div className="purchase-pay-methods" aria-label="Medios de pago disponibles">
-                                        {PAYMENT_BADGES.map((b) => (
+                                        {(m.culqiMethod === 'yape'
+                                            ? PAYMENT_BADGES.filter((badge) => badge.tone === 'yape')
+                                            : PAYMENT_BADGES.slice(0, 4)
+                                        ).map((b) => (
                                             <span key={b.label} className={`purchase-pay-badge is-${b.tone}`}>
                                                 {b.label}
                                             </span>
                                         ))}
+                                        <span className="purchase-pay-badge is-sandbox">Sandbox</span>
                                     </div>
+
+                                    {quoteMatches && m.quote.methods?.card && m.quote.methods?.yape && (
+                                        <fieldset className="purchase-delivery-options" aria-label="Elige el medio de pago">
+                                            {[
+                                                ['card', 'Tarjeta', 'Crédito o débito', CreditCard],
+                                                ['yape', 'Yape', 'Paga desde tu cuenta Yape', null],
+                                            ].map(([value, label, hint, Icon]) => (
+                                                <label
+                                                    key={value}
+                                                    className={`purchase-delivery-option${m.culqiMethod === value ? ' is-selected' : ''}`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="culqi-payment-method"
+                                                        value={value}
+                                                        checked={m.culqiMethod === value}
+                                                        onChange={() => m.onCulqiMethodChange(value)}
+                                                    />
+                                                    {Icon && <Icon size={21} aria-hidden="true" />}
+                                                    <span>
+                                                        <strong>{label}</strong>
+                                                        <small>{hint}</small>
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </fieldset>
+                                    )}
 
                                     {!m.billingConfirmed ? (
                                         <p className="purchase-notice">
@@ -647,8 +675,13 @@ export default function CheckoutFlow({ model: m, map }) {
                                             <span>
                                                 {m.couponPending
                                                     ? 'Validando descuento…'
-                                                    : 'Reservando stock temporal y preparando pasarela segura Niubiz…'}
+                                                    : 'Preparando pago seguro con Culqi...'}
                                             </span>
+                                        </div>
+                                    ) : m.paymentProcessing ? (
+                                        <div className="purchase-payment-loading" role="status">
+                                            <span className="purchase-spinner" />
+                                            <span>Verificando el pago. No vuelvas a intentarlo hasta recibir una respuesta.</span>
                                         </div>
                                     ) : m.quoteError ? (
                                         <div className="purchase-payment-error" role="alert">
@@ -657,7 +690,7 @@ export default function CheckoutFlow({ model: m, map }) {
                                                 <strong>El pago aún no está disponible</strong>
                                                 <p>{m.quoteError}</p>
                                                 <div className="purchase-payment-error-actions">
-                                                    {m.quoteErrorCode !== 'gateway_unavailable' && (
+                                                    {!m.culqiChallengeRetry && m.quoteErrorCode !== 'gateway_unavailable' && (
                                                         <button type="button" className="purchase-outline" onClick={m.onRetry}>
                                                             <RefreshCw size={16} /> Reintentar pago
                                                         </button>
@@ -676,15 +709,18 @@ export default function CheckoutFlow({ model: m, map }) {
                                                 type="button"
                                                 className="purchase-primary purchase-pay-cta"
                                                 onClick={m.onPay}
+                                                disabled={m.paymentProcessing}
                                             >
                                                 <Lock size={17} aria-hidden="true" />
-                                                <span>Pagar ahora {money(m.quote.amount)}</span>
+                                                <span>Continuar con {m.culqiMethod === 'yape' ? 'Yape' : 'Culqi'} {money(m.quote.amount)}</span>
                                                 <ArrowRight size={18} />
                                             </button>
                                             <p className="purchase-helper">
-                                                <CreditCard size={14} aria-hidden="true" />
+                                                {m.culqiMethod === 'yape' ? <span aria-hidden="true">Yape</span> : <CreditCard size={14} aria-hidden="true" />}
                                                 <span>
-                                                    Se abrirá la ventana oficial de Niubiz sin salir de KIMORA. Tu stock queda reservado durante la sesión.
+                                                    {m.culqiMethod === 'yape'
+                                                        ? 'Sandbox: usa el celular 900 000 001 y cualquier código de verificación de 6 dígitos en el formulario de Culqi.'
+                                                        : 'Se abrirá el formulario oficial de Culqi en Sandbox. Tu stock queda reservado durante esta sesión.'}
                                                 </span>
                                             </p>
                                         </>
@@ -705,6 +741,11 @@ export default function CheckoutFlow({ model: m, map }) {
                                         </>
                                     )}
 
+                                    {m.culqiChallengeRetry && (
+                                        <button type="button" className="purchase-outline" onClick={m.onRetryCulqiAuthentication}>
+                                            Reintentar autenticacion bancaria
+                                        </button>
+                                    )}
                                 </section>
                             </>
                         )}

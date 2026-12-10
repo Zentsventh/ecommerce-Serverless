@@ -27,8 +27,12 @@ const fmt = (value) =>
         maximumFractionDigits: 2,
     });
 
-export default function Show({ pedido, paymentReviews = [], refunds = [] }) {
+export default function Show({ pedido, paymentReviews = [], refunds = [], paymentProvider }) {
     const confirmDialog = useConfirm();
+    const culqiRefund = useForm({ amount: '', reason: 'solicitud_comprador', verified: false });
+    const confirmedRefunds = refunds.filter((refund) => refund.status === 'confirmed')
+        .reduce((sum, refund) => sum + Number(refund.amount || 0), 0);
+    const refundRemaining = Math.max(0, Number(pedido.pago?.monto || pedido.total || 0) - confirmedRefunds);
 
     const snap = pedido.direccion_envio_snapshot || {};
     const pickup = snap?.delivery_type === 'tienda' || snap?.shipping_quote?.source === 'pickup';
@@ -249,7 +253,7 @@ export default function Show({ pedido, paymentReviews = [], refunds = [] }) {
                             </section>
                         )}
 
-                        <OrderRefundPanel orderId={pedido.id} refunds={refunds} />
+                        <OrderRefundPanel orderId={pedido.id} refunds={refunds} paymentProvider={paymentProvider} />
                     </div>
 
                     {/* Right Column: Status Update + Customer + Payment */}
@@ -456,7 +460,36 @@ export default function Show({ pedido, paymentReviews = [], refunds = [] }) {
                                 </div>
                             </div>
 
-                            {pedido.pago?.estado === 'completado' && pedido.estado !== 'cancelado' ? (
+                            {pedido.pago?.metodo === 'culqi' && ['completado', 'reembolso_parcial'].includes(pedido.pago?.estado) && pedido.estado !== 'cancelado' && refundRemaining > 0 ? (
+                                <form onSubmit={(event) => {
+                                    event.preventDefault();
+                                    culqiRefund.post(`/admin/pedidos/${pedido.id}/reembolsar`, { preserveScroll: true });
+                                }} style={{ display: 'grid', gap: 10 }}>
+                                    <strong style={{ fontSize: 13 }}>Devolucion automatizada Culqi</strong>
+                                    <label className="mac-field">
+                                        <span className="mac-label">Importe (disponible S/ {fmt(refundRemaining)})</span>
+                                        <input className="mac-input" type="number" inputMode="decimal" min="0.01" max={refundRemaining} step="0.01" required
+                                            value={culqiRefund.data.amount} onChange={(event) => culqiRefund.setData('amount', event.target.value)} />
+                                    </label>
+                                    <label className="mac-field">
+                                        <span className="mac-label">Motivo registrado en Culqi</span>
+                                        <select className="mac-input" value={culqiRefund.data.reason} onChange={(event) => culqiRefund.setData('reason', event.target.value)}>
+                                            <option value="solicitud_comprador">Solicitud del comprador</option>
+                                            <option value="fraudulento">Fraudulento</option>
+                                            <option value="duplicado">Duplicado</option>
+                                            <option value="error_operativo">Error operativo</option>
+                                        </select>
+                                    </label>
+                                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12 }}>
+                                        <input type="checkbox" required checked={culqiRefund.data.verified}
+                                            onChange={(event) => culqiRefund.setData('verified', event.target.checked)} />
+                                        Confirmo el importe y autorizo solicitar la devolucion a Culqi Sandbox.
+                                    </label>
+                                    <button type="submit" disabled={culqiRefund.processing} className="mac-btn mac-btn--danger">
+                                        {culqiRefund.processing ? 'Procesando...' : 'Solicitar devolucion'}
+                                    </button>
+                                </form>
+                            ) : pedido.pago?.metodo !== 'culqi' && pedido.pago?.estado === 'completado' && pedido.estado !== 'cancelado' ? (
                                 <button
                                     type="button"
                                     className="mac-btn mac-btn--danger"

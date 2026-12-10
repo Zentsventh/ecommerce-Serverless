@@ -1,167 +1,190 @@
 import { Head } from "@inertiajs/react";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, ChevronDown, FileText, Search, ShieldCheck, Users, Volume2, VolumeX, X } from "lucide-react";
+import {
+  ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown,
+  CircleHelp, FileText, LibraryBig, Search, ShieldCheck, Store, Users, X,
+} from "lucide-react";
 import AdminLayout from "../../../Layouts/AdminLayout";
 import ScreenGuide from "./ScreenGuide";
 
-export default function ManualsView({ library, book, chapter, chapterIndex, selected, query, setQuery, sound, setSound, saved, setSaved, save, progressKey, downloading, downloadingId, error, direction, reader, turn, openBook, openJourney, download, screen, setScreen, dialog }) {
-  const matches = book.chapters.map((item, index) => ({ ...item, index })).filter((item) => JSON.stringify(item).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(query.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()));
+const normalize = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const groupFor = (book) => book.category === "funciones" ? "equipo" : book.category;
+const imageFor = (book) => book.chapters.find((item) => item.screens?.length)?.screens[0];
+
+export default function ManualsView({
+  library, book, chapter, chapterIndex, selected, query, setQuery, filter, setFilter,
+  saved, saveBookmark, progressKey, downloading, downloadingId, error, direction, reader,
+  turn, openBook, openJourney, download, screen, setScreen, dialog,
+}) {
+  const queryText = normalize(query.trim());
   const roleBooks = library.books.filter((item) => item.category === "funciones");
   const generalBooks = library.books.filter((item) => item.category !== "funciones");
+  const allChapters = library.books.flatMap((item) => item.chapters.map((entry, index) => ({
+    book: item,
+    chapter: entry,
+    index,
+  })));
+  const searchResults = queryText ? allChapters.filter(({ book: item, chapter: entry }) =>
+    normalize([item.title, item.description, entry.title, entry.intro, entry.location, entry.sections?.map((section) => `${section.title} ${section.steps.join(" ")}`).join(" ")].join(" ")).includes(queryText)
+  ).slice(0, 12) : [];
+  const visibleGeneral = generalBooks.filter((item) => filter === "todos" || filter === groupFor(item));
+  const visibleRoles = roleBooks.filter((item) => filter === "todos" || filter === "equipo");
+  const totalProcesses = library.books.reduce((total, item) => total + item.chapters.length, 0);
+  const filters = [
+    { id: "todos", title: "Todos" },
+    { id: "tienda", title: "Tienda" },
+    { id: "panel", title: "Panel" },
+    { id: "equipo", title: "Por rol" },
+    { id: "control", title: "Operación" },
+  ];
 
   return <AdminLayout title="Manuales" section="Administración">
-    <Head title="Manuales · Biblioteca de administración" />
-    <div className="manuals">
-      <header className="manual-header">
-        <div className="manual-brand">
-          <img src={library.logo} alt="Kimora Ferretería" />
-          <div>
-            <span className="manual-eyebrow">CENTRO DE CONOCIMIENTO</span>
-            <h1>Manuales</h1>
-            <p>Aprende a gestionar cada parte de tu negocio con guías interactivas.</p>
-          </div>
+    <Head title="Centro de ayuda · Ferretería Kimora" />
+    <main className="manuals-shell">
+      <header className="guide-header">
+        <div className="guide-brand">
+          <img src={library.logo} alt="Ferretería Kimora" />
+          <span className="guide-brand-divider" />
+          <span>Centro de ayuda</span>
         </div>
-        <div className="manual-header-actions">
-          <div className="manual-version"><BookOpen size={16} /> Edición {library.version}</div>
-          {library.fullLibrary ? (
-            <>
-              <button
-                type="button"
-                className="manual-header-btn manual-header-btn--secondary"
-                onClick={() => download(book.id)}
-                disabled={downloading}
-                title={`Descargar en PDF: ${book.title}`}
-              >
-                <FileText size={15} />
-                {downloadingId === book.id ? "Generando PDF..." : "Descargar guía actual"}
-              </button>
-              <button
-                type="button"
-                className="manual-header-btn manual-header-btn--primary"
-                onClick={() => download("completo")}
-                disabled={downloading}
-                title="Descargar el Compendio Documental Completo con todos los volúmenes, recorrido de compra, roles e imágenes anotadas"
-              >
-                <ArrowDownToLine size={16} />
-                {downloadingId === "completo" ? "Compilando manual completo..." : "Descargar manual completo (PDF)"}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="manual-header-btn manual-header-btn--primary"
-              onClick={() => download(book.id)}
-              disabled={downloading}
-            >
-              <ArrowDownToLine size={16} />
-              {downloadingId === book.id ? "Generando PDF..." : `Descargar ${book.title} (PDF)`}
-            </button>
-          )}
+        <div className="guide-header-actions">
+          <span className="guide-version"><span /> Edición {library.version}</span>
+          {library.fullLibrary && <button type="button" className="guide-button guide-button--primary" onClick={() => download("completo")} disabled={downloading}>
+            <ArrowDownToLine size={16} />{downloadingId === "completo" ? "Preparando compendio…" : "Descargar compendio PDF"}
+          </button>}
         </div>
       </header>
 
-      {error && <p className="manual-error manual-error--top" role="alert">{error}</p>}
-
-      {library.journey.length > 0 && <section className="manual-journey" aria-label="Recorrido de una compra">
-        <div className="manual-journey-title"><div><span className="manual-eyebrow">DE LA TIENDA AL PANEL</span><h2>El recorrido de una compra</h2></div><span className="manual-journey-help">Elige una etapa <ArrowRight size={15} /></span></div>
-        <div className="manual-journey-steps">{library.journey.map((item, index) => <button type="button" key={`${item.book}-${item.chapter}`} onClick={() => openJourney(item)}><span>{String(index + 1).padStart(2, "0")}</span>{item.label}<ArrowRight size={14} /></button>)}</div>
-      </section>}
-
-      {roleBooks.length > 0 && <section className="manual-role-section" aria-label="Manuales por función">
-        <div className="manual-section-title"><div><span className="manual-eyebrow">GUÍAS DEL EQUIPO</span><h2>Encuentra tu función</h2><p>Responsabilidades, tareas y pasos para cada puesto.</p></div><span>Los permisos se verifican en cada cuenta</span></div>
-        <div className="manual-role-grid">{roleBooks.map((item) => <article key={item.id} className={`manual-role-card ${selected === item.id ? "selected" : ""}`}>
-          <button type="button" className="manual-role-card-open" onClick={() => openBook(item)} aria-pressed={selected === item.id}>
-            <span className="manual-role-icon"><Users size={19} /></span>
-            <span className="manual-role-body">
-              <span className="manual-role-meta">{item.assigned ? "TU FUNCIÓN" : "GUÍA POR FUNCIÓN"} · {item.chapters.length} temas</span>
-              <strong>{item.title}</strong>
-              <span>{item.description}</span>
-              <span className="manual-role-link">{selected === item.id ? "En lectura" : "Ver mi guía"} <ArrowRight size={14} /></span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="manual-card-pdf"
-            onClick={() => download(item.id)}
-            disabled={downloading}
-            aria-label={`Descargar PDF de ${item.title}`}
-            title={`Descargar ${item.title} en PDF`}
-          >
-            <ArrowDownToLine size={13} />
-            <span>{downloadingId === item.id ? "PDF..." : "PDF"}</span>
-          </button>
-        </article>)}</div>
-        <div className="manual-role-notice"><ShieldCheck size={17} /><span>Las guías orientan el trabajo. El menú y las acciones dependen de los permisos actuales; si necesitas acceso, consulta al responsable.</span></div>
-      </section>}
-
-      {generalBooks.length > 0 && <><div className="manual-section-title"><div><span className="manual-eyebrow">BIBLIOTECA</span><h2>Manuales generales</h2></div><span>Consulta o descarga los volúmenes documentados</span></div>
-      <div className="manual-categories" aria-label="Manuales por subcategoría">
-        {library.categories.map((category) => generalBooks.filter((item) => item.category === category.id).map((item) => <article key={item.id} className={`manual-category ${selected === item.id ? "selected" : ""}`}>
-          <button type="button" className="manual-category-open" onClick={() => openBook(item)} aria-pressed={selected === item.id}>
-            <span className="manual-category-image">{item.chapters[0]?.screens?.[0] && <img src={`/admin/manuales/imagen/${encodeURIComponent(item.chapters[0].screens[0].src.split('/').pop())}`} alt="" loading="lazy" />}<span className="manual-category-icon"><BookOpen size={17} /></span></span>
-            <span className="manual-category-content">
-              <span className="manual-category-meta">{category.title} <span>{item.chapters.length} capítulos</span></span>
-              <strong>{item.title}</strong>
-              <span className="manual-category-link">{selected === item.id ? "En lectura" : "Explorar manual"} {selected === item.id ? <Check size={15} /> : <ArrowRight size={15} />}</span>
-            </span>
-          </button>
-          <div className="manual-category-footer">
-            <button
-              type="button"
-              className="manual-card-pdf manual-card-pdf--wide"
-              onClick={() => download(item.id)}
-              disabled={downloading}
-              aria-label={`Descargar PDF de ${item.title}`}
-            >
-              <ArrowDownToLine size={14} />
-              <span>{downloadingId === item.id ? "Generando PDF..." : "Descargar volumen PDF"}</span>
-            </button>
-          </div>
-        </article>))}
-      </div></>}
-
-      <section id="manual-reader" className="manual-workspace" aria-label={book.title}>
-        <aside className="manual-index"><div className="manual-index-title"><div><span className="manual-eyebrow">CONTENIDO</span><h2>{book.title}</h2></div><BookOpen size={18} /></div>
-          <label className="manual-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar un tema..." aria-label="Buscar en este manual" />{query && <button type="button" onClick={() => setQuery("")} aria-label="Limpiar búsqueda"><X size={14} /></button>}</label>
-          <nav aria-label="Capítulos">{matches.map((item, position) => <div key={item.index}>
-            {book.category === "funciones" && (position === 0 || (!matches[position - 1].id.startsWith("referencia-") && item.id.startsWith("referencia-"))) && <div className="manual-index-group">{item.id.startsWith("referencia-") ? "PROCESOS RELACIONADOS" : "TAREAS DE LA FUNCIÓN"}</div>}
-            <button type="button" onClick={() => turn(item.index)} aria-current={item.index === chapterIndex ? "page" : undefined}><span>{String(item.index + 1).padStart(2, "0")}</span><span>{item.title}</span></button>
-          </div>)}</nav>
-          {!matches.length && <p className="manual-empty" role="status">No encontramos resultados.</p>}
-        </aside>
-        <div className="manual-reading">
-          <div className="manual-toolbar"><span><span className="manual-live-dot" /> GUÍA INTERACTIVA</span><div>
-            <button type="button" onClick={() => { save(progressKey(book.id), chapterIndex); setSaved(true); }} aria-label="Guardar marcador de lectura" title="Guardar marcador" aria-pressed={saved}><Bookmark size={17} fill={saved ? "currentColor" : "none"} /></button>
-            <button type="button" onClick={() => { setSound(!sound); save("manuals.sound", !sound); }} aria-label={sound ? "Silenciar sonido de páginas" : "Activar sonido de páginas"} title={sound ? "Silenciar páginas" : "Activar sonido"} aria-pressed={sound}>{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
-            {library.fullLibrary && (
-              <button type="button" onClick={() => download("completo")} disabled={downloading} title="Descargar Manuales - Ferretería Kimora (PDF completo para imprimir)">
-                <FileText size={16} />
-                {downloadingId === "completo" ? "Generando..." : "Manual completo"}
-              </button>
-            )}
-            <button type="button" className="manual-download" onClick={() => download(book.id)} disabled={downloading}>
-              <ArrowDownToLine size={16} />
-              {downloadingId === book.id ? "Preparando PDF..." : "Descargar este PDF"}
-            </button>
-          </div></div>
-          {error && <p className="manual-error" role="alert">{error}</p>}
-          <div ref={reader} className="manual-reader" tabIndex={0} aria-label="Lector de manual. Usa las flechas izquierda y derecha para cambiar de capítulo." onKeyDown={(event) => {
-            if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
-            if (event.key === "ArrowRight") { event.preventDefault(); turn(chapterIndex + 1); }
-            if (event.key === "ArrowLeft") { event.preventDefault(); turn(chapterIndex - 1); }
-          }}>
-            <div className={`manual-chapter ${direction}`} key={`${book.id}-${chapterIndex}`}>
-              <div className="manual-chapter-heading"><div><span className="manual-eyebrow">CAPÍTULO {String(chapterIndex + 1).padStart(2, "0")} · {chapter.tag}</span><h2>{chapter.title}</h2><p>{chapter.intro}</p></div><span className="manual-chapter-location">{chapter.location}</span></div>
-              {(chapter.permission || chapter.adminOnly) && <div className={`manual-permission ${chapter.permissionGranted ? "granted" : "required"}`}><ShieldCheck size={16} /><span>{chapter.permissionGranted ? "Tu cuenta cumple los requisitos de entrada a este módulo." : "Tu cuenta no cumple actualmente los requisitos de entrada a este módulo."} {chapter.permission && <strong>{chapter.permission}</strong>}{chapter.adminOnly ? (chapter.permission ? " y rol admin" : "Rol admin") : ""}. Algunas acciones requieren permisos adicionales.</span></div>}
-              {chapter.screens.length > 0 && <section className="manual-visuals" aria-label="Guía visual del capítulo">{chapter.screens.map((item) => <ScreenGuide key={`${chapter.id}-${item.src}`} screen={item} onExpand={setScreen} />)}</section>}
-              <details className="manual-details" open={book.category === "funciones" ? true : undefined}><summary><span><BookOpen size={17} /> Proceso paso a paso</span><ChevronDown size={18} /></summary><div className="manual-details-content"><div className="manual-prerequisites"><strong>Antes de empezar</strong><ul>{chapter.before.map((item) => <li key={item}>{item}</li>)}</ul></div><div className="manual-process">{chapter.sections.map((section) => <section key={section.title}><h3>{section.title}</h3><ol>{section.steps.map((step) => <li key={step}>{step}</li>)}</ol></section>)}</div><div className="manual-result"><strong>Resultado esperado</strong><p>{chapter.outcome}</p></div><div className="manual-control"><strong>Punto de control</strong><p>{chapter.note}</p></div></div></details>
-            </div>
-          </div>
-          <div className="manual-pagination"><button type="button" onClick={() => turn(chapterIndex - 1)} disabled={chapterIndex === 0}><ArrowLeft size={16} /> Anterior</button><div aria-live="polite" aria-atomic="true"><span>{chapterIndex + 1} <span>/ {book.chapters.length}</span></span><div className="manual-progress"><span style={{ width: `${((chapterIndex + 1) / book.chapters.length) * 100}%` }} /></div></div><button type="button" onClick={() => turn(chapterIndex + 1)} disabled={chapterIndex === book.chapters.length - 1}>Siguiente <ArrowRight size={16} /></button></div>
-          <p className="manual-hint">{saved ? "Marcador guardado en este capítulo." : "Usa las flechas del teclado para cambiar de capítulo."} · Sonido {sound ? "activado" : "desactivado"}</p>
+      <section className="guide-hero">
+        <div className="guide-hero-copy">
+          <span className="guide-kicker"><LibraryBig size={15} /> GUÍAS DE LA PLATAFORMA</span>
+          <h1>Todo el negocio,<br /><em>paso a paso.</em></h1>
+          <p>Procedimientos actualizados para atender clientes, vender, preparar pedidos y administrar la tienda. El contenido disponible respeta los permisos de tu cuenta.</p>
+          <label className="guide-global-search">
+            <Search size={19} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca un proceso, módulo o tarea…" aria-label="Buscar en todos los manuales" />
+            {query && <button type="button" onClick={() => setQuery("")} aria-label="Limpiar búsqueda"><X size={16} /></button>}
+            <kbd>Buscar</kbd>
+          </label>
+          <div className="guide-hero-meta"><ShieldCheck size={15} /> Guías disponibles según tu rol y permisos</div>
         </div>
+        <div className="guide-hero-panel" aria-label="Resumen del centro de ayuda">
+          <div className="guide-hero-mark"><BookOpen size={27} /></div>
+          <strong>Una sola referencia<br />para trabajar mejor.</strong>
+          <span>Desde la primera visita del cliente hasta el cierre de la operación.</span>
+          <div className="guide-stats">
+            <div><b>{library.books.length}</b><span>guías</span></div>
+            <div><b>{totalProcesses}</b><span>procesos</span></div>
+            <div><b>{roleBooks.length}</b><span>roles</span></div>
+          </div>
+          <span className="guide-reviewed">Revisión documental · {library.reviewed}</span>
+        </div>
+        <div className="guide-hero-orb guide-hero-orb--one" />
+        <div className="guide-hero-orb guide-hero-orb--two" />
       </section>
-      {screen && <dialog ref={dialog} className="manual-dialog" onClose={() => setScreen(null)} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }} aria-label={`Imagen ampliada: ${screen.title}`}><div className="manual-dialog-header"><strong>Vista ampliada</strong><button type="button" onClick={() => dialog.current?.close()} aria-label="Cerrar imagen"><X size={20} /></button></div><ScreenGuide screen={screen} /></dialog>}
-      <footer className="manual-disclaimer"><BookOpen size={17} /><p>{library.scope}</p></footer>
-    </div>
+
+      {error && <p className="guide-error" role="alert"><CircleHelp size={17} />{error}</p>}
+
+      {!queryText && library.journey.length > 0 && <section className="guide-journey" aria-label="Proceso de compra">
+        <div className="guide-section-heading">
+          <div><span className="guide-kicker">DEL MOSTRADOR A LA ENTREGA</span><h2>El ciclo de una compra</h2></div>
+          <p>Recorre las etapas del cliente y del equipo.</p>
+        </div>
+        <div className="guide-journey-track">{library.journey.map((item, index) => <button type="button" key={`${item.book}-${item.chapter}`} onClick={() => openJourney(item)}>
+          <span className="guide-journey-index">{String(index + 1).padStart(2, "0")}</span>
+          <span className="guide-journey-label">{item.label}</span>
+          {index < library.journey.length - 1 && <ArrowRight size={15} aria-hidden="true" />}
+        </button>)}</div>
+      </section>}
+
+      <section className="guide-library" aria-label="Biblioteca de procesos">
+        <div className="guide-section-heading guide-library-heading">
+          <div><span className="guide-kicker">BIBLIOTECA DE PROCESOS</span><h2>{queryText ? "Resultados de búsqueda" : "Encuentra la guía correcta"}</h2></div>
+          {!queryText && <span className="guide-count">{library.books.length} guías disponibles</span>}
+        </div>
+
+        {!queryText && <div className="guide-filters" role="tablist" aria-label="Filtrar guías">
+          {filters.map((item) => <button type="button" key={item.id} role="tab" aria-selected={filter === item.id} className={filter === item.id ? "active" : ""} onClick={() => setFilter(item.id)}>{item.title}</button>)}
+        </div>}
+
+        {queryText ? (searchResults.length ? <div className="guide-results" role="list">
+          {searchResults.map(({ book: item, chapter: entry, index }) => <button type="button" role="listitem" className="guide-result" key={`${item.id}-${entry.id}`} onClick={() => openJourney({ book: item.id, chapter: entry.id })}>
+            <span className="guide-result-icon">{item.category === "tienda" ? <Store size={17} /> : item.category === "funciones" ? <Users size={17} /> : <BookOpen size={17} />}</span>
+            <span className="guide-result-copy"><small>{item.title} · Proceso {String(index + 1).padStart(2, "0")}</small><strong>{entry.title}</strong><span>{entry.intro}</span></span>
+            <ArrowRight size={17} />
+          </button>)}
+        </div> : <div className="guide-empty"><Search size={20} /><strong>No encontramos ese proceso</strong><span>Prueba con palabras como inventario, pago, cliente o entrega.</span></div>) : <>
+          {visibleRoles.length > 0 && <section className="guide-subsection">
+            <div className="guide-subheading"><div><span className="guide-sub-icon"><Users size={17} /></span><div><h3>Guías por rol</h3><p>Responsabilidades y procesos de cada función.</p></div></div><span>El acceso efectivo depende de los permisos asignados</span></div>
+            <div className="guide-role-grid">{visibleRoles.map((item) => <article className={`guide-role-card ${selected === item.id ? "selected" : ""}`} key={item.id}>
+              <button type="button" className="guide-role-open" onClick={() => openBook(item)} aria-pressed={selected === item.id}>
+                <span className="guide-role-badge">{item.assigned ? <Check size={15} /> : <Users size={16} />}</span>
+                <span className="guide-role-title">{item.title}</span>
+                <span className="guide-role-description">{item.description}</span>
+                <span className="guide-role-meta">{item.assigned ? "TU ROL" : "GUÍA DE REFERENCIA"} · {item.chapters.length} procesos</span>
+              </button>
+              <button type="button" className="guide-role-pdf" onClick={() => download(item.id)} disabled={downloading} aria-label={`Descargar guía PDF: ${item.title}`} title={`Descargar ${item.title} en PDF`}>
+                <ArrowDownToLine size={15} />{downloadingId === item.id ? "PDF…" : "PDF"}
+              </button>
+            </article>)}</div>
+          </section>}
+
+          {visibleGeneral.length > 0 && <section className="guide-subsection">
+            <div className="guide-subheading"><div><span className="guide-sub-icon guide-sub-icon--blue"><BookOpen size={17} /></span><div><h3>Manuales por área</h3><p>Procesos de la tienda, panel de control y operación diaria.</p></div></div><span>Guías completas en pantalla y PDF</span></div>
+            <div className="guide-book-grid">{visibleGeneral.map((item) => {
+              const visual = imageFor(item);
+              const category = library.categories.find((entry) => entry.id === item.category);
+              return <article className={`guide-book-card ${selected === item.id ? "selected" : ""}`} key={item.id}>
+                <button type="button" className="guide-book-open" onClick={() => openBook(item)} aria-pressed={selected === item.id}>
+                  <span className={`guide-book-image guide-book-image--${item.color || "ink"}`}>{visual && <img src={`/admin/manuales/imagen/${encodeURIComponent(visual.src.split("/").pop())}?v=${encodeURIComponent(visual.version || "")}`} alt="" loading="lazy" />}<span>{item.category === "tienda" ? <Store size={19} /> : <BookOpen size={19} />}</span></span>
+                  <span className="guide-book-content"><small>{category?.title || "PROCESO"} · {item.chapters.length} procesos</small><strong>{item.title}</strong><span>{item.description}</span><span className="guide-book-link">{selected === item.id ? "Abierta para lectura" : "Abrir manual"}<ArrowRight size={15} /></span></span>
+                </button>
+                <button type="button" className="guide-book-download" onClick={() => download(item.id)} disabled={downloading}><ArrowDownToLine size={14} />{downloadingId === item.id ? "Preparando PDF…" : "Descargar PDF"}</button>
+              </article>;
+            })}</div>
+          </section>}
+        </>}
+      </section>
+
+      {chapter && <section id="manual-reader" className="guide-reader" aria-label={`Lector: ${book.title}`}>
+        <header className="guide-reader-header">
+          <div><span className="guide-kicker">LECTOR DE PROCEDIMIENTOS</span><h2>{book.title}</h2><p>{book.description}</p></div>
+          <div className="guide-reader-actions">
+            <span className="guide-reader-progress">{chapterIndex + 1} / {book.chapters.length}</span>
+            <button type="button" className="guide-button guide-button--light" onClick={() => download(book.id)} disabled={downloading}><FileText size={15} />{downloadingId === book.id ? "Preparando…" : "PDF de esta guía"}</button>
+            {library.fullLibrary && <button type="button" className="guide-button guide-button--outline" onClick={() => download("completo")} disabled={downloading}><ArrowDownToLine size={15} />Compendio completo</button>}
+          </div>
+        </header>
+        <div className="guide-reader-layout">
+          <aside className="guide-index">
+            <div className="guide-index-title"><span>CONTENIDO</span><b>{book.chapters.length} procesos</b></div>
+            <label className="guide-index-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar en la biblioteca" aria-label="Buscar en la biblioteca" /></label>
+            <nav aria-label="Procesos de esta guía">{book.chapters.map((item, index) => <button type="button" key={`${book.id}-${item.id}`} onClick={() => turn(index)} className={index === chapterIndex ? "active" : ""} aria-current={index === chapterIndex ? "page" : undefined}><span>{String(index + 1).padStart(2, "0")}</span>{item.title}</button>)}</nav>
+          </aside>
+          <article className="guide-reading">
+            {error && <p className="guide-error" role="alert"><CircleHelp size={17} />{error}</p>}
+            <div ref={reader} className={`guide-chapter ${direction}`} tabIndex={0} aria-label="Contenido del proceso; usa las flechas izquierda y derecha para navegar" onKeyDown={(event) => {
+              if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
+              if (event.key === "ArrowRight") { event.preventDefault(); turn(chapterIndex + 1); }
+              if (event.key === "ArrowLeft") { event.preventDefault(); turn(chapterIndex - 1); }
+            }}>
+              <div className="guide-chapter-heading"><span className="guide-kicker">PROCESO {String(chapterIndex + 1).padStart(2, "0")} · {chapter.tag}</span><h3>{chapter.title}</h3><p>{chapter.intro}</p><span className="guide-location">{chapter.location}</span></div>
+              {(chapter.permission || chapter.adminOnly) && <div className={`guide-permission ${chapter.permissionGranted ? "granted" : "required"}`}><ShieldCheck size={17} /><span>{chapter.permissionGranted ? "Tu cuenta tiene acceso a este proceso." : "Este proceso requiere permisos adicionales."} {chapter.permission && <b>{chapter.permission}</b>}{chapter.adminOnly ? " · rol admin" : ""}</span></div>}
+              {chapter.screens?.length > 0 && <section className="guide-visuals" aria-label="Referencias visuales">{chapter.screens.map((item) => <ScreenGuide key={`${chapter.id}-${item.src}`} screen={item} onExpand={setScreen} />)}</section>}
+              <details className="guide-process-details" open><summary><span><BookOpen size={17} /> Procedimiento</span><ChevronDown size={17} /></summary><div className="guide-process-body">
+                {chapter.before?.length > 0 && <div className="guide-prerequisites"><strong>Antes de empezar</strong><ul>{chapter.before.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                {chapter.sections?.map((section) => <section className="guide-process-section" key={section.title}><h4>{section.title}</h4><ol>{section.steps.map((step) => <li key={step}>{step}</li>)}</ol></section>)}
+                {chapter.outcome && <div className="guide-result"><strong>Resultado esperado</strong><p>{chapter.outcome}</p></div>}
+                {chapter.note && <div className="guide-control"><strong>Control y seguridad</strong><p>{chapter.note}</p></div>}
+              </div></details>
+              <footer className="guide-chapter-footer"><button type="button" onClick={() => saveBookmark(book.id, chapterIndex)}><Check size={15} /> Guardar como referencia</button><span>{saved ? "Referencia guardada en este dispositivo" : "Puedes volver a este procedimiento cuando lo necesites"}</span></footer>
+            </div>
+            <div className="guide-pagination"><button type="button" onClick={() => turn(chapterIndex - 1)} disabled={chapterIndex === 0}><ArrowLeft size={16} /> Anterior</button><div><span>{chapterIndex + 1} de {book.chapters.length}</span><div><i style={{ width: `${((chapterIndex + 1) / book.chapters.length) * 100}%` }} /></div></div><button type="button" onClick={() => turn(chapterIndex + 1)} disabled={chapterIndex === book.chapters.length - 1}>Siguiente <ArrowRight size={16} /></button></div>
+          </article>
+        </div>
+      </section>}
+
+      <footer className="guide-footer"><div><ShieldCheck size={18} /><p>{library.scope}</p></div><span>Documento de trabajo · v{library.version}</span></footer>
+      {screen && <dialog ref={dialog} className="guide-dialog" onClose={() => setScreen(null)} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }} aria-label={`Imagen ampliada: ${screen.title}`}><div className="guide-dialog-heading"><div><span className="guide-kicker">REFERENCIA VISUAL</span><h2>{screen.title}</h2></div><button type="button" onClick={() => dialog.current?.close()} aria-label="Cerrar imagen"><X size={19} /></button></div><ScreenGuide screen={screen} /></dialog>}
+    </main>
   </AdminLayout>;
 }

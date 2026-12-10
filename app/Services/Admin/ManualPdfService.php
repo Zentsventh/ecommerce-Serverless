@@ -185,6 +185,9 @@ final class ManualPdfService
         $seenScreens = [];
 
         foreach ($book['chapters'] as $ch) {
+            if ($isRoleGuide && ($ch['permissionGranted'] ?? true) === false) {
+                continue;
+            }
             if ($isRoleGuide && str_starts_with((string) $ch['id'], 'referencia-')) {
                 $referencedModules[] = [
                     'title' => (string) $ch['title'],
@@ -246,185 +249,53 @@ final class ManualPdfService
      */
     private function buildCompleteDocument(array $library): array
     {
-        $booksById = collect($library['books'])->keyBy('id');
-
-        /** @var array<string, array<string, mixed>> $chapterIndex */
-        $chapterIndex = [];
-        foreach (['tienda', 'usuario', 'roles', 'operaciones', 'rol-admin', 'rol-administracion', 'rol-cajero', 'rol-almacen', 'rol-atencion-digital'] as $bookId) {
-            $b = $booksById->get($bookId);
-            if (! is_array($b)) {
-                continue;
-            }
-            foreach ($b['chapters'] as $ch) {
-                $chapterIndex[$bookId.':'.$ch['id']] = $ch;
-            }
-        }
-
-        $pick = function (string $key, ?string $onlyScreenSlug = null, ?string $overrideTitle = null) use ($chapterIndex): ?array {
-            if (! isset($chapterIndex[$key])) {
-                return null;
-            }
-            $ch = $chapterIndex[$key];
-            if ($onlyScreenSlug !== null) {
-                $ch['screens'] = array_values(array_filter(
-                    $ch['screens'] ?? [],
-                    static fn (array $s): bool => basename((string) $s['src'], '.png') === $onlyScreenSlug
-                ));
-            }
-            if ($overrideTitle !== null) {
-                $ch['title'] = $overrideTitle;
-            }
-
-            return $ch;
-        };
-
-        $structuredBlueprint = [
-            [
-                'roman' => 'I',
-                'title' => 'Tienda Virtual y Proceso de Compra',
-                'items' => [
-                    $pick('tienda:portada', 'inicio-tienda', 'Portada y navegación principal de la tienda'),
-                    $pick('tienda:acceso-cliente'),
-                    $pick('tienda:perfil-cliente'),
-                    $pick('tienda:explorar'),
-                    $pick('tienda:producto'),
-                    $pick('tienda:carrito'),
-                    $pick('tienda:entrega'),
-                    $pick('tienda:pago'),
-                    $pick('tienda:confirmacion'),
-                    $pick('tienda:seguimiento'),
-                ],
-            ],
-            [
-                'roman' => 'II',
-                'title' => 'Panel Administrativo: Acceso, Resumen y Catálogo',
-                'items' => [
-                    $pick('usuario:inicio'),
-                    $pick('usuario:centro-operaciones'),
-                    $pick('usuario:reportes'),
-                    $pick('usuario:catalogo'),
-                    $pick('usuario:categorias-detalle'),
-                    $pick('usuario:marcas-detalle'),
-                    $pick('usuario:resenas-detalle'),
-                ],
-            ],
-            [
-                'roman' => 'III',
-                'title' => 'Inventario, Ventas y Logística',
-                'items' => [
-                    $pick('usuario:inventario', 'inventario', 'Control de existencias en inventario central'),
-                    $pick('usuario:kardex-detalle'),
-                    $pick('usuario:pos'),
-                    $pick('usuario:pedidos'),
-                    $pick('usuario:operacion-tienda'),
-                    $pick('usuario:zonas-detalle'),
-                    $pick('usuario:pagos-metodos'),
-                ],
-            ],
-            [
-                'roman' => 'IV',
-                'title' => 'Promociones y Atención al Cliente',
-                'items' => [
-                    $pick('usuario:campanas', 'campanas', 'Gestión de campañas y promociones'),
-                    $pick('usuario:cupones-detalle'),
-                    $pick('usuario:banners-detalle'),
-                    $pick('usuario:atencion'),
-                    $pick('usuario:bandeja-detalle'),
-                    $pick('usuario:chatbot'),
-                ],
-            ],
-            [
-                'roman' => 'V',
-                'title' => 'Administración, Roles y Auditoría',
-                'items' => [
-                    $pick('usuario:identidad'),
-                    $pick('usuario:ajustes-detalle'),
-                    $pick('usuario:cms-detalle'),
-                    $pick('usuario:funciones-detalle'),
-                    $pick('usuario:trabajadores-detalle'),
-                    $pick('roles:modelo', 'roles', 'Perfiles y roles del equipo'),
-                    $pick('usuario:roles-detalle', 'permisos', 'Asignación de permisos por rol'),
-                    $pick('usuario:auditoria'),
-                ],
-            ],
-            [
-                'roman' => 'VI',
-                'title' => 'Opciones del Panel de Control según cada Rol',
-                'items' => [
-                    $pick('rol-admin:acceso', 'panel-rol-admin', 'Panel de control: Responsable empresarial (admin)'),
-                    $pick('rol-administracion:acceso', 'panel-rol-administracion', 'Panel de control: Administración (administracion)'),
-                    $pick('rol-cajero:acceso', 'panel-rol-cajero', 'Panel de control: Ventas y caja (cajero)'),
-                    $pick('rol-almacen:acceso', 'panel-rol-almacen', 'Panel de control: Almacén (almacen)'),
-                    $pick('rol-atencion-digital:acceso', 'panel-rol-atencion', 'Panel de control: Atención digital (atencion_digital)'),
-                ],
-            ],
-        ];
+        $roleBooks = collect($library['books'])
+            ->filter(static fn (array $book): bool => ($book['category'] ?? '') === 'funciones')
+            ->filter(static fn (array $book): bool => ($book['id'] ?? '') !== 'mi-funcion')
+            ->values();
 
         $figureCounter = 0;
         $parts = [];
-        foreach ($structuredBlueprint as $idx => $group) {
-            $partNumber = $idx + 1;
-            $rawChapters = array_values(array_filter($group['items']));
+        foreach ($roleBooks as $roleIndex => $book) {
+            $coreChapters = collect($book['chapters'] ?? [])
+                ->filter(static fn (array $chapter): bool => ! str_starts_with((string) ($chapter['id'] ?? ''), 'referencia-'))
+                ->filter(static fn (array $chapter): bool => ($chapter['permissionGranted'] ?? true) !== false)
+                ->values()
+                ->all();
+
             $parts[] = [
-                'number' => $partNumber,
-                'roman' => $group['roman'],
-                'title' => $group['title'],
-                'chapters' => $this->prepareChaptersForThesis($rawChapters, $partNumber, true, $figureCounter),
+                'number' => $roleIndex + 1,
+                'roman' => $this->romanNumber($roleIndex + 1),
+                'title' => (string) $book['title'],
+                'chapters' => $this->prepareChaptersForThesis($coreChapters, $roleIndex + 1, true, $figureCounter),
                 'referencedModules' => [],
             ];
         }
 
-        $panelVisibilityByRole = [
-            'admin' => [
-                'areas' => 'Centro de operaciones y analíticas, con acceso a las áreas habilitadas.',
-                'menu' => 'Navegación completa, incluida la administración de roles.',
-            ],
-            'administracion' => [
-                'areas' => 'Operación comercial y reportes, según permisos efectivos.',
-                'menu' => 'Secciones habilitadas para la cuenta; roles requiere admin.',
-            ],
-            'cajero' => [
-                'areas' => 'Punto de venta y consultas autorizadas.',
-                'menu' => 'Secciones disponibles según permisos efectivos.',
-            ],
-            'almacen' => [
-                'areas' => 'Inventario, Kardex y catálogo autorizados.',
-                'menu' => 'Secciones disponibles según permisos efectivos.',
-            ],
-            'atencion_digital' => [
-                'areas' => 'Bandeja y consultas autorizadas para atención.',
-                'menu' => 'Secciones disponibles según permisos efectivos.',
-            ],
-        ];
-
         $roleSummary = [];
-        foreach ($library['books'] as $b) {
-            if (($b['category'] ?? '') === 'funciones' && ($b['id'] ?? '') !== 'mi-funcion') {
-                $roleKey = (string) ($b['role'] ?? $b['id']);
-                $vis = $panelVisibilityByRole[$roleKey] ?? ['areas' => $b['description'], 'menu' => 'Según permisos asignados.'];
-                $coreTasks = collect($b['chapters'])
-                    ->filter(static fn (array $c): bool => ! str_starts_with((string) $c['id'], 'referencia-') && ($c['id'] ?? '') !== 'acceso')
-                    ->pluck('title')
-                    ->implode('; ');
-                $roleSummary[] = [
-                    'title' => (string) $b['title'],
-                    'role' => $roleKey,
-                    'areas' => $vis['areas'],
-                    'menu' => $vis['menu'],
-                    'tasks' => $coreTasks,
-                ];
-            }
-        }
 
         return [
             'id' => 'completo',
-            'filename' => 'manuales-ferreteria-kimora-v'.$library['version'].'.pdf',
-            'coverTitle' => 'Manuales - Ferretería Kimora',
-            'coverSubtitle' => '',
-            'runningLabel' => 'Guía General de Tienda y Panel Administrativo',
+            'filename' => 'manual-panel-kimora-v'.$library['version'].'.pdf',
+            'coverTitle' => 'Manuales - Ferreteria Kimora',
+            'coverSubtitle' => 'Manuales por rol del panel de control',
+            'runningLabel' => 'Manuales del Panel de Control',
             'parts' => $parts,
             'roleSummary' => $roleSummary,
         ];
+    }
+
+    private function romanNumber(int $number): string
+    {
+        $values = [10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I'];
+        $roman = '';
+        foreach ($values as $value => $symbol) {
+            while ($number >= $value) {
+                $roman .= $symbol;
+                $number -= $value;
+            }
+        }
+        return $roman;
     }
 
     /**
@@ -468,7 +339,7 @@ final class ManualPdfService
                     : (! empty($ch['adminOnly']) ? 'Rol admin' : 'Público / General'),
                 'steps' => $primarySteps,
                 'outcome' => (string) ($ch['outcome'] ?? ''),
-                'note' => '',
+                'note' => (string) ($ch['screenNote'] ?? ''),
                 'screens' => $screens,
             ];
         }

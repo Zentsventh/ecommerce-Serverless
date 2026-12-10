@@ -267,6 +267,7 @@
 .purchase-pay-badge.is-mc { color: #9a3412; background: #fff7ed; border-color: #fed7aa; }
 .purchase-pay-badge.is-yape { color: #6b21a8; background: #faf5ff; border-color: #e9d5ff; }
 .purchase-pay-badge.is-pe { color: #854d0e; background: #fefce8; border-color: #fef08a; }
+.purchase-pay-badge.is-sandbox { color: #8a5700; background: #fff7e6; border-color: #f2d69a; }
 .purchase-pay-cta { min-height: 50px; font-size: 15px; justify-content: center !important; }
 
 /* Beneficios y pago: jerarquía clara y estados accionables. */
@@ -282,6 +283,13 @@
 .purchase-payment-eyebrow { display: block; margin-bottom: 3px; color: var(--purchase-blue); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
 .purchase-payment .purchase-section-heading h2 { margin-bottom: 4px; font-size: 17px; letter-spacing: -.02em; }
 .purchase-payment .purchase-section-heading p { font-size: 12.5px; }
+.purchase-pay-provider { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.purchase-pay-provider button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 8px 13px; border: 1px solid var(--purchase-line); border-radius: 9px; background: #fff; color: #34445b; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease; }
+.purchase-pay-provider button:hover { border-color: #8fb4e2; }
+.purchase-pay-provider button:focus-visible { outline: 3px solid rgba(0, 71, 151, .2); outline-offset: 2px; }
+.purchase-pay-provider button.is-active { border-color: var(--purchase-blue); background: #eef5ff; color: var(--purchase-blue); }
+.purchase-pay-provider button:disabled { cursor: not-allowed; opacity: .58; }
+.purchase-pay-provider button span { padding: 2px 6px; border-radius: 999px; background: #fff1d6; color: #8a5700; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
 .purchase-payment .purchase-pay-methods { gap: 7px; padding: 0 0 20px; margin: 0; border-bottom: 1px solid var(--purchase-line); }
 .purchase-payment .purchase-pay-badge { min-height: 30px; padding: 3px 11px; border-radius: 8px; font-size: 11px; letter-spacing: 0; }
 .purchase-payment-error { display: flex; align-items: flex-start; gap: 13px; padding: 18px; margin-top: 20px; border: 1px solid #f1d4cd; border-radius: 12px; background: #fff8f6; color: #7f3328; }

@@ -42,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             '/api/checkout/niubiz/authorize',
             '/api/documento/consultar',
-            '/api/webhooks/*',
+            '/api/webhooks/whatsapp',
             '/chatbot/*',
         ]);
         $middleware->alias([
