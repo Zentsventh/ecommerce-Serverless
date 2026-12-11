@@ -77,35 +77,7 @@ resource functionApp 'Microsoft.Web/sites@2024-04-01' = {
       runtime: { name: 'python', version: '3.11' }
     }
   }
-  dependsOn: [deploymentContainer, blobOwner, queueContributor, tableContributor]
-}
-
-resource blobOwner 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storageId, functionIdentity.id, 'Storage Blob Data Owner')
-  scope: storage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b')
-    principalId: functionIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-resource queueContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storageId, functionIdentity.id, 'Storage Queue Data Contributor')
-  scope: storage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '974c5e8b-45b9-4653-ba55-5f855dd0fb88')
-    principalId: functionIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-resource tableContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storageId, functionIdentity.id, 'Storage Table Data Contributor')
-  scope: storage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
-    principalId: functionIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
+  dependsOn: [deploymentContainer]
 }
 
 resource apim 'Microsoft.ApiManagement/service@2024-05-01' = {
