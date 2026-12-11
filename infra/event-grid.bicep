@@ -2,14 +2,22 @@ targetScope = 'resourceGroup'
 
 param environmentName string = 'production'
 param location string = resourceGroup().location
-@secure()
-param blobExtensionKey string
 
 var suffix = uniqueString(subscription().id, resourceGroup().id, environmentName)
-var functionName = 'func-kimora-${suffix}'
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {
   name: 'st${suffix}'
+}
+
+resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource imageEventsQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2023-05-01' = {
+  parent: queueService
+  name: 'image-events'
+  properties: {}
 }
 
 resource topic 'Microsoft.EventGrid/systemTopics@2023-12-15-preview' = {
@@ -26,9 +34,10 @@ resource eventSubscription 'Microsoft.EventGrid/systemTopics/eventSubscriptions@
   name: 'product-originals'
   properties: {
     destination: {
-      endpointType: 'WebHook'
+      endpointType: 'StorageQueue'
       properties: {
-        endpointUrl: 'https://${functionName}.azurewebsites.net/runtime/webhooks/blobs?functionName=Host.Functions.ProcessProductImage&code=${uriComponent(blobExtensionKey)}'
+        resourceId: storage.id
+        queueName: imageEventsQueue.name
       }
     }
     filter: {

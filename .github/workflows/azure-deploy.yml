@@ -417,11 +417,7 @@ jobs:
           function_name="$(az functionapp list --resource-group rg-production --query "[?starts_with(name, 'func-kimora-')].name | [0]" --output tsv)"
           [[ -n "$function_name" && "$function_name" != None ]]
           (cd functions && func azure functionapp publish "$function_name" --python)
-          extension_key="$(az functionapp keys list --resource-group rg-production --name "$function_name" --query 'systemKeys.blobs_extension' --output tsv)"
-          [[ -n "$extension_key" && "$extension_key" != None ]]
-          echo "::add-mask::$extension_key"
-          az deployment group create --resource-group rg-production --template-file infra/event-grid.bicep \
-            --parameters "blobExtensionKey=$extension_key" --output none
+          az deployment group create --resource-group rg-production --template-file infra/event-grid.bicep --output none
       - name: Smoke test the API gateway
         if: ${{ inputs.academic_services }}
         shell: bash

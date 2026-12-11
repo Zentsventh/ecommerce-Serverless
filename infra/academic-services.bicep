@@ -52,11 +52,10 @@ resource functionApp 'Microsoft.Web/sites@2024-04-01' = {
     siteConfig: {
       minTlsVersion: '1.2'
       appSettings: [
-        { name: 'FUNCTIONS_WORKER_RUNTIME', value: 'python' }
-        { name: 'FUNCTIONS_EXTENSION_VERSION', value: '~4' }
         { name: 'AzureWebJobsStorage__accountName', value: storageName }
         { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
         { name: 'AzureWebJobsStorage__clientId', value: functionIdentity.properties.clientId }
+        { name: 'KimoraStorage__accountName', value: storageName }
         { name: 'KimoraStorage__blobServiceUri', value: 'https://${storageName}.blob.${environment().suffixes.storage}' }
         { name: 'KimoraStorage__queueServiceUri', value: 'https://${storageName}.queue.${environment().suffixes.storage}' }
         { name: 'KimoraStorage__credential', value: 'managedidentity' }
