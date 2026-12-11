@@ -5,6 +5,16 @@ use App\Http\Controllers\Api\CulqiWebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\PublicCatalogController;
+
+Route::prefix('v1')->middleware('throttle:30,1')->group(function (): void {
+    Route::get('products', [PublicCatalogController::class, 'products']);
+    Route::get('products/{id}', [PublicCatalogController::class, 'product'])->whereNumber('id');
+    Route::get('categories', [PublicCatalogController::class, 'categories']);
+    Route::get('categories/{id}', [PublicCatalogController::class, 'category'])->whereNumber('id');
+    Route::get('search', [PublicCatalogController::class, 'search']);
+    Route::get('health', [PublicCatalogController::class, 'health']);
+});
 
 Route::post('/documento/consultar', [DocumentoController::class, 'consultar'])->middleware('throttle:20,1')->name('api.documento.consultar');
 

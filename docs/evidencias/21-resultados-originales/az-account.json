@@ -1,0 +1,14 @@
+﻿{
+  "environmentName": "AzureCloud",
+  "homeTenantId": "9bd31c02-e3a7-4fc7-b2e1-031ae4d77436",
+  "id": "01186051-6113-46f7-abc5-71a3d1acb52d",
+  "isDefault": true,
+  "managedByTenants": [],
+  "name": "Azure for Students",
+  "state": "Enabled",
+  "tenantId": "9bd31c02-e3a7-4fc7-b2e1-031ae4d77436",
+  "user": {
+    "name": "eduardocapcha10@gmail.com",
+    "type": "user"
+  }
+}

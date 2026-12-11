@@ -7,6 +7,11 @@ on:
         required: true
         default: false
         type: boolean
+      academic_services:
+        description: Provision the additional billable Functions, Event Grid and API Management services after cost approval
+        required: true
+        default: false
+        type: boolean
 permissions:
   contents: read
   id-token: write
@@ -50,6 +55,19 @@ jobs:
           php artisan key:generate --force
           php artisan test
       - run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: functions/requirements.txt
+      - run: python -m pip install -r functions/requirements.txt openapi-spec-validator==0.7.2
+      - run: PYTHONPATH=functions python -m unittest discover -s functions/tests -v
+      - run: openapi-spec-validator openapi/kimora-v1.yaml
+      - run: |
+          az bicep install
+          az bicep build --file infra/main.bicep
+          az bicep build --file infra/academic.bicep
+          az bicep build --file infra/event-grid.bicep
   deploy:
     needs: verify
     runs-on: ubuntu-latest
@@ -365,3 +383,53 @@ jobs:
           done
           echo "::error::The deployed application did not pass its HTTPS health/storefront smoke checks."
           exit 1
+      - name: Preflight additional academic resources
+        if: ${{ inputs.academic_services }}
+        shell: bash
+        env:
+          ACADEMIC_PUBLISHER_EMAIL: ${{ vars.ACADEMIC_PUBLISHER_EMAIL }}
+        run: |
+          set -euo pipefail
+          : "${ACADEMIC_PUBLISHER_EMAIL:?Set ACADEMIC_PUBLISHER_EMAIL in the production Environment}"
+          az functionapp list-flexconsumption-locations --output table
+          web_name="$(az containerapp list --resource-group rg-production --query "[?starts_with(name, 'web-')].name | [0]" --output tsv)"
+          web_fqdn="$(az containerapp show --resource-group rg-production --name "$web_name" --query properties.configuration.ingress.fqdn --output tsv)"
+          [[ -n "$web_fqdn" && "$web_fqdn" != None ]]
+          az deployment group what-if --resource-group rg-production --template-file infra/academic.bicep \
+            --parameters "publisherEmail=$ACADEMIC_PUBLISHER_EMAIL" "allowedOrigin=https://$web_fqdn"
+      - name: Provision Functions and API Management
+        if: ${{ inputs.academic_services }}
+        shell: bash
+        env:
+          ACADEMIC_PUBLISHER_EMAIL: ${{ vars.ACADEMIC_PUBLISHER_EMAIL }}
+        run: |
+          set -euo pipefail
+          web_name="$(az containerapp list --resource-group rg-production --query "[?starts_with(name, 'web-')].name | [0]" --output tsv)"
+          web_fqdn="$(az containerapp show --resource-group rg-production --name "$web_name" --query properties.configuration.ingress.fqdn --output tsv)"
+          az deployment group create --resource-group rg-production --template-file infra/academic.bicep \
+            --parameters "publisherEmail=$ACADEMIC_PUBLISHER_EMAIL" "allowedOrigin=https://$web_fqdn" --output none
+      - name: Publish Python Function and Event Grid subscription
+        if: ${{ inputs.academic_services }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global azure-functions-core-tools@4 --unsafe-perm true
+          function_name="$(az functionapp list --resource-group rg-production --query "[?starts_with(name, 'func-kimora-')].name | [0]" --output tsv)"
+          [[ -n "$function_name" && "$function_name" != None ]]
+          (cd functions && func azure functionapp publish "$function_name" --python)
+          az deployment group create --resource-group rg-production --template-file infra/event-grid.bicep --output none
+      - name: Smoke test the API gateway
+        if: ${{ inputs.academic_services }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apim_name="$(az apim list --resource-group rg-production --query "[?starts_with(name, 'apim-kimora-')].name | [0]" --output tsv)"
+          [[ -n "$apim_name" && "$apim_name" != None ]]
+          subscription_id="$(az account show --query id --output tsv)"
+          api_key="$(az rest --method post \
+            --uri "https://management.azure.com/subscriptions/$subscription_id/resourceGroups/rg-production/providers/Microsoft.ApiManagement/service/$apim_name/subscriptions/academic-demo/listSecrets?api-version=2024-05-01" \
+            --query primaryKey --output tsv)"
+          [[ -n "$api_key" && "$api_key" != None ]]
+          echo "::add-mask::$api_key"
+          APIM_URL="https://$apim_name.azure-api.net/api/v1" APIM_SUBSCRIPTION_KEY="$api_key" \
+            bash scripts/azure/smoke-api.sh
