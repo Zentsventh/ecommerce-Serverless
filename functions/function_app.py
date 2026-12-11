@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 import azure.functions as func
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient, ContentSettings
+from azure.storage.queue import QueueClient
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 app = func.FunctionApp()
@@ -43,19 +44,18 @@ def process_image(data: bytes) -> dict[str, bytes]:
     return result
 
 
-@app.queue_trigger(arg_name="message", queue_name="image-events", connection="KimoraStorage")
-def ProcessProductImage(message: func.QueueMessage) -> None:
-    # Event Grid delivers BlobCreated events to this queue; queue-triggered
-    # processing remains retryable and does not create a delivery cycle.
-    payload = json.loads(message.get_body().decode("utf-8"))
+def process_events(payload: object) -> None:
     events = payload if isinstance(payload, list) else [payload]
     marker = "/blobServices/default/containers/private/blobs/"
     storage_name = os.environ["KIMORA_STORAGE_NAME"]
+    credential = DefaultAzureCredential()
     service = BlobServiceClient(
-        f"https://{storage_name}.blob.core.windows.net", credential=DefaultAzureCredential()
+        f"https://{storage_name}.blob.core.windows.net", credential=credential
     )
 
     for event in events:
+        if not isinstance(event, dict):
+            continue
         subject = event.get("subject", "")
         if marker not in subject:
             logging.info("Ignoring event with unexpected subject: %s", subject)
@@ -81,9 +81,29 @@ def ProcessProductImage(message: func.QueueMessage) -> None:
                     content_settings=ContentSettings(content_type="image/webp", cache_control="public, max-age=31536000, immutable"),
                 )
             except Exception as exc:
-                # Azure returns ResourceExistsError when Event Grid redelivers a
-                # successful event; other errors must be retried by the runtime.
                 from azure.core.exceptions import ResourceExistsError
                 if not isinstance(exc, ResourceExistsError):
                     raise
             logging.info("Processed %s -> %s (%d bytes)", blob_name, target, len(contents))
+
+
+@app.queue_trigger(arg_name="message", queue_name="image-events", connection="KimoraStorage")
+def ProcessProductImage(message: func.QueueMessage) -> None:
+    process_events(json.loads(message.get_body().decode("utf-8")))
+
+
+@app.timer_trigger(schedule="*/30 * * * * *", arg_name="timer", run_on_startup=False)
+def PollProductImageQueue(timer: func.TimerRequest) -> None:
+    storage_name = os.environ["KIMORA_STORAGE_NAME"]
+    queue = QueueClient(
+        f"https://{storage_name}.queue.core.windows.net",
+        "image-events",
+        credential=DefaultAzureCredential(),
+    )
+    for message in queue.receive_messages(messages_per_page=16, visibility_timeout=300):
+        try:
+            process_events(json.loads(message.content))
+            queue.delete_message(message)
+        except Exception:
+            logging.exception("Failed to process queued image event %s", message.id)
+            raise
