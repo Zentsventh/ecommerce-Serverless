@@ -342,7 +342,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
       scale: {
         minReplicas: minWebReplicas
         maxReplicas: maxWebReplicas
-        rules: [{ name: 'http', http: { metadata: { concurrentRequests: '20' } } }]
+        rules: [{ name: 'http', http: { metadata: { concurrentRequests: '10' } } }]
       }
     }
   }

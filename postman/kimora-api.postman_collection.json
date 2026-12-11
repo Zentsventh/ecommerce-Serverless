@@ -1,0 +1,20 @@
+{
+  "info": {
+    "name": "KIMORA API v1",
+    "description": "Academic read-only API. Set baseUrl and subscriptionKey in a private Postman environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "noauth" },
+  "event": [
+    { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["if (!pm.environment.get('subscriptionKey')) { throw new Error('Set subscriptionKey in a private Postman environment'); }"] } }
+  ],
+  "item": [
+    { "name": "Products", "request": { "method": "GET", "header": [{ "key": "Ocp-Apim-Subscription-Key", "value": "{{subscriptionKey}}" }], "url": "{{baseUrl}}/products" } },
+    { "name": "Product by ID", "request": { "method": "GET", "header": [{ "key": "Ocp-Apim-Subscription-Key", "value": "{{subscriptionKey}}" }], "url": "{{baseUrl}}/products/{{productId}}" } },
+    { "name": "Categories", "request": { "method": "GET", "header": [{ "key": "Ocp-Apim-Subscription-Key", "value": "{{subscriptionKey}}" }], "url": "{{baseUrl}}/categories" } },
+    { "name": "Category by ID", "request": { "method": "GET", "header": [{ "key": "Ocp-Apim-Subscription-Key", "value": "{{subscriptionKey}}" }], "url": "{{baseUrl}}/categories/{{categoryId}}" } },
+    { "name": "Search", "request": { "method": "GET", "header": [{ "key": "Ocp-Apim-Subscription-Key", "value": "{{subscriptionKey}}" }], "url": "{{baseUrl}}/search?q=martillo" } },
+    { "name": "Health", "request": { "method": "GET", "header": [{ "key": "Ocp-Apim-Subscription-Key", "value": "{{subscriptionKey}}" }], "url": "{{baseUrl}}/health" } }
+  ],
+  "variable": [{ "key": "baseUrl", "value": "https://<APIM_NAME>.azure-api.net/api/v1" }, { "key": "productId", "value": "1" }, { "key": "categoryId", "value": "1" }]
+}

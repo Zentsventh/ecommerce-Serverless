@@ -1,5 +1,7 @@
 # KIMORA
 
+La ampliación académica con Blob Storage, autoescalamiento, Azure Functions y API Management está documentada en [docs/azure/README.md](docs/azure/README.md). Su despliegue adicional requiere revisar costos y autorización previa.
+
 Tienda de ferretería y panel administrativo desarrollados con Laravel 12, PHP 8.3+, React 19, Inertia y Vite. El proyecto incluye catálogo, carrito, pedidos, inventario central, cupones, banners y operación de tienda.
 
 ## Instalación local

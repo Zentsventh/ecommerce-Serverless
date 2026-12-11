@@ -1,0 +1,5 @@
+# Azure Functions
+
+`functions/function_app.py` define `ProcessProductImage` con Blob trigger `source=EventGrid`. Lee solo originales de `private/image-originals/productos/{id}/`, valida bytes y dimensiones, respeta la proporción y escribe `thumbnail.webp` (150), `catalog.webp` (400) y `detail.webp` (1000) en `media/serverless/`. `overwrite=False` hace idempotente la entrega repetida; los errores distintos de Blob ya existente se reintentan. Event Grid filtra el prefijo privado, evitando ciclos con las salidas públicas.
+
+`infra/academic.bicep` instala Flex Consumption Python 3.11, identidad administrada, permisos de Blob/Queue/Table y Application Insights. `infra/event-grid.bicep` se aplica **después** de publicar el código porque necesita la clave interna del webhook de Blob. No imprimir ni guardar esa clave en el repositorio. Confirmar con `az functionapp list-flexconsumption-locations` que la región y la oferta de la suscripción permiten Flex antes de desplegar. El test local `python -m unittest discover -s functions/tests` valida tamaños, formato y rechazo de archivos inválidos; el flujo de Event Grid requiere prueba en Azure.

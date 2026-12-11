@@ -3,6 +3,8 @@
 .env
 .env.docker
 .azure/
+__pycache__/
+*.pyc
 .env.backup
 .env.production
 .phpactor.json
@@ -72,6 +74,8 @@ docs/
 !/README.md
 !/docs/
 !/docs/azure-deployment.md
+!/docs/azure/
+!/docs/azure/*.md
 !/docs/AUDITORIA_GENERAL_PANEL_2026-10-08.md
 !/docs/CORRECCIONES_PANEL_2026-10-08.md
 !/docs/DESPLIEGUE_GITHUB.md

@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: KIMORA Catalog API
+  version: 1.0.0
+  description: Read-only public catalog for the academic demonstration.
+servers:
+  - url: https://web-f2x63scvgkwrq.agreeableriver-89b4784c.eastus2.azurecontainerapps.io/api/v1
+security:
+  - subscriptionKey: []
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      summary: List active products
+      parameters:
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Paginated active products, content: { application/json: { schema: { type: object } } } }
+  /products/{id}:
+    get:
+      operationId: getProduct
+      summary: Get an active product
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200': { description: Product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        '404': { description: Product not found }
+  /categories:
+    get:
+      operationId: listCategories
+      summary: List categories
+      responses:
+        '200': { description: Categories, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Category' } } } } }
+  /categories/{id}:
+    get:
+      operationId: getCategory
+      summary: Get a category
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200': { description: Category, content: { application/json: { schema: { $ref: '#/components/schemas/Category' } } } }
+        '404': { description: Category not found }
+  /search:
+    get:
+      operationId: searchProducts
+      summary: Search active products by name
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 100 }
+      responses:
+        '200': { description: Matching products, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Product' } } } } }
+        '422': { description: Invalid query }
+  /health:
+    get:
+      operationId: getHealth
+      summary: API process health
+      responses:
+        '200': { description: Healthy, content: { application/json: { schema: { type: object } } } }
+components:
+  securitySchemes:
+    subscriptionKey:
+      type: apiKey
+      in: header
+      name: Ocp-Apim-Subscription-Key
+  parameters:
+    id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, minimum: 1 }
+  schemas:
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        slug: { type: string }
+        descripcion: { type: string, nullable: true }
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        descripcion: { type: string, nullable: true }
+        categoria_padre_id: { type: integer, nullable: true }
