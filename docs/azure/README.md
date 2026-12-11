@@ -4,7 +4,7 @@ Esta ampliación usa el repositorio `Zentsventh/ecommerce-Serverless`. La tienda
 
 ## Estado verificable
 
-La [ejecución de GitHub Actions 48538016380](https://github.com/Zentsventh/ecommerce-Serverless/actions/runs/48538016380) concluyó correctamente para la infraestructura base. El código de Functions, Event Grid y API Management de esta ampliación está preparado localmente; **no se ha desplegado ni verificado en Azure**. La suscripción existente debe comprobar plan, región, cuota y costo con Azure CLI antes de aprovisionar. El archivo [evidencias.md](evidencias.md) distingue resultados reales y pendientes.
+La [ejecución de GitHub Actions 48538016380](https://github.com/Zentsventh/ecommerce-Serverless/actions/runs/48538016380) concluyó correctamente para la infraestructura base. El código de Functions, Event Grid y API Management de esta ampliación está preparado localmente; **no se ha desplegado ni verificado en Azure**. La región y el runtime Flex, los contenedores Blob y el análisis `what-if` ya se comprobaron con Azure CLI; cuota específica y costo real de la oferta educativa aún requieren revisión. El archivo [evidencias.md](evidencias.md) distingue resultados reales y pendientes.
 
 ## Secuencia de despliegue
 

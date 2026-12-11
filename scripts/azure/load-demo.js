@@ -14,15 +14,15 @@ export const options = {
   vus,
   duration: __ENV.K6_DURATION || '2m',
   thresholds: {
-    http_req_failed: ['rate<0.05'],
-    http_req_duration: ['p(95)<5000'],
+    http_req_failed: [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '30s' }],
+    http_req_duration: [{ threshold: 'p(95)<5000', abortOnFail: true, delayAbortEval: '30s' }],
   },
 };
 
 export default function () {
-  const response = http.get(`${target.replace(/\/$/, '')}/api/v1/health`, {
-    headers: { Accept: 'application/json' }, timeout: '20s',
+  const response = http.get(`${target.replace(/\/$/, '')}/`, {
+    headers: { Accept: 'text/html' }, timeout: '20s',
   });
   check(response, { 'HTTP 200': (r) => r.status === 200 });
-  sleep(1);
+  sleep(0.2);
 }
