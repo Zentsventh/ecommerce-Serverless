@@ -22,7 +22,6 @@ module services './academic-services.bicep' = {
     location: location
     suffix: suffix
     storageName: storage.name
-    storageId: storage.id
     webUri: allowedOrigin
     logWorkspaceId: logs.id
     publisherEmail: publisherEmail

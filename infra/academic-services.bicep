@@ -3,15 +3,10 @@ targetScope = 'resourceGroup'
 param location string
 param suffix string
 param storageName string
-param storageId string
 param webUri string
 param logWorkspaceId string
 param publisherEmail string
 param allowedOrigin string
-
-resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {
-  name: storageName
-}
 
 resource functionIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'id-func-${suffix}'
