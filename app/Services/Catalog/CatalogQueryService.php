@@ -307,7 +307,10 @@ class CatalogQueryService
 
         // Facets come from the current category/search context, before applying
         // optional filters, so each choice remains discoverable.
-        $facetProducts = (clone $query)->withoutEagerLoads()->select('producto.id');
+        // Search relevance only affects the product list, not facet membership.
+        // Carrying ORDER BY into aggregation/subqueries wastes work and can
+        // violate ONLY_FULL_GROUP_BY when grouping the brand counts.
+        $facetProducts = (clone $query)->withoutEagerLoads()->reorder()->select('producto.id');
         $technicalRows = DB::table('producto_especificaciones')
             ->whereIn('producto_id', $facetProducts)
             ->whereIn('clave', array_values(array_unique(array_merge(...array_values(self::TECHNICAL_FILTER_KEYS)))))
@@ -330,7 +333,7 @@ class CatalogQueryService
             }
         }
 
-        $marcaCounts = (clone $query)->withoutEagerLoads()
+        $marcaCounts = (clone $query)->withoutEagerLoads()->reorder()
             ->whereNotNull('marca_id')
             ->select('marca_id', DB::raw('count(*) as count'))
             ->groupBy('marca_id')->toBase()

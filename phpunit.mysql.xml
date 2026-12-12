@@ -3,6 +3,7 @@
     <testsuites>
         <testsuite name="MySQL critical workflows">
             <directory>tests/MySQL</directory>
+            <file>tests/Feature/CatalogSearchAggregationTest.php</file>
             <file>tests/Feature/DatabaseHardeningTest.php</file>
             <file>tests/Feature/AdminExportScopeTest.php</file>
             <file>tests/Feature/PanelCorrectionsTest.php</file>
