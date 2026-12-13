@@ -1,0 +1,91 @@
+name: Isolated smoke test of migration image
+on:
+  push:
+    branches:
+      - migration/mexico-image-smoke-6af2cec
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  image-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      IMAGE: crf2x63scvgkwrq.azurecr.io/ecommerce-serverless/web-candidate@sha256:4587419c76e325a6de82d83cb7d9b30f0416310217dbca0eb90efb621a8b226e
+      EXPECTED_COMMIT: 6af2cec6411406dfa282fb6939870b4814ad0730
+    steps:
+      - name: Authenticate to Azure for registry access
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Pull immutable application and MySQL images
+        shell: bash
+        run: |
+          set -euo pipefail
+          az acr login --name crf2x63scvgkwrq --only-show-errors
+          docker pull "$IMAGE"
+          docker pull mysql:8.0.21
+          test "$(docker image inspect "$IMAGE" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" = "$EXPECTED_COMMIT"
+          docker image inspect mysql:8.0.21 --format '{{json .RepoDigests}}'
+      - name: Start a private disposable database
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker network create --internal kimora-smoke
+          docker run -d --name mysql-smoke --network kimora-smoke \
+            -e MYSQL_ROOT_PASSWORD=testing -e MYSQL_ROOT_HOST=% \
+            -e MYSQL_DATABASE=ferreteria_test mysql:8.0.21 >/dev/null
+          for attempt in {1..60}; do
+            if docker exec mysql-smoke mysqladmin --protocol=tcp -h 127.0.0.1 -uroot -ptesting ping >/dev/null 2>&1; then
+              docker exec mysql-smoke mysql --protocol=tcp -h 127.0.0.1 -uroot -ptesting -N -e 'SELECT VERSION(), @@sql_mode' 2>/dev/null
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Disposable MySQL did not become ready.' >&2
+          exit 1
+      - name: Initialize only the disposable schema and start image
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/kimora-smoke.env" <<'EOF'
+          APP_ENV=testing
+          APP_DEBUG=false
+          APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+          APP_URL=http://127.0.0.1:8080
+          DB_CONNECTION=mysql
+          DB_HOST=mysql-smoke
+          DB_PORT=3306
+          DB_DATABASE=ferreteria_test
+          DB_USERNAME=root
+          DB_PASSWORD=testing
+          SESSION_DRIVER=array
+          CACHE_STORE=array
+          QUEUE_CONNECTION=sync
+          MAIL_MAILER=array
+          BROADCAST_CONNECTION=log
+          AZURE_FILESYSTEM_ENABLED=false
+          CHATBOT_SEMANTIC_SEARCH=false
+          EOF
+          docker run --rm --network kimora-smoke --env-file "$RUNNER_TEMP/kimora-smoke.env" "$IMAGE" start-app migrate >/dev/null
+          docker run -d --name web-smoke --network kimora-smoke --env-file "$RUNNER_TEMP/kimora-smoke.env" "$IMAGE" >/dev/null
+      - name: Check health, home and catalog inside the isolated network
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..30}; do
+            if docker exec web-smoke php -r 'exit(@file_get_contents("http://127.0.0.1:8080/up") === false ? 1 : 0);'; then
+              break
+            fi
+            if [[ "$attempt" == 30 ]]; then echo 'Health endpoint unavailable.' >&2; exit 1; fi
+            sleep 2
+          done
+          for route in / /catalogo; do
+            docker exec web-smoke php -r '$u="http://127.0.0.1:8080".$argv[1]; exit(@file_get_contents($u) === false ? 1 : 0);' "$route"
+            printf 'HTTP success: %s\n' "$route"
+          done
