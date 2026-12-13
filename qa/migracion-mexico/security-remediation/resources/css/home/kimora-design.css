@@ -1,0 +1,609 @@
+/* Tienda Kimora: superficies cálidas, azul de marca y acentos de oferta. */
+.storefront :is(.efe-home, .efe-catalogo-page, .efe-producto-page) { background: #f7f7f4; color: #13283d; }
+.storefront .efe-header-gradient { background: #004797; border-bottom-color: rgba(255,255,255,.12); box-shadow: none; }
+.storefront .efe-header-cat-btn { border-color: rgba(255,255,255,.32); border-radius: 8px; background: rgba(255,255,255,.08); }
+.storefront .efe-header-search { border: 0; border-radius: 9px; box-shadow: none; }
+
+/* La promoción usa datos del catálogo y una composición de dos superficies. */
+.storefront .kimora-preview-hero { padding: 22px 24px 0; background: #f7f7f4; }
+.storefront .kimora-preview-hero .efe-hero-carousel { max-width: 1310px; margin: auto; border-radius: 16px; background: #edf0ec; }
+.storefront .kimora-preview-hero .efe-hero-slide { height: clamp(320px, 27vw, 390px); }
+.storefront .efe-hero-slide > .efe-hero-live { position: relative; padding: 32px clamp(55px, 6vw, 88px); gap: 24px; background: linear-gradient(110deg, #ecefe9 0 60%, #004797 60% 100%); color: #122a43; }
+.storefront .efe-hero-live-copy { max-width: 55%; }
+.storefront .efe-hero-live-kicker { padding: 0; background: transparent; color: #004797; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
+.storefront .efe-hero-live-kicker span { color: #F59E0B; padding: 0 4px; }
+.storefront .efe-hero-live h2 { margin: 14px 0 12px; color: #0e2d4c; font-size: clamp(35px, 4vw, 56px); font-weight: 800; letter-spacing: -.055em; line-height: .99; }
+.storefront .efe-hero-live-product { margin: 0 0 5px; color: #31495d; font-size: clamp(14px, 1.3vw, 17px); font-weight: 650; line-height: 1.3; }
+.storefront .efe-hero-live-price { gap: 10px; }
+.storefront .efe-hero-live-price strong { color: #004797; font-size: clamp(22px, 2.3vw, 30px); line-height: 1.2; }
+.storefront .efe-hero-live-price del { color: #667787; font-size: 13px; }
+.storefront .efe-hero-live-discount { padding: 4px 7px; border-radius: 4px; background: #F59E0B; color: #102a43; font-size: 11px; font-weight: 800; }
+.storefront .efe-hero-live-action { margin-top: 14px; padding: 10px 16px; border-radius: 7px; background: #004797; color: #fff; }
+.storefront .efe-hero-live-image { flex: 0 0 min(31%, 295px); width: min(31%, 295px); height: min(78%, 285px); padding: 8px; border-radius: 12px; background: #fff; box-shadow: 0 16px 45px rgba(0, 28, 59, .17); }
+.storefront .efe-hero-arrow { background: #fff; border-color: #d8dfe4; color: #004797; backdrop-filter: none; }
+.storefront .efe-hero-arrow:hover { background: #004797; border-color: #004797; color: #fff; }
+.storefront .efe-hero-controls-bar { bottom: 11px; background: #004797; }
+
+/* Categorías y vitrinas: menos cajas anidadas y más espacio para el producto. */
+.storefront .kimura-home-section { margin-bottom: 38px; }
+.storefront .store-discovery-section { margin-top: 32px; }
+.storefront .store-discovery { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.storefront :is(.store-discovery-header h2, .kimura-sec-title, .kbs-title) { color: #102c48; font-size: clamp(22px, 2.2vw, 30px); font-weight: 800; letter-spacing: -.045em; }
+.storefront .store-discovery-all, .storefront .store-discovery-products-head > a { color: #004797; font-size: 13px; }
+.storefront .store-category-track { grid-auto-columns: minmax(155px, 1fr); gap: 10px; padding-inline: 2px; }
+.storefront .store-category-option { min-height: 158px; padding: 16px 14px 8px; border: 1px solid #e2e7e5; border-radius: 10px; background: #fff; box-shadow: none; }
+.storefront .store-category-option:hover { border-color: #004797; box-shadow: 0 4px 16px rgba(13, 49, 75, .07); }
+.storefront .store-category-option.is-active { border-color: #004797; box-shadow: inset 0 3px 0 #F59E0B; background: #fff; }
+.storefront .store-category-name { color: #102e4a; font-size: 12px; }
+.storefront .store-category-image { height: 110px; }
+.storefront .store-discovery-products { margin-top: 20px; padding-top: 22px; border-color: #dfe5e4; }
+.storefront .store-discovery-products-head h3 { font-size: 20px; font-weight: 750; }
+.storefront .store-discovery-subcategories a { border-radius: 99px; background: #fff; color: #35536f; }
+.storefront .kimura-value-bar { margin: 2px 0 34px; background: #e9efed; border: 0; }
+.storefront .kimura-value-grid { padding-block: 16px; }
+.storefront .kimura-value-item strong { color: #153651; }
+.storefront .kimura-deals-box { padding: 0; background: transparent; border: 0; border-radius: 0; }
+.storefront .kimura-offers-box .kimura-sec-title::before { content: ''; display: inline-block; width: 5px; height: .85em; margin-right: 10px; border-radius: 2px; background: #F59E0B; vertical-align: -.02em; }
+.storefront .kimura-bestsellers-box, .storefront .kimura-available-box { background: transparent; border: 0; }
+.storefront .kimura-sec-head { align-items: center; margin-bottom: 18px; }
+.storefront .kimura-sec-link { border: 0; background: transparent; color: #004797; }
+.storefront .kimura-sec-link:hover { background: #e5edf4; color: #004797; }
+
+/* La misma tarjeta funciona en portada, catálogo y recomendaciones. */
+.storefront .efe-product-card { border: 1px solid #e5e9e7; border-radius: 10px; box-shadow: none; }
+.storefront .efe-product-card:hover, .storefront .efe-product-card:focus-within { border-color: #004797; box-shadow: 0 8px 24px rgba(18, 49, 71, .08); }
+.storefront .efe-product-img-wrap { aspect-ratio: 1 / .85; padding: 16px; background: #f3f5f2; }
+.storefront .efe-product-img-wrap img { mix-blend-mode: multiply; }
+.storefront .efe-product-info { border-top: 0; padding-top: 15px; }
+.storefront .efe-brand-name { color: #54718a; }
+.storefront .efe-product-name { color: #162c40; }
+.storefront .efe-price-current { color: #004797; }
+.storefront .efe-btn-cart { border-radius: 7px; }
+.storefront .efe-badge-discount { border-radius: 5px; }
+.storefront .kbs-section { text-align: left; }
+.storefront .kbs-circle {
+    border-radius: 50%;
+    border-color: #dce6f2;
+    box-shadow: 0 5px 16px rgba(0, 71, 151, .08);
+}
+
+/* Páginas interiores con la misma jerarquía visual. */
+.storefront .catalogo-breadcrumb { background: transparent; border-color: #e4e8e5; }
+.storefront .catalogo-heading h1 { color: #102c48; letter-spacing: -.04em; }
+.storefront .catalogo-top-bar { border-color: #dce4e1; }
+.storefront .kimura-pdp-hero { border-color: #e3e9e6; border-radius: 14px; box-shadow: none; }
+.storefront .kimura-main-viewport { background: #f3f5f2; border: 0; border-radius: 10px; }
+.storefront .kimura-main-viewport img { mix-blend-mode: multiply; }
+.storefront .kimura-price-panel { background: #f1f5f3; border-radius: 9px; }
+.storefront .kimura-pdp-title { color: #102c48; letter-spacing: -.04em; }
+.storefront .kimora-track-hero { background: #f7f7f4; border: 0; }
+.storefront .efe-footer { margin-top: 34px; background: #004797; }
+
+@media (max-width: 767px) {
+    .storefront .kimora-preview-hero { padding: 0; }
+    .storefront .kimura-mobile-hero-wrap { padding-top: 14px; }
+    .storefront .kimura-mobile-hero { grid-template-columns: minmax(0, 1fr) 120px; min-height: 170px; gap: 12px; padding: 18px; border-radius: 12px; background: #edf0e9; color: #102c48; box-shadow: none; }
+    .storefront .kimura-mobile-hero-kicker { background: #dce7ec; color: #004797; }
+    .storefront .kimura-mobile-hero-kicker.is-offer { background: #F59E0B; color: #102a43; }
+    .storefront .kimura-mobile-hero h2 { color: #102c48; font-size: 17px; }
+    .storefront .kimura-mobile-hero-price { color: #004797; }
+    .storefront .kimura-mobile-hero-old { color: #6a7c89; }
+    .storefront .kimura-mobile-hero-sub { color: #425e70; }
+    .storefront .kimura-mobile-hero-btn { background: #004797; color: #fff; }
+    .storefront .kimura-mobile-hero-secondary { color: #004797; }
+    .storefront .kimura-mobile-hero-stage { background: #fff; border-radius: 9px; }
+    .storefront .store-discovery-section { margin-top: 26px; }
+    .storefront .store-category-track { grid-auto-columns: 138px; }
+    .storefront .store-category-option { min-height: 145px; }
+    .storefront .store-category-image { height: 90px; }
+    .storefront .kimura-home-section { margin-bottom: 30px; }
+    .storefront .kimura-value-bar { margin-bottom: 28px; }
+    .storefront .kimura-pdp-hero { border-radius: 12px; }
+}
+@media (max-width: 360px) { .storefront .kimura-mobile-hero { grid-template-columns: minmax(0, 1fr) 95px; } }
+
+/* ==========================================================================
+   KIMORA STORE — Dirección visual profesional
+   Jerarquía editorial, superficies limpias y señales comerciales verificables.
+   ========================================================================== */
+.storefront .efe-home {
+    --store-navy: #004797;
+    --store-blue: #004797;
+    --store-blue-dark: #004797;
+    --store-orange: #F59E0B;
+    --store-cream: #f5f6f3;
+    background: #f5f6f3;
+    color: #17324a;
+}
+.storefront .efe-header-gradient {
+    background: #004797;
+    border-bottom: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 10px 28px rgba(23, 50, 74, .10);
+}
+.storefront .efe-header-main { min-height: 72px; padding-block: 12px; }
+.storefront .efe-header-logo { height: 39px !important; }
+.storefront .efe-header-cat-btn { height: 44px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.07); }
+.storefront .efe-header-search { height: 44px; border: 0; border-radius: 8px; overflow: visible; }
+.storefront .efe-header-search-input { border-radius: 8px 0 0 8px; }
+.storefront .efe-header-search-btn { width: 46px; height: 44px; border-radius: 0 8px 8px 0; background: #F59E0B; color: #14324a; }
+.storefront .efe-header-search-btn:hover { background: #F59E0B; }
+
+.storefront .kimora-preview-hero { padding: 22px 24px 0; background: #f5f6f3; }
+.storefront .kimora-preview-hero .efe-hero-carousel { max-width: 1310px; height: clamp(330px, 27vw, 410px); margin: 0 auto; border-radius: 16px; background: #004797; box-shadow: 0 16px 42px rgba(16, 45, 72, .10); }
+.storefront .kimora-preview-hero .efe-hero-track { height: 100%; }
+.storefront .kimora-preview-hero .efe-hero-slide { height: 100%; aspect-ratio: auto; }
+.storefront .efe-hero-slide > .efe-hero-live {
+    height: 100%;
+    padding: 44px clamp(58px, 7vw, 96px);
+    gap: clamp(30px, 5vw, 82px);
+    background:
+        radial-gradient(circle at 78% 45%, rgba(255,255,255,.08) 0 7%, transparent 7.5%),
+        linear-gradient(112deg, #f1f3ef 0 58%, #004797 58% 100%);
+}
+.storefront .efe-hero-live-copy { max-width: 54%; }
+.storefront .efe-hero-live-kicker { background: transparent; color: #557087; font-size: 10.5px; letter-spacing: .16em; }
+.storefront .efe-hero-live-kicker span { color: #F59E0B; }
+.storefront .efe-hero-live h2 { max-width: 520px; margin: 12px 0 10px; color: #004797; font-size: clamp(40px, 4.4vw, 62px); line-height: .98; letter-spacing: -.055em; }
+.storefront .efe-hero-live-product { max-width: 430px; color: #435e72; font-size: 16px; }
+.storefront .efe-hero-live-price strong { color: #004797; font-size: 29px; }
+.storefront .efe-hero-live-price del { color: #7d8c99; }
+.storefront .efe-hero-live-discount { background: #F59E0B; color: #15334c; }
+.storefront .efe-hero-live-action { margin-top: 16px; height: 44px; display: inline-flex; align-items: center; border-radius: 8px; background: #004797; color: #fff; font-size: 13px; box-shadow: 0 8px 20px rgba(18,54,84,.14); }
+.storefront .efe-hero-live-image { width: min(34%, 330px); height: min(82%, 310px); flex-basis: min(34%, 330px); border: 1px solid rgba(255,255,255,.7); border-radius: 14px; background: rgba(255,255,255,.97); box-shadow: 0 22px 55px rgba(7,31,54,.24); }
+.storefront .efe-hero-arrow { width: 38px; height: 38px; border-radius: 8px; background: rgba(255,255,255,.94); border: 1px solid #dfe5e8; color: #004797; backdrop-filter: none; }
+.storefront .efe-hero-arrow--prev { left: 12px; }
+.storefront .efe-hero-arrow--next { right: 12px; }
+.storefront .efe-hero-controls-bar { background: rgba(18,54,84,.92); }
+
+.storefront .kimura-value-bar { margin: 0 0 34px; background: #fff; border-top: 1px solid #edf0ed; border-bottom: 1px solid #e4e8e5; }
+.storefront .kimura-value-grid { max-width: 1310px; min-height: 68px; grid-template-columns: repeat(3, minmax(0,1fr)); align-items: center; }
+.storefront .kimura-value-item { justify-content: center; min-height: 42px; border-right: 1px solid #e8ece9; }
+.storefront .kimura-value-item:last-child { border-right: 0; }
+.storefront .kimura-value-item svg { width: 20px; height: 20px; color: #004797; }
+.storefront .kimura-value-item strong { font-size: 12.5px; }
+.storefront .kimura-value-item span { font-size: 11px; }
+
+.storefront .kimura-home-shell { max-width: 1310px; }
+.storefront .kimura-home-section { margin-bottom: 42px; }
+.storefront .store-discovery-section { margin-top: 30px; }
+.storefront .store-discovery { background: transparent; }
+.storefront .store-discovery-header { align-items: flex-end; margin-bottom: 14px; }
+.storefront :is(.store-discovery-header h2, .kimura-sec-title) { color: #17324a; font-size: 27px; letter-spacing: -.035em; }
+.storefront .store-discovery-all, .storefront .kimura-sec-link { color: #004797; font-weight: 700; }
+.storefront .store-category-track { grid-auto-columns: minmax(168px, 1fr); gap: 12px; }
+.storefront .store-category-option { min-height: 174px; border: 1px solid #e1e6e3; border-radius: 12px; background: #fff; box-shadow: 0 5px 18px rgba(20,52,76,.025); }
+.storefront .store-category-option.is-active { border-color: #004797; background: #f9fbfa; box-shadow: inset 0 3px 0 #F59E0B, 0 8px 22px rgba(20,52,76,.07); }
+.storefront .store-category-option:hover { border-color: #b5c4c8; transform: translateY(-2px); }
+.storefront .store-category-name { color: #17324a; font-size: 12.5px; }
+.storefront .store-category-image { height: 112px; }
+.storefront .store-discovery-products { margin-top: 22px; padding-top: 20px; border-color: #dde4e1; }
+.storefront .store-discovery-products-head h3 { color: #17324a; }
+.storefront .store-discovery-subcategories a { background: #fff; border: 1px solid #e4e8e5; }
+
+.storefront .kimura-sec-head { margin-bottom: 16px; }
+.storefront .kimura-sec-eyebrow { color: #7d8b95; font-size: 9px; letter-spacing: .16em; }
+.storefront .kimura-offers-box .kimura-sec-title::before { width: 4px; height: 20px; border-radius: 2px; background: #F59E0B; }
+.storefront .kimura-sec-link { height: 38px; border: 1px solid #dfe5e2; border-radius: 7px; background: #fff; }
+.storefront .efe-product-card { border: 1px solid #e1e6e3; border-radius: 11px; background: #fff; box-shadow: 0 5px 18px rgba(20,52,76,.025); }
+.storefront .efe-product-card:hover { border-color: #c8d3d0; box-shadow: 0 12px 28px rgba(20,52,76,.09); transform: translateY(-3px); }
+.storefront .efe-product-img-wrap { aspect-ratio: 1 / .82; background: #f8f9f7; }
+.storefront .efe-product-img-wrap img { mix-blend-mode: multiply; }
+.storefront .efe-brand-name { color: #7a8a96; }
+.storefront .efe-product-name { color: #17324a; }
+.storefront .efe-price-current { color: #004797; }
+.storefront .efe-btn-cart:not(.is-secondary):not(.is-disabled):not(:disabled) { border-radius: 7px; background: #004797; color: #ffffff; }
+.storefront .efe-badge-discount { border-radius: 5px; background: #F59E0B; color: #17324a; }
+
+@media (max-width: 767px) {
+    .storefront .efe-header-main { min-height: 112px; padding: 8px 12px 10px; background: #004797; }
+    .storefront .efe-header-logo { height: 32px !important; }
+    .storefront .efe-header-cart { color: #fff; }
+    .storefront .efe-header-search-wrap { height: 44px; }
+    .storefront .efe-header-search { height: 44px; border-radius: 9px; }
+    .storefront .efe-header-search-input { border-radius: 9px 0 0 9px; font-size: 14px !important; }
+    .storefront .efe-header-search-btn { width: 44px; border-radius: 0 9px 9px 0; }
+    .storefront .efe-header-hamburger { width: 44px; height: 44px; }
+    .storefront .efe-nav-location-btn { display: none; }
+
+    .storefront .kimora-preview-hero { padding: 12px 12px 0; }
+    .storefront .kimura-preview-hero .efe-hero-carousel { height: 278px; border-radius: 12px; }
+    .storefront .efe-hero-slide > .efe-hero-live { height: 278px; padding: 22px 34px 24px 28px; background: linear-gradient(125deg, #f1f3ef 0 64%, #004797 64% 100%); }
+    .storefront .efe-hero-live-copy { max-width: 64%; }
+    .storefront .efe-hero-live-kicker { font-size: 8.5px; }
+    .storefront .efe-hero-live h2 { margin: 9px 0 7px; font-size: 27px; max-width: 190px; }
+    .storefront .efe-hero-live-product { font-size: 11.5px; line-height: 1.25; max-width: 180px; }
+    .storefront .efe-hero-live-price strong { font-size: 19px; }
+    .storefront .efe-hero-live-price del { font-size: 10.5px; }
+    .storefront .efe-hero-live-discount { font-size: 9px; }
+    .storefront .efe-hero-live-action { height: 38px; margin-top: 10px; padding: 0 12px; font-size: 11.5px; }
+    .storefront .efe-hero-live-image { width: 100px; height: 132px; flex-basis: 100px; border-radius: 10px; }
+    .storefront .efe-hero-arrow { display: none; }
+
+    .storefront .kimura-mobile-hero-wrap { padding: 12px 12px 0; }
+    .storefront .kimura-mobile-hero { min-height: 180px; grid-template-columns: minmax(0,1fr) 112px; border: 1px solid #dde4df; border-radius: 12px; background: #f1f3ef; box-shadow: none; }
+    .storefront .kimura-mobile-hero h2 { color: #17324a; font-size: 17px; }
+    .storefront .kimura-mobile-hero-price { color: #004797; }
+    .storefront .kimura-mobile-hero-old { color: #7a898f; }
+    .storefront .kimura-mobile-hero-sub { color: #526a7c; }
+    .storefront .kimura-mobile-hero-kicker { background: #e4ebef; color: #004797; }
+    .storefront .kimura-mobile-hero-kicker.is-offer { background: #F59E0B; color: #17324a; }
+    .storefront .kimura-mobile-hero-btn { background: #004797; color: #fff; }
+    .storefront .kimura-mobile-hero-secondary { color: #004797; }
+
+    .storefront .kimura-value-bar { margin: 12px 0 24px; background: #fff; }
+    .storefront .kimura-value-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0; min-height: 66px; padding: 8px 4px; overflow: hidden; }
+    .storefront .kimura-value-item { align-items: flex-start; justify-content: flex-start; min-height: 50px; padding: 4px 8px; border-right: 1px solid #edf0ed; }
+    .storefront .kimura-value-item svg { width: 17px; height: 17px; }
+    .storefront .kimura-value-item strong { font-size: 9.5px; line-height: 1.25; }
+    .storefront .kimura-value-item span { display: none; }
+
+    .storefront .kimura-home-shell { padding-inline: 12px; }
+    .storefront .kimura-home-section { margin-bottom: 28px; }
+    .storefront .store-discovery-section { margin-top: 20px; }
+    .storefront :is(.store-discovery-header h2, .kimura-sec-title) { font-size: 21px; }
+    .storefront .store-category-track { grid-auto-columns: 138px; gap: 8px; }
+    .storefront .store-category-option { min-height: 145px; border-radius: 10px; }
+    .storefront .store-category-image { height: 88px; }
+    .storefront .store-category-name { font-size: 11px; }
+    .storefront .store-discovery-products { margin-top: 16px; }
+    .storefront .store-discovery-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+    .storefront .store-discovery-header h2 { max-width:230px; margin:0; line-height:1.05; }
+    .storefront .store-discovery-all { white-space:nowrap; font-size:11px; }
+    .storefront .store-discovery-subcategories { overflow-x: auto; flex-wrap: nowrap; }
+    .storefront .store-discovery-subcategories a { flex: 0 0 auto; }
+    .storefront .efe-product-card { border-radius: 9px; }
+    .storefront .efe-product-img-wrap { aspect-ratio: 1 / .9; }
+}
+
+/* Campañas completas a partir de los banners comerciales reales */
+.storefront .kimora-preview-hero {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 18px clamp(12px, 2vw, 28px) 0;
+    background: #F4F6F8;
+}
+.storefront .kimora-preview-hero .efe-hero-carousel {
+    max-width: 1310px;
+    height: clamp(300px, 28vw, 410px);
+    margin-inline: auto;
+    border-radius: 14px;
+    background: #004797;
+    box-shadow: 0 14px 36px rgba(15, 55, 96, .10);
+}
+.storefront .kimora-preview-hero .efe-hero-track,
+.storefront .kimora-preview-hero .efe-hero-slide {
+    height: 100%;
+}
+.storefront .kimora-preview-hero .efe-hero-slide {
+    aspect-ratio: auto;
+}
+.storefront .kimora-preview-hero .efe-hero-slide picture,
+.storefront .kimora-preview-hero .efe-hero-slide picture img {
+    width: 100%;
+    height: 100%;
+}
+.storefront .kimora-preview-hero .efe-hero-slide picture img {
+    display: block;
+    object-fit: cover;
+    object-position: center;
+}
+.storefront .kimora-preview-hero .efe-hero-arrow {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .94);
+    color: #004797;
+    border: 1px solid rgba(0,71,151,.10);
+    box-shadow: 0 8px 22px rgba(12,42,74,.14);
+}
+.storefront .kimora-preview-hero .efe-hero-arrow--prev { left: 14px; }
+.storefront .kimora-preview-hero .efe-hero-arrow--next { right: 14px; }
+.storefront .kimora-preview-hero .efe-hero-controls-bar {
+    bottom: 12px;
+    background: rgba(20, 38, 56, .72);
+}
+
+@media (max-width: 767px) {
+    .storefront .kimora-preview-hero {
+        padding: 10px 10px 0;
+    }
+    .storefront .kimora-preview-hero .efe-hero-carousel {
+        height: clamp(210px, 62vw, 290px);
+        border-radius: 10px;
+    }
+    .storefront .kimora-preview-hero .efe-hero-slide picture img {
+        object-position: center;
+    }
+    .storefront .kimora-preview-hero .efe-hero-arrow { display: none; }
+}
+/* ── Premium blue + industrial amber campaign banner ── */
+.storefront .efe-header-gradient { background: #004797; }
+.storefront .efe-header-search-btn { background: #F59E0B; color: #1a2b3c; }
+.storefront .efe-header-search-btn:hover { background: #F59E0B; }
+
+.storefront .kimora-preview-hero { padding: 24px 24px 0; background: #F4F6F8; }
+.storefront .kimora-preview-hero .efe-hero-carousel {
+    max-width: 1310px;
+    height: clamp(340px, 29vw, 430px);
+    margin: 0 auto;
+    border-radius: 16px;
+    background: #004797;
+    box-shadow: 0 18px 48px rgba(0, 71, 151, .12);
+}
+.storefront .kimora-preview-hero .efe-hero-track,
+.storefront .kimora-preview-hero .efe-hero-slide { height: 100%; }
+.storefront .kimora-preview-hero .efe-hero-slide { aspect-ratio: auto; }
+.storefront .efe-hero-slide > .efe-hero-live {
+    height: 100%;
+    align-items: center;
+    padding: 42px clamp(64px, 7.5vw, 106px);
+    gap: clamp(32px, 6vw, 92px);
+    background:
+        linear-gradient(90deg, rgba(0,71,151,.98) 0 54%, rgba(0,71,151,.14) 54%, rgba(0,71,151,.04) 55%),
+        linear-gradient(135deg, #eef2f5 0 54%, #dfe5ea 54% 100%);
+}
+.storefront .efe-hero-live-copy { max-width: 45%; color: #fff; }
+.storefront .efe-hero-live-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 28px;
+    padding: 0 10px 0 0;
+    background: transparent;
+    color: #fff;
+    border-radius: 0;
+    font-size: 10px;
+    letter-spacing: .16em;
+}
+.storefront .efe-hero-live-kicker b { font-weight: 800; }
+.storefront .efe-hero-live-kicker i { width: 28px; height: 3px; background: #F59E0B; border-radius: 3px; }
+.storefront .efe-hero-live h2 {
+    max-width: 520px;
+    margin: 14px 0 12px;
+    color: #fff;
+    font-size: clamp(40px, 4.2vw, 60px);
+    line-height: .98;
+    letter-spacing: -.055em;
+}
+.storefront .efe-hero-live h2 em { color: #F59E0B; font-style: normal; }
+.storefront .efe-hero-live-product { max-width: 430px; color: rgba(255,255,255,.82); font-size: 15px; }
+.storefront .efe-hero-live-price strong { color: #fff; font-size: 30px; }
+.storefront .efe-hero-live-price del { color: rgba(255,255,255,.58); }
+.storefront .efe-hero-live-discount { background: #F59E0B; color: #1b2d40; border-radius: 5px; }
+.storefront .efe-hero-live-action {
+    height: 46px;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 0 17px;
+    border-radius: 8px;
+    background: #F59E0B;
+    color: #16283a;
+    box-shadow: 0 10px 24px rgba(245,158,11,.20);
+}
+.storefront .efe-hero-live-action svg { transition: transform .18s ease; }
+.storefront .efe-hero-live-action:hover svg { transform: translateX(3px); }
+.storefront .efe-hero-live-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: 12px;
+    color: rgba(255,255,255,.72);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+.storefront .efe-hero-live-note i { width: 6px; height: 6px; border-radius: 50%; background: #F59E0B; box-shadow: 0 0 0 4px rgba(245,158,11,.12); }
+.storefront .efe-hero-live-image {
+    width: min(36%, 350px);
+    height: min(82%, 330px);
+    flex-basis: min(36%, 350px);
+    border: 1px solid rgba(255,255,255,.85);
+    border-radius: 14px;
+    background: rgba(255,255,255,.96);
+    box-shadow: 0 24px 60px rgba(19,44,70,.18);
+}
+.storefront .efe-hero-arrow { border-radius: 8px; background: #fff; border-color: #e1e6ea; color: #004797; }
+.storefront .efe-hero-arrow:hover { background: #004797; border-color: #004797; color: #fff; }
+.storefront .efe-hero-controls-bar { background: rgba(0,71,151,.92); }
+.storefront .hero-autoplay-toggle { color: #fff; }
+
+@media (max-width: 767px) {
+    .storefront .kimora-preview-hero { padding: 12px 12px 0; background: #F4F6F8; }
+    .storefront .kimora-preview-hero .efe-hero-carousel { height: 290px; border-radius: 12px; }
+    .storefront .efe-hero-slide > .efe-hero-live {
+        height: 290px;
+        padding: 22px 28px 24px;
+        gap: 14px;
+        background:
+            linear-gradient(90deg, rgba(0,71,151,.98) 0 64%, rgba(0,71,151,.12) 64%),
+            linear-gradient(135deg, #edf1f4 0 64%, #dfe5ea 64% 100%);
+    }
+    .storefront .efe-hero-live-copy { max-width: 61%; }
+    .storefront .efe-hero-live-kicker { height: 22px; gap: 7px; font-size: 7.5px; }
+    .storefront .efe-hero-live-kicker i { width: 16px; height: 2px; }
+    .storefront .efe-hero-live h2 { margin: 8px 0 7px; font-size: 27px; max-width: 190px; }
+    .storefront .efe-hero-live-product { font-size: 11px; line-height: 1.25; max-width: 175px; }
+    .storefront .efe-hero-live-price strong { font-size: 20px; }
+    .storefront .efe-hero-live-price del { font-size: 10px; }
+    .storefront .efe-hero-live-discount { font-size: 9px; }
+    .storefront .efe-hero-live-action { height: 38px; margin-top: 10px; padding: 0 12px; font-size: 11px; }
+    .storefront .efe-hero-live-note { display: none; }
+    .storefront .efe-hero-live-image { width: 112px; height: 145px; flex-basis: 112px; border-radius: 10px; }
+}
+
+/* Final KIMORA campaign system: only blue #004797, amber #F59E0B and white. */
+.storefront .efe-header-gradient { background: #004797; }
+.storefront .efe-header-search-btn { background: #F59E0B; color: #004797; }
+.storefront .efe-header-search-btn:hover { background: #F59E0B; filter: brightness(.96); }
+.storefront .efe-header-location {
+    min-width: 190px;
+    max-width: 230px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: #004797;
+    color: #fff;
+    text-align: left;
+}
+.storefront .efe-header-location:hover { background: rgba(255,255,255,.08); }
+.storefront .efe-header-location>span { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.05; }
+.storefront .efe-header-location small { font-size: 9px; color: rgba(255,255,255,.82); white-space: nowrap; }
+.storefront .efe-header-location strong { margin-top: 3px; font-size: 11px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.storefront .efe-header-location-chevron { flex: 0 0 auto; }
+
+.storefront .kimora-preview-hero {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+}
+.storefront .kimora-preview-hero .efe-hero-carousel {
+    width: 100%;
+    max-width: none;
+    height: clamp(320px, 31vw, 460px);
+    margin: 0;
+    border-radius: 0;
+    background: #004797;
+    box-shadow: none;
+}
+.storefront .kimora-preview-hero .efe-hero-track,
+.storefront .kimora-preview-hero .efe-hero-slide { height: 100%; }
+.storefront .kimora-preview-hero .efe-hero-slide { aspect-ratio: auto; }
+.storefront .kimora-preview-hero .efe-hero-slide picture,
+.storefront .kimora-preview-hero .efe-hero-slide picture img { width: 100%; height: 100%; }
+.storefront .kimora-preview-hero .efe-hero-slide picture img {
+    display: block;
+    object-fit: cover;
+    object-position: center;
+}
+.storefront .kimora-preview-hero .efe-hero-arrow {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid #fff;
+    color: #004797;
+    box-shadow: 0 8px 24px rgba(0,71,151,.18);
+}
+.storefront .kimora-preview-hero .efe-hero-arrow:hover { background: #F59E0B; border-color: #F59E0B; color: #004797; }
+.storefront .kimora-preview-hero .efe-hero-arrow--prev { left: 18px; }
+.storefront .kimora-preview-hero .efe-hero-arrow--next { right: 18px; }
+.storefront .kimora-preview-hero .efe-hero-controls-bar { bottom: 14px; background: #004797; }
+.storefront .kimora-preview-hero .efe-hero-dot { background: rgba(255,255,255,.62); }
+.storefront .kimora-preview-hero .efe-hero-dot.is-active { background: #F59E0B; }
+.storefront .kimora-preview-hero .hero-autoplay-toggle { background: #F59E0B; color: #004797; }
+
+@media (max-width: 1100px) {
+    .storefront .efe-header-location { min-width: 150px; max-width: 170px; }
+}
+@media (max-width: 767px) {
+    .storefront .efe-header-location {
+        order: 3;
+        width: 100%;
+        max-width: none;
+        height: 38px;
+        justify-content: flex-start;
+        background: rgba(255,255,255,.10);
+    }
+    .storefront .efe-header-location small { display: none; }
+    .storefront .efe-header-location strong { margin: 0; font-size: 10.5px; }
+    .storefront .kimora-preview-hero .efe-hero-carousel { height: clamp(220px, 64vw, 320px); }
+    .storefront .kimora-preview-hero .efe-hero-arrow { display: none; }
+}
+
+/* Los banners originales tienen proporción 2367 × 728: se muestran a ancho completo. */
+.storefront .kimora-preview-hero {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: #004797;
+}
+.storefront .kimora-preview-hero .efe-hero-carousel {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #004797;
+}
+.storefront .kimora-preview-hero .efe-hero-track {
+    height: min(30.76vw, 720px);
+}
+.storefront .kimora-preview-hero .efe-hero-slide {
+    height: 100%;
+    aspect-ratio: auto;
+}
+.storefront .kimora-preview-hero .efe-hero-slide picture,
+.storefront .kimora-preview-hero .efe-hero-slide picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.storefront .kimora-preview-hero .efe-hero-slide picture img {
+    object-fit: contain;
+    object-position: center;
+}
+.storefront .kimora-preview-hero .efe-hero-controls-bar {
+    position: relative;
+    inset: auto;
+    transform: none;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-height: 50px;
+    gap: 18px;
+    padding: 9px 24px;
+    border-radius: 0;
+    background: #004797;
+    backdrop-filter: none;
+}
+.storefront .efe-hero-count {
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .05em;
+}
+.storefront .efe-hero-count span { color: rgba(255, 255, 255, .65); }
+.storefront .kimora-preview-hero .efe-hero-dot { background: rgba(255, 255, 255, .58); }
+.storefront .kimora-preview-hero .efe-hero-dot.is-active { background: #F59E0B; }
+.storefront .kimora-preview-hero .hero-autoplay-toggle {
+    width: 25px;
+    height: 25px;
+    color: #004797;
+    background: #F59E0B;
+}
+.storefront .kimora-preview-hero .efe-hero-arrow {
+    top: calc((100% - 50px) / 2);
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    background: rgba(255, 255, 255, .95);
+    color: #004797;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .16);
+}
+.storefront .kimora-preview-hero .efe-hero-arrow--prev { left: 22px; }
+.storefront .kimora-preview-hero .efe-hero-arrow--next { right: 22px; }
+.storefront .kimora-preview-hero .efe-hero-arrow:hover {
+    background: #F59E0B;
+    border-color: #F59E0B;
+    color: #004797;
+}
+
+@media (max-width: 1023px) {
+    .storefront .kimora-preview-hero .efe-hero-track { height: clamp(300px, 36vw, 380px); }
+    .storefront .kimora-preview-hero .efe-hero-slide picture img { object-fit: cover; }
+}
+@media (max-width: 767px) {
+    .storefront .kimora-preview-hero { padding: 0; }
+    .storefront .kimora-preview-hero .efe-hero-track { height: clamp(230px, 62vw, 330px); }
+    .storefront .kimora-preview-hero .efe-hero-controls-bar { min-height: 44px; gap: 12px; padding: 7px 14px; }
+    .storefront .kimora-preview-hero .efe-hero-arrow { display: none; }
+}

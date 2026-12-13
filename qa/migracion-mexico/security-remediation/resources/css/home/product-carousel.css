@@ -1,0 +1,109 @@
+/* Carrusel de productos — Flechas laterales flotantes estilo retail corporativo */
+
+.efe-section-carousel {
+    position: relative;
+}
+
+.efe-carousel-track {
+    display: flex;
+    gap: 16px;
+    padding: 6px 2px 10px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.efe-carousel-track::-webkit-scrollbar {
+    display: none;
+}
+
+.store-carousel-item {
+    flex: 0 0 calc((100% - 64px) / 5);
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.kimura-carousel-side-btn {
+    position: absolute;
+    top: 46%;
+    transform: translateY(-50%);
+    z-index: 6;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid #dbe4ef;
+    background: #ffffff;
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.kimura-carousel-side-btn.is-prev {
+    left: -14px;
+}
+
+.kimura-carousel-side-btn.is-next {
+    right: -14px;
+}
+
+.kimura-carousel-side-btn:hover:not(:disabled) {
+    background: #004797;
+    border-color: #004797;
+    color: #ffffff;
+}
+
+.kimura-carousel-side-btn:focus-visible {
+    outline: 2px solid #004797;
+    outline-offset: 2px;
+}
+
+.kimura-carousel-side-btn:disabled {
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (max-width: 1100px) {
+    .store-carousel-item {
+        flex-basis: calc((100% - 48px) / 4);
+    }
+
+    .kimura-carousel-side-btn.is-prev {
+        left: -8px;
+    }
+
+    .kimura-carousel-side-btn.is-next {
+        right: -8px;
+    }
+}
+
+@media (max-width: 850px) {
+    .store-carousel-item {
+        flex-basis: calc((100% - 32px) / 3);
+    }
+}
+
+@media (max-width: 639px) {
+    .efe-carousel-track {
+        gap: 12px;
+    }
+
+    .store-carousel-item {
+        flex-basis: calc((100% - 12px) / 2);
+    }
+
+    .kimura-carousel-side-btn {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .efe-carousel-track {
+        scroll-behavior: auto;
+    }
+}

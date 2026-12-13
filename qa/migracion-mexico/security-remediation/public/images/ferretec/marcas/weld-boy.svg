@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100" role="img" aria-label="Weld Boy">
+  <title>Weld Boy</title>
+  <path d="M16 73h208" stroke="#f3bd24" stroke-width="5" stroke-linecap="round"/>
+  <text x="120" y="62" text-anchor="middle" fill="#1d1d1d" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="900" font-style="italic" letter-spacing="-3">WELD</text>
+  <text x="184" y="88" text-anchor="middle" fill="#b58608" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="900" letter-spacing="2">BOY</text>
+</svg>

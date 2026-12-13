@@ -1,6 +1,6 @@
 {
-  "captured": "2026-12-09",
-  "note": "Capturas directas del navegador en la aplicación local. Las pantallas administrativas ocultan identidades y datos personales. No se crean compras ni se ejecutan pagos.",
+  "captured": "2026-12-10",
+  "note": "Capturas directas del navegador en la aplicación local. Las pantallas administrativas ocultan identidades y datos personales. Las capturas del checkout se tomaron en escritorio a 1440x900 con datos ficticios; la imagen de pago se recortó a la sección útil. La solicitud de pago se interceptó antes del servidor. No se crearon pedidos ni se ejecutaron pagos.",
   "screens": [
     {
       "id": "cuenta-cliente",
@@ -217,21 +217,21 @@
       "component": "Cart",
       "route": "/carrito",
       "source": "live",
-      "captured": "2026-12-09"
+      "captured": "2026-12-10"
     },
     {
       "id": "checkout-entrega-real",
       "component": "Checkout",
       "route": "/checkout",
       "source": "live",
-      "captured": "2026-12-09"
+      "captured": "2026-12-10"
     },
     {
       "id": "checkout-pago-real",
       "component": "Checkout",
       "route": "/checkout",
       "source": "live",
-      "captured": "2026-12-09"
+      "captured": "2026-12-10"
     }
   ]
 }

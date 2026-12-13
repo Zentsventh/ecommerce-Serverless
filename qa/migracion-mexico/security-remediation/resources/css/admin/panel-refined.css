@@ -1,0 +1,550 @@
+/* Shared light workspace with #004797 corporate Layout chrome and white typography */
+.panel-shell {
+  --mac-canvas: #f5f7fb;
+  --mac-canvas-subtle: #eef2f7;
+  --mac-surface: #ffffff;
+  --mac-surface-solid: #ffffff;
+  --mac-surface-elevated: #ffffff;
+  --mac-topbar-bg: rgba(255, 255, 255, 0.94);
+  --mac-input-bg: #f5f7fa;
+  --mac-border: #e2e8f0;
+  --mac-border-strong: #cbd5e1;
+  --mac-divider: #edf1f6;
+  --mac-shadow-sm: 0 2px 10px rgba(30, 54, 86, 0.045);
+  --mac-specular: none;
+  --mac-sidebar-bg: #004797;
+  --mac-sidebar-border: rgba(255, 255, 255, 0.12);
+  --mac-sidebar-divider: rgba(255, 255, 255, 0.12);
+  --mac-sidebar-section: rgba(255, 255, 255, 0.66);
+  --mac-sidebar-text: rgba(255, 255, 255, 0.90);
+  --mac-sidebar-hover: rgba(255, 255, 255, 0.11);
+  --mac-sidebar-active: rgba(255, 255, 255, 0.18);
+  --mac-sidebar-card: rgba(0, 24, 56, 0.24);
+  --admin-sidebar-width: 236px;
+  --admin-topbar-height: 60px;
+}
+
+.panel-shell.is-collapsed {
+  --admin-sidebar-width: 70px;
+}
+
+/* ==========================================================================
+   SIDEBAR (#004797 + White Text & Icons)
+   ========================================================================== */
+.panel-shell .panel-sidebar {
+  background: #004797;
+  color: #ffffff;
+  box-shadow: 4px 0 20px -8px rgba(0, 34, 78, 0.22);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.panel-shell .panel-brand {
+  height: 60px;
+  min-height: 60px;
+  padding: 0 20px;
+  background: #004797;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.panel-shell .panel-brand-logo--full {
+  max-width: 148px;
+  height: 36px;
+  filter: none;
+}
+
+.panel-shell .panel-brand-monogram {
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.panel-shell .panel-navigation {
+  padding: 18px 12px 14px;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.panel-shell .panel-nav-group {
+  padding-bottom: 18px;
+}
+
+.panel-shell .panel-nav-section-label {
+  padding: 0 11px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.panel-shell .panel-nav-link {
+  height: 38px;
+  min-height: 38px;
+  gap: 11px;
+  color: rgba(255, 255, 255, 0.90);
+  font-size: 13px;
+  font-weight: 520;
+}
+
+.panel-shell .panel-nav-link svg {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.panel-shell .panel-nav-link:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+
+.panel-shell .panel-nav-link:hover svg {
+  color: #ffffff;
+}
+
+.panel-shell .panel-nav-link.active {
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.panel-shell .panel-nav-link.active svg {
+  color: #ffffff;
+}
+
+.panel-shell .panel-nav-link.active::before {
+  background: #ffffff;
+}
+
+.panel-shell.is-collapsed .panel-nav-group {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.panel-shell .panel-sidebar-footer {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.panel-shell .panel-profile {
+  background: rgba(0, 24, 56, 0.24);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.panel-shell .panel-sidebar .panel-avatar {
+  color: #004797;
+  background: #ffffff;
+  border-color: #ffffff;
+  font-weight: 700;
+}
+
+.panel-shell .panel-profile-text strong {
+  color: #ffffff;
+}
+
+.panel-shell .panel-profile-text small {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.panel-shell .panel-sidebar .panel-icon-button {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.panel-shell .panel-sidebar .panel-icon-button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   TOPBAR (Crisp Light Chrome matching workspace canvas)
+   ========================================================================== */
+.panel-shell .panel-topbar {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border-bottom: 1px solid #e4eaf2;
+}
+
+.panel-shell .panel-topbar-left > .panel-icon-button,
+.panel-shell .panel-notification-anchor > .panel-icon-button {
+  color: #475569;
+}
+
+.panel-shell .panel-topbar-left > .panel-icon-button:hover,
+.panel-shell .panel-notification-anchor > .panel-icon-button:hover {
+  background: #f1f5f9;
+  color: #004797;
+}
+
+.panel-shell .panel-breadcrumb {
+  color: #64748b;
+}
+
+.panel-shell .panel-breadcrumb svg {
+  color: #94a3b8;
+}
+
+.panel-shell .panel-breadcrumb strong {
+  color: #0f172a;
+  font-weight: 650;
+}
+
+.panel-shell .panel-search-trigger {
+  height: 34px;
+  background: #f5f7fa;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+}
+
+.panel-shell .panel-search-trigger svg {
+  color: #64748b;
+}
+
+.panel-shell .panel-search-trigger:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+
+.panel-shell .panel-search-trigger kbd {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+.panel-shell .mac-topbar-store-link {
+  height: 34px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.panel-shell .mac-topbar-store-link:hover {
+  background: #eff6ff;
+  border-color: rgba(0, 71, 151, 0.32);
+  color: #004797;
+}
+
+.panel-shell .panel-notification-dot {
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+/* Keep Notification Popover crisp light inside topbar */
+.panel-shell .panel-notifications {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.panel-shell .panel-notifications .panel-icon-button {
+  color: #475569;
+}
+
+.panel-shell .panel-notifications .panel-icon-button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* ==========================================================================
+   WORKSPACE CONTENT & CARDS (Light Mode)
+   ========================================================================== */
+.panel-shell .panel-content {
+  padding: 28px 30px 48px;
+}
+
+.panel-shell .mac-products,
+.panel-shell .mac-analytics {
+  gap: 18px;
+}
+
+.panel-shell .mac-page-title,
+.panel-shell .mac-page-title-block h1 {
+  color: #15233c;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.panel-shell .mac-page-subtitle,
+.panel-shell .mac-page-title-block p {
+  color: #64748b;
+}
+
+.panel-shell .mac-btn {
+  height: 37px;
+  padding: 0 14px;
+  border-radius: 9px;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.panel-shell .mac-btn--primary {
+  box-shadow: 0 3px 8px rgba(0, 71, 151, 0.14);
+}
+
+.panel-shell .mac-kpi-card,
+.panel-shell .mac-card,
+.panel-shell .mac-table-surface,
+.panel-shell .mac-filterbar {
+  border-color: #e3eaf2;
+  box-shadow: 0 2px 10px rgba(30, 54, 86, 0.04);
+}
+
+.panel-shell .mac-kpi-card {
+  padding: 17px 18px;
+  gap: 10px;
+  border-radius: 13px;
+}
+
+.panel-shell .mac-kpi-label {
+  color: #64748b;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.panel-shell .mac-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #edf4fd;
+}
+
+.panel-shell .mac-kpi-value {
+  font-size: 24px;
+}
+
+.panel-shell .mac-card {
+  border-radius: 13px;
+  padding: 20px;
+}
+
+.panel-shell .mac-card-title {
+  font-weight: 650;
+}
+
+.panel-shell .mac-filterbar {
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.panel-shell .mac-search-input,
+.panel-shell .mac-select {
+  height: 37px;
+}
+
+.panel-shell .mac-table-surface {
+  border-radius: 12px;
+}
+
+.panel-shell .mac-table thead {
+  background: #f8fafc;
+}
+
+.panel-details-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 13px 16px;
+  border: 1px solid #e3eaf2;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #244567;
+  font: 600 13px var(--mac-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-details-toggle:hover {
+  background: #f9fbfe;
+  border-color: #b9cde4;
+}
+
+.panel-details-toggle:focus-visible {
+  outline: 3px solid #91bdf1;
+  outline-offset: 2px;
+}
+
+.panel-details-toggle svg {
+  transition: transform 0.2s;
+}
+
+.panel-details-toggle svg.is-open {
+  transform: rotate(180deg);
+}
+
+.panel-analysis-details {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.panel-shell :is(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 3px solid #78aee9;
+  outline-offset: 2px;
+}
+
+/* Operational priorities */
+.inventory-alerts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #e6eaf0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.inventory-alerts > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inventory-alerts strong {
+  color: #1a2b44;
+  font-size: 13px;
+}
+
+.inventory-alerts span,
+.inventory-period {
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+.inventory-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inventory-period {
+  margin-top: 5px;
+}
+
+.order-tab-count {
+  margin-left: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(100, 116, 139, 0.1);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mac-seg-item.is-active .order-tab-count {
+  background: #e6f0fb;
+}
+
+.panel-shell .panel-content:has(.mac-pos-shell) {
+  max-width: none;
+}
+
+.pos-ticket-jump {
+  display: none;
+}
+
+.mac-pos-catalog > .pos-search-field {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 1120px) {
+  .pos-ticket-jump {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 15px;
+    border: 1px solid #cbdcf0;
+    border-radius: 10px;
+    background: #edf4fd;
+    color: #0752a5;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .pos-ticket-jump span {
+    font-variant-numeric: tabular-nums;
+  }
+  .mac-pos-catalog {
+    min-height: 0;
+    height: min(60dvh, 520px);
+  }
+  .mac-pos-ticket {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    scroll-margin-top: 80px;
+  }
+  .mac-pos-ticket > div:nth-child(2) {
+    flex: 0 0 auto !important;
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .panel-shell,
+  .panel-shell.is-collapsed {
+    --admin-sidebar-width: 236px;
+  }
+  .panel-shell .panel-sidebar {
+    background: #004797;
+  }
+  .panel-shell .panel-content {
+    padding: 24px 22px 40px;
+  }
+}
+
+@media (max-width: 900px) {
+  .panel-shell .mac-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .panel-shell .panel-content {
+    padding: 20px 16px 32px;
+  }
+  .panel-shell .panel-topbar {
+    padding: 0 16px;
+  }
+  .panel-shell .mac-page-title,
+  .panel-shell .mac-page-title-block h1 {
+    font-size: 21px;
+  }
+  .panel-shell .mac-page-header {
+    align-items: flex-start;
+  }
+  .panel-shell .mac-kpi-grid {
+    gap: 9px;
+  }
+  .panel-shell .mac-kpi-card {
+    padding: 13px;
+  }
+  .panel-shell .mac-kpi-value {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 380px) {
+  .panel-shell .mac-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (pointer: coarse) {
+  .panel-shell .panel-icon-button,
+  .panel-shell .mac-icon-action {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .panel-shell .panel-nav-link {
+    min-height: 44px;
+  }
+  .mac-modal-backdrop .mac-icon-action,
+  .mac-modal-backdrop .mac-window-dot {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .mac-modal-backdrop .mac-btn,
+  .mac-modal-backdrop .mac-input,
+  .mac-modal-backdrop .mac-select {
+    min-height: 44px;
+  }
+}

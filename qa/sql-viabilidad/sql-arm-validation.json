@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "serverName": { "type": "string" },
+    "validationPassword": { "type": "secureString" }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Sql/servers",
+      "apiVersion": "2023-08-01",
+      "name": "[parameters('serverName')]",
+      "location": "eastus2",
+      "properties": {
+        "administratorLogin": "kimoravalidation",
+        "administratorLoginPassword": "[parameters('validationPassword')]",
+        "version": "12.0",
+        "minimalTlsVersion": "1.2",
+        "publicNetworkAccess": "Disabled"
+      }
+    },
+    {
+      "type": "Microsoft.Sql/servers/databases",
+      "apiVersion": "2023-08-01",
+      "name": "[format('{0}/kimora-preflight', parameters('serverName'))]",
+      "location": "eastus2",
+      "dependsOn": [ "[resourceId('Microsoft.Sql/servers', parameters('serverName'))]" ],
+      "sku": { "name": "GP_S_Gen5_2", "tier": "GeneralPurpose", "family": "Gen5", "capacity": 2 },
+      "properties": {
+        "createMode": "Default",
+        "autoPauseDelay": 60,
+        "minCapacity": 0.5,
+        "maxSizeBytes": 34359738368,
+        "useFreeLimit": true,
+        "freeLimitExhaustionBehavior": "AutoPause"
+      }
+    }
+  ]
+}

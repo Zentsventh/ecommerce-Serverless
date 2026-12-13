@@ -1,0 +1,349 @@
+/* Tarjeta unificada de producto — Portada, Catálogo y Productos similares */
+
+.efe-product-card {
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.efe-product-card:hover,
+.efe-product-card:focus-within {
+    border-color: #b7c9df;
+    box-shadow: 0 8px 24px rgba(15, 39, 76, 0.08);
+}
+
+.efe-product-badges {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.efe-badge-discount {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--color-promo, #f59e0b);
+    color: var(--color-promo-ink, #102a43);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Acciones accesibles en dispositivos táctiles y al navegar con teclado. */
+.efe-product-actions-top {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 5;
+    transition: opacity 0.16s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .efe-product-actions-top {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .efe-product-card:hover .efe-product-actions-top,
+    .efe-product-card:focus-within .efe-product-actions-top {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+.efe-action-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid #dce4ee;
+    background: rgba(255, 255, 255, 0.96);
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.efe-action-btn:hover {
+    color: #004797;
+    border-color: #004797;
+}
+
+.efe-product-card :is(a, button):focus-visible {
+    outline: 3px solid #5ca1f0;
+    outline-offset: 2px;
+}
+
+/* Marco uniforme de fotografía */
+.efe-product-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 0.9;
+    padding: 18px;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.efe-product-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: transform 0.24s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .efe-product-card:hover .efe-product-img-wrap img {
+        transform: scale(1.03);
+    }
+}
+
+/* Cuerpo informativo limpio */
+.efe-product-info {
+    padding: 14px 14px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    border-top: 1px solid #f1f5f9;
+    min-width: 0;
+}
+
+.efe-brand-name {
+    font-size: 10.5px;
+    font-weight: 650;
+    color: #526680;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.efe-product-name {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.7em;
+}
+
+.efe-product-name a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.efe-product-name a:hover {
+    color: #004797;
+}
+
+.efe-price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.efe-price-current {
+    font-size: 19px;
+    font-weight: 750;
+    color: #003f86;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+
+.efe-price-old {
+    font-size: 11.5px;
+    color: #64748b;
+    text-decoration: line-through;
+    white-space: nowrap;
+}
+
+.efe-stock-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 550;
+    margin-top: 1px;
+}
+
+.efe-stock-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.efe-stock-line.is-in {
+    color: #15803d;
+}
+
+.efe-stock-line.is-low {
+    color: #b45309;
+}
+
+.efe-stock-line.is-out {
+    color: #64748b;
+}
+
+/* Acción principal consistente */
+.efe-product-actions {
+    padding: 5px 14px 14px;
+    display: flex;
+}
+
+.efe-btn-cart {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid #004797;
+    background: #004797;
+    color: #ffffff;
+    font-family: 'Manrope Variable', system-ui, sans-serif;
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.efe-btn-cart:hover:not(:disabled) {
+    background: #003675;
+    border-color: #003675;
+}
+
+.efe-btn-cart.is-success {
+    background: #15803d;
+    border-color: #15803d;
+}
+
+.efe-btn-cart.is-secondary,
+.storefront .efe-btn-cart.is-secondary {
+    background: #f8fafc;
+    color: #004797;
+    border-color: #cbd5e1;
+}
+
+.efe-btn-cart.is-secondary:hover,
+.storefront .efe-btn-cart.is-secondary:hover {
+    background: #eff6ff;
+    border-color: #004797;
+    color: #004797;
+    filter: none;
+}
+
+.efe-btn-cart.is-disabled,
+.efe-btn-cart:disabled,
+.storefront .efe-btn-cart.is-disabled,
+.storefront .efe-btn-cart:disabled {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+/* Escala móvil compacta para cuadrícula de 2 columnas (ej. 390px) */
+@media (max-width: 639px) {
+    .efe-product-img-wrap {
+        aspect-ratio: 1 / 0.9;
+        padding: 12px;
+    }
+
+    .efe-product-info {
+        padding: 8px 10px 6px;
+        gap: 3px;
+    }
+
+    .efe-brand-name {
+        font-size: 10px;
+    }
+
+    .efe-product-name {
+        font-size: 12.5px;
+        line-height: 1.32;
+        min-height: 2.64em;
+    }
+
+    .efe-price-current {
+        font-size: 15.5px;
+    }
+
+    .efe-price-old {
+        font-size: 11px;
+    }
+
+    .efe-stock-line {
+        font-size: 11px;
+    }
+
+    .efe-product-actions {
+        padding: 4px 10px 10px;
+    }
+
+    .efe-btn-cart {
+        min-height: 40px;
+        padding: 0 8px;
+        font-size: 12px;
+        gap: 5px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .efe-product-card,
+    .efe-product-card img,
+    .efe-product-actions-top,
+    .efe-action-btn,
+    .efe-btn-cart {
+        transition: none;
+    }
+    .efe-skeleton { animation: none; }
+}
+
+/* Skeleton Loader Shimmer */
+.efe-skeleton {
+    background: #f1f5f9;
+    background-image: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 20%, #f1f5f9 40%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite linear;
+    border-radius: 4px;
+}
+
+@keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}

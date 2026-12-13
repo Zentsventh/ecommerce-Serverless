@@ -1,0 +1,143 @@
+/* ========================================================
+   Marcas Oficiales — Placas rectangulares técnicas
+   ======================================================== */
+
+.efe-brand-stories-section {
+    padding: 14px 18px;
+    margin: 10px auto 18px;
+    max-width: 1440px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.efe-brand-stories-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.efe-brand-stories-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.efe-brand-clear-btn {
+    border: 0;
+    background: none;
+    color: #004797;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    padding: 0;
+}
+
+.efe-brand-clear-btn:hover {
+    text-decoration: underline;
+}
+
+.efe-brand-stories-carousel-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.efe-carousel-btn {
+    background: #ffffff;
+    border: 1px solid #dce4ee;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #475569;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+    flex-shrink: 0;
+}
+
+.efe-carousel-btn:hover {
+    background: #f8fafc;
+    color: #004797;
+    border-color: #004797;
+}
+
+.efe-brand-stories-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 0;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.efe-brand-stories-wrapper::-webkit-scrollbar {
+    display: none;
+}
+
+.efe-brand-plate {
+    flex: 0 0 auto;
+    min-width: 108px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid #dce4ee;
+    background: #f8fafc;
+    color: #1e293b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.efe-brand-plate:hover {
+    border-color: #004797;
+    background: #ffffff;
+    color: #004797;
+}
+
+.efe-brand-plate.is-selected {
+    background: #004797;
+    border-color: #004797;
+    color: #ffffff;
+}
+
+.efe-brand-plate-logo {
+    max-height: 24px;
+    max-width: 92px;
+    object-fit: contain;
+}
+
+.efe-brand-plate-wordmark {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+    .efe-brand-stories-section {
+        padding: 12px 14px;
+    }
+    .efe-carousel-btn {
+        display: none;
+    }
+    .efe-brand-plate {
+        min-width: 96px;
+        height: 36px;
+        padding: 0 13px;
+    }
+}

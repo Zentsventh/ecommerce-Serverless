@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "vnetName": { "type": "string", "defaultValue": "vnet-db-gz6te-f2x63scvgkwrq" },
+    "subnetName": { "type": "string", "defaultValue": "appservice-preflight-only" },
+    "planName": { "type": "string", "defaultValue": "kimora-mexico-preflight-plan" },
+    "siteName": { "type": "string", "defaultValue": "kimora-mexico-preflight-83692" }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}/{1}', parameters('vnetName'), parameters('subnetName'))]",
+      "properties": {
+        "addressPrefix": "10.46.0.64/26",
+        "delegations": [ { "name": "appservice-delegation", "properties": { "serviceName": "Microsoft.Web/serverFarms" } } ]
+      }
+    },
+    {
+      "type": "Microsoft.Web/serverfarms",
+      "apiVersion": "2024-04-01",
+      "name": "[parameters('planName')]",
+      "location": "mexicocentral",
+      "sku": { "name": "B1", "tier": "Basic", "size": "B1", "capacity": 1 },
+      "kind": "linux",
+      "properties": { "reserved": true }
+    },
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2024-04-01",
+      "name": "[parameters('siteName')]",
+      "location": "mexicocentral",
+      "kind": "app,linux,container",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), parameters('subnetName'))]"
+      ],
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]",
+        "httpsOnly": true,
+        "virtualNetworkSubnetId": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), parameters('subnetName'))]",
+        "siteConfig": { "linuxFxVersion": "DOCKER|mcr.microsoft.com/azuredocs/aci-helloworld:latest" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+diff --git a/app/Services/Catalog/CatalogQueryService.php b/app/Services/Catalog/CatalogQueryService.php
+index 9bf1bd2f..70ba5bc4 100644
+--- a/app/Services/Catalog/CatalogQueryService.php
++++ b/app/Services/Catalog/CatalogQueryService.php
+@@ -307,7 +307,10 @@ class CatalogQueryService
+ 
+         // Facets come from the current category/search context, before applying
+         // optional filters, so each choice remains discoverable.
+-        $facetProducts = (clone $query)->withoutEagerLoads()->select('producto.id');
++        // Search relevance only affects the product list, not facet membership.
++        // Carrying ORDER BY into aggregation/subqueries wastes work and can
++        // violate ONLY_FULL_GROUP_BY when grouping the brand counts.
++        $facetProducts = (clone $query)->withoutEagerLoads()->reorder()->select('producto.id');
+         $technicalRows = DB::table('producto_especificaciones')
+             ->whereIn('producto_id', $facetProducts)
+             ->whereIn('clave', array_values(array_unique(array_merge(...array_values(self::TECHNICAL_FILTER_KEYS)))))
+@@ -330,7 +333,7 @@ class CatalogQueryService
+             }
+         }
+ 
+-        $marcaCounts = (clone $query)->withoutEagerLoads()
++        $marcaCounts = (clone $query)->withoutEagerLoads()->reorder()
+             ->whereNotNull('marca_id')
+             ->select('marca_id', DB::raw('count(*) as count'))
+             ->groupBy('marca_id')->toBase()
+diff --git a/phpunit.mysql.xml b/phpunit.mysql.xml
+index 044815d9..b19a7396 100644
+--- a/phpunit.mysql.xml
++++ b/phpunit.mysql.xml
+@@ -3,6 +3,7 @@
+     <testsuites>
+         <testsuite name="MySQL critical workflows">
+             <directory>tests/MySQL</directory>
++            <file>tests/Feature/CatalogSearchAggregationTest.php</file>
+             <file>tests/Feature/DatabaseHardeningTest.php</file>
+             <file>tests/Feature/AdminExportScopeTest.php</file>
+             <file>tests/Feature/PanelCorrectionsTest.php</file>

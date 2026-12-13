@@ -1,0 +1,288 @@
+---
+deployment:
+  tasks:
+    - |
+      set -e
+      set -o pipefail 2>/dev/null || true
+      exec 2>&1
+
+      export REPOPATH="/home/zentdev/repositories/ferreteria-kimora"
+      export DEPLOYPATH="/home/zentdev/ferreteria-kimora-app"
+      export PUBLICPATH="/home/zentdev/public_html/kimora"
+
+      export PHP_BIN="/opt/cpanel/ea-php83/root/usr/bin/php"
+      export GIT_BIN="/usr/local/cpanel/3rdparty/bin/git"
+      export COMPOSER_BIN="$DEPLOYPATH/composer.phar"
+
+      export PATH="/opt/cpanel/ea-php83/root/usr/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+
+      echo "========================================"
+      echo " DESPLIEGUE DE FERRETERIA KIMORA"
+      echo " $(date '+%Y-%m-%d %H:%M:%S')"
+      echo "========================================"
+
+      rm -f /home/zentdev/kimora-deploy.* 2>/dev/null || true
+
+      echo "[1/7] Verificando entorno..."
+      mkdir -p "$DEPLOYPATH"
+      mkdir -p "$PUBLICPATH"
+
+      test -f "$DEPLOYPATH/.env" || {
+        echo "ERROR: No existe .env de produccion en $DEPLOYPATH/.env"
+        exit 1
+      }
+
+      test -f "$COMPOSER_BIN" || {
+        echo "ERROR: No existe composer.phar"
+        exit 1
+      }
+
+      test -x "$GIT_BIN" || {
+        echo "ERROR: Git no disponible"
+        exit 1
+      }
+
+      "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:public/build/manifest.json 2>/dev/null || {
+        echo "ERROR: public/build/manifest.json no esta incluido en HEAD. Ejecuta npm run build antes de subir."
+        exit 1
+      }
+
+      "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:public/images/optimized/manifest.json 2>/dev/null || {
+        echo "ERROR: Falta el manifiesto de imagenes optimizadas en HEAD. Incluye todos los archivos requeridos antes de desplegar."
+        exit 1
+      }
+      "$GIT_BIN" -C "$REPOPATH" cat-file -e HEAD:scripts/check-image-assets.php 2>/dev/null || {
+        echo "ERROR: Falta el verificador de imagenes en HEAD."
+        exit 1
+      }
+      "$GIT_BIN" -C "$REPOPATH" show HEAD:scripts/check-image-assets.php | "$PHP_BIN" -- --git-head "--root=$REPOPATH"
+
+      "$GIT_BIN" --version
+      "$PHP_BIN" -v | head -n 1
+
+      echo "[2/7] Copiando codigo y public/build a $DEPLOYPATH..."
+
+      rm -rf "$DEPLOYPATH/public/build"
+      rm -f "$DEPLOYPATH/public/hot"
+
+      if ! "$GIT_BIN" -C "$REPOPATH" archive --format=tar HEAD -- . \
+        ':!public/images' \
+        ':!database/seed-data' \
+        ':!tests' \
+        ':!docs' \
+        ':!.github' \
+        ':!storage' \
+        | tar --anchored \
+          --exclude='.env' \
+          --exclude='.env.*' \
+          --exclude='vendor' \
+          --exclude='node_modules' \
+          --exclude='composer.phar' \
+          --exclude='public/storage' \
+          --exclude='public/hot' \
+          -xf - \
+          -C "$DEPLOYPATH"
+      then
+        echo "Aviso: reintentando streaming con tar --exclude..."
+        "$GIT_BIN" -C "$REPOPATH" archive --format=tar HEAD \
+          | tar --anchored \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='.github' \
+            --exclude='storage' \
+            --exclude='vendor' \
+            --exclude='node_modules' \
+            --exclude='composer.phar' \
+            --exclude='public/storage' \
+            --exclude='public/hot' \
+            --exclude='public/images' \
+            --exclude='database/seed-data' \
+            --exclude='tests' \
+            --exclude='docs' \
+            -xf - \
+            -C "$DEPLOYPATH"
+      fi
+
+      echo "Codigo y assets copiados correctamente."
+
+      IMAGES_TREE="$("$GIT_BIN" -C "$REPOPATH" rev-parse HEAD:public/images 2>/dev/null || true)"
+      PREV_IMAGES_TREE="$(cat "$DEPLOYPATH/.deploy-images.tree" 2>/dev/null || true)"
+      IMAGES_UPDATED=0
+
+      if [ -d "$DEPLOYPATH/public/images" ] && [ -z "$PREV_IMAGES_TREE" ] && [ "$IMAGES_TREE" = "9d5f12ea5e62e49bec1fd5a95c378dedafca9957" ]; then
+        echo "$IMAGES_TREE" > "$DEPLOYPATH/.deploy-images.tree"
+        echo "public/images ya sincronizado: omitido (ahorra 110 MB de I/O)."
+      elif [ -n "$IMAGES_TREE" ] && [ "$IMAGES_TREE" = "$PREV_IMAGES_TREE" ] && [ -d "$DEPLOYPATH/public/images" ]; then
+        echo "public/images sin cambios: omitido (ahorra 110 MB de I/O)."
+      else
+        echo "Sincronizando public/images..."
+        "$GIT_BIN" -C "$REPOPATH" archive --format=tar HEAD -- public/images | tar -xf - -C "$DEPLOYPATH"
+        if [ -n "$IMAGES_TREE" ]; then
+          echo "$IMAGES_TREE" > "$DEPLOYPATH/.deploy-images.tree"
+        fi
+        IMAGES_UPDATED=1
+        echo "public/images sincronizado."
+      fi
+
+      cd "$DEPLOYPATH"
+
+      test -f artisan
+      test -f composer.json
+      test -f composer.lock
+      test -f public/index.php
+      test -f public/build/manifest.json
+
+      echo "[3/7] Preparando almacenamiento y permisos..."
+
+      mkdir -p storage/app/public
+      mkdir -p storage/app/private
+      mkdir -p storage/framework/cache/data
+      mkdir -p storage/framework/sessions
+      mkdir -p storage/framework/views
+      mkdir -p storage/logs
+      mkdir -p bootstrap/cache
+
+      chmod 755 "$DEPLOYPATH"
+      chmod 600 .env
+      chmod -R u+rwX,go+rX storage bootstrap/cache
+      chmod -R u+rwX storage/framework storage/logs bootstrap/cache
+      chmod -R u+rwX,go-rwx storage/app/private
+
+      echo "[4/7] Verificando dependencias PHP..."
+
+      LOCK_HASH=""
+      if command -v sha256sum >/dev/null 2>&1; then
+        LOCK_HASH="$(sha256sum composer.lock | awk '{print $1}')"
+      elif command -v md5sum >/dev/null 2>&1; then
+        LOCK_HASH="$(md5sum composer.lock | awk '{print $1}')"
+      fi
+
+      PREV_HASH=""
+      if [ -f .deploy-composer.hash ]; then
+        PREV_HASH="$(cat .deploy-composer.hash 2>/dev/null || true)"
+      fi
+
+      if [ -n "$LOCK_HASH" ] && [ "$LOCK_HASH" = "$PREV_HASH" ] && [ -f vendor/autoload.php ]; then
+        echo "composer.lock sin cambios: omitiendo composer install."
+      else
+        "$PHP_BIN" "$COMPOSER_BIN" install \
+          --no-dev \
+          --optimize-autoloader \
+          --no-interaction \
+          --prefer-dist
+        "$PHP_BIN" "$COMPOSER_BIN" check-platform-reqs --no-dev
+        if [ -n "$LOCK_HASH" ]; then
+          echo "$LOCK_HASH" > .deploy-composer.hash
+        fi
+        echo "Dependencias PHP instaladas."
+      fi
+
+      echo "[5/7] Configurando caches de Laravel..."
+
+      "$PHP_BIN" artisan package:discover --ansi
+      "$PHP_BIN" artisan config:clear
+      "$PHP_BIN" artisan route:clear
+      "$PHP_BIN" artisan view:clear
+      "$PHP_BIN" artisan event:clear
+
+      if [ ! -e public/storage ] && [ ! -L public/storage ]; then
+        "$PHP_BIN" artisan storage:link
+      fi
+
+      echo "Reintentando correos de confirmacion pendientes..."
+      "$PHP_BIN" -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); Illuminate\Support\Facades\DB::table("storefront_tasks")->where("kind", "confirmation_email")->where("status", "needs_review")->where("error", "like", "%getSymfonyMessage%")->update(["status" => "pending", "error" => null, "available_at" => now(), "updated_at" => now()]); App\Services\Orders\StorefrontTaskService::recover();' || true
+      "$PHP_BIN" artisan queue:work storefront --queue=storefront --stop-when-empty --max-time=35 --tries=1 --timeout=90 || true
+      "$PHP_BIN" -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo "Mailer activo: " . config("mail.default") . " (" . config("mail.mailers.smtp.host") . ":" . config("mail.mailers.smtp.port") . ")" . PHP_EOL; foreach (Illuminate\Support\Facades\DB::table("storefront_tasks")->orderByDesc("id")->limit(5)->get(["id", "kind", "status", "error"]) as $t) { echo "Task #{$t->id} | {$t->kind} | {$t->status}" . ($t->error ? " | {$t->error}" : "") . PHP_EOL; }' || true
+
+      echo "[6/7] Sincronizando Document Root publico ($PUBLICPATH)..."
+
+      REAL_PUBLIC="$(cd "$PUBLICPATH" && pwd -P)"
+      REAL_APP_PUBLIC="$(cd "$DEPLOYPATH/public" && pwd -P)"
+
+      CPANEL_PHP_HANDLER=""
+      if [ "$REAL_PUBLIC" != "$REAL_APP_PUBLIC" ]; then
+        if [ -f "$PUBLICPATH/.htaccess" ] && grep -q "cPanel-generated handler" "$PUBLICPATH/.htaccess" 2>/dev/null; then
+          CPANEL_PHP_HANDLER="$(sed -n '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/p' "$PUBLICPATH/.htaccess")"
+        fi
+
+        if [ -z "$CPANEL_PHP_HANDLER" ]; then
+          CPANEL_PHP_HANDLER="$(printf "# php -- BEGIN cPanel-generated handler, do not edit\n<IfModule mime_module>\n  AddHandler application/x-httpd-ea-php83___lsphp .php .php8 .phtml\n</IfModule>\n# php -- END cPanel-generated handler, do not edit")"
+        fi
+
+        if [ ! -f "$PUBLICPATH/index.php" ]; then
+          cp "$DEPLOYPATH/public/index.php" "$PUBLICPATH/index.php"
+          chmod 644 "$PUBLICPATH/index.php"
+          echo "index.php instalado porque no existia; se preservan los archivos existentes."
+        else
+          echo "index.php existente preservado (incluye rutas personalizadas de cPanel)."
+        fi
+
+        if [ ! -f "$PUBLICPATH/.htaccess" ]; then
+          cp "$DEPLOYPATH/public/.htaccess" "$PUBLICPATH/.htaccess"
+          printf "\n%s\n" "$CPANEL_PHP_HANDLER" >> "$PUBLICPATH/.htaccess"
+          chmod 644 "$PUBLICPATH/.htaccess"
+          echo ".htaccess instalado porque no existia."
+        else
+          echo ".htaccess existente preservado; no se reescribiran reglas ni handlers de cPanel."
+        fi
+
+        for PUBFILE in robots.txt favicon.ico favicon.png apple-touch-icon.png; do
+          if [ -f "$DEPLOYPATH/public/$PUBFILE" ]; then
+            cp -f "$DEPLOYPATH/public/$PUBFILE" "$PUBLICPATH/$PUBFILE"
+          fi
+        done
+
+        rm -f "$PUBLICPATH/hot"
+        rm -rf "$PUBLICPATH/build"
+        cp -a "$DEPLOYPATH/public/build" "$PUBLICPATH/build"
+
+        if [ ! -e "$PUBLICPATH/images" ] && [ -d "$DEPLOYPATH/public/images" ]; then
+          ln -s "$DEPLOYPATH/public/images" "$PUBLICPATH/images"
+        elif [ "$IMAGES_UPDATED" = "1" ] && [ -d "$PUBLICPATH/images" ] && [ ! -L "$PUBLICPATH/images" ]; then
+          cp -af "$DEPLOYPATH/public/images/." "$PUBLICPATH/images/"
+        fi
+
+        if [ -d "$PUBLICPATH/storage" ] && [ ! -L "$PUBLICPATH/storage" ]; then
+          cp -rn "$PUBLICPATH/storage/." "$DEPLOYPATH/storage/app/public/" 2>/dev/null || true
+          mv "$PUBLICPATH/storage" "$PUBLICPATH/storage.bak-$(date '+%Y%m%d%H%M%S')"
+        fi
+        ln -sfn "$DEPLOYPATH/storage/app/public" "$PUBLICPATH/storage"
+        test -r "$PUBLICPATH/index.php"
+        test -r "$PUBLICPATH/.htaccess"
+      fi
+
+      echo "[7/7] Verificando rutas principales e hijas (/ y /admin y /login)..."
+
+      export HEALTHCHECK_URL="https://ferreteriakimora.me"
+
+      check_url_status() {
+        curl -sSL -o /dev/null -w '%{http_code}' --max-time 15 --max-redirs 5 "$1" 2>/dev/null || true
+      }
+
+      routes_ok() {
+        S_HOME="$(check_url_status "$HEALTHCHECK_URL/")"
+        S_LOGIN="$(check_url_status "$HEALTHCHECK_URL/login")"
+        S_ADMIN="$(check_url_status "$HEALTHCHECK_URL/admin")"
+        echo "  -> / = ${S_HOME:-none} | /login = ${S_LOGIN:-none} | /admin = ${S_ADMIN:-none}"
+        [ "$S_HOME" = "200" ] && [ "$S_LOGIN" = "200" ] && { [ "$S_ADMIN" = "302" ] || [ "$S_ADMIN" = "200" ]; }
+      }
+
+      if command -v curl >/dev/null 2>&1; then
+        echo "Verificando dominio configurado: $HEALTHCHECK_URL"
+        if ! routes_ok; then
+          echo "ERROR: las rutas del dominio no pasaron la verificacion; .htaccess e index.php no fueron modificados."
+          exit 1
+        else
+          echo "Todas las rutas del dominio (/, /login, /admin) funcionan correctamente."
+        fi
+
+      fi
+
+      test -f "$DEPLOYPATH/vendor/autoload.php"
+      test -f "$PUBLICPATH/index.php"
+      test -f "$PUBLICPATH/build/manifest.json"
+
+      echo "========================================"
+      echo " KIMORA DESPLEGADO CORRECTAMENTE"
+      echo " $(date '+%Y-%m-%d %H:%M:%S')"
+      echo "========================================"

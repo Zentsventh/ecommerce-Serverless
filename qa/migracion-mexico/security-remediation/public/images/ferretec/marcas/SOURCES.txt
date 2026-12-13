@@ -1,0 +1,19 @@
+Brand image lookup:
+- The storefront searches this folder by normalized brand name and .svg, .png, .jpg, or .webp extension.
+- Brands without a local image use an in-circle text fallback rather than a mismatched logo.
+
+New PNG sources:
+- esab.png: PNG rendition of https://commons.wikimedia.org/wiki/File:ESAB.svg
+- makita.png: PNG rendition of https://commons.wikimedia.org/wiki/File:Makita_Logo.svg
+- redbo.png and bull-welder.png: PNG conversions of the existing local JPG assets.
+
+Vector wordmarks (indura.svg, ronch.svg, weld-boy.svg, romaqui.svg, powermaq.svg,
+dino-power.svg, gladiator.svg, dong-cheng.svg): locally drawn, simplified brand
+name treatments for the small circular carousel. They are not official logo files.
+- norstar.svg: simplified vector wordmark based on the yellow-on-black NORSTAR
+  mark visible on the locally stored product image; replaces the drill photo
+  previously displayed in the brand carousel.
+- bull-tools-peru.svg: simplified vector mark matching the local Bull Welder /
+  Bull Tools Peru red bull emblem and dark industrial typography.
+- masuki.svg: simplified vector crest based on the crimson-and-white winged M
+  badge visible on the locally stored MASUKI M18 sprayer product photo.

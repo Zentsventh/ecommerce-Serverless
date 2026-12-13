@@ -1,0 +1,758 @@
+{
+    "generatedUtc":  "2026-12-12T23:45:10.8691323Z",
+    "explanation":  "Inventario parcial saneado: no contiene valores de entorno ni credenciales; no basta para restauraciÃ³n completa.",
+    "applications":  [
+                         {
+                             "containers":  [
+                                                {
+                                                    "name":  "web",
+                                                    "probes":  [
+                                                                   {
+                                                                       "path":  "/up",
+                                                                       "periodSeconds":  30,
+                                                                       "port":  8080,
+                                                                       "threshold":  3,
+                                                                       "type":  "Liveness"
+                                                                   },
+                                                                   {
+                                                                       "path":  "/up",
+                                                                       "periodSeconds":  10,
+                                                                       "port":  8080,
+                                                                       "threshold":  3,
+                                                                       "type":  "Readiness"
+                                                                   },
+                                                                   {
+                                                                       "path":  "/up",
+                                                                       "periodSeconds":  5,
+                                                                       "port":  8080,
+                                                                       "threshold":  30,
+                                                                       "type":  "Startup"
+                                                                   }
+                                                               ],
+                                                    "resources":  {
+                                                                      "cpu":  0.5,
+                                                                      "ephemeralStorage":  "2Gi",
+                                                                      "memory":  "1Gi"
+                                                                  }
+                                                }
+                                            ],
+                             "cooldown":  300,
+                             "environment":  [
+                                                 {
+                                                     "name":  "APP_ENV",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "APP_DEBUG",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "APP_KEY",
+                                                     "secretRef":  "app-key"
+                                                 },
+                                                 {
+                                                     "name":  "APP_URL",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "LOG_CHANNEL",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "DB_CONNECTION",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "DB_HOST",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "DB_PORT",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "DB_DATABASE",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "MYSQL_ATTR_SSL_CA",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "MYSQL_ATTR_SSL_VERIFY_SERVER_CERT",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "SESSION_DRIVER",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "SESSION_SECURE_COOKIE",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "CACHE_STORE",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "QUEUE_CONNECTION",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "MAIL_MAILER",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "BROADCAST_CONNECTION",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "AZURE_FILESYSTEM_ENABLED",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "AZURE_STORAGE_NAME",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "AZURE_STORAGE_KEY",
+                                                     "secretRef":  "storage-key"
+                                                 },
+                                                 {
+                                                     "name":  "AZURE_STORAGE_CONTAINER",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "AZURE_STORAGE_PRIVATE_CONTAINER",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "WHATSAPP_MEDIA_DISK",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "DB_USERNAME",
+                                                     "secretRef":  null
+                                                 },
+                                                 {
+                                                     "name":  "DB_PASSWORD",
+                                                     "secretRef":  "db-app-password"
+                                                 }
+                                             ],
+                             "environmentId":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.App/managedEnvironments/cae-f2x63scvgkwrq",
+                             "identityType":  "UserAssigned",
+                             "images":  [
+                                            "crf2x63scvgkwrq.azurecr.io/ecommerce-serverless/web-production:azd-deploy-1796980248"
+                                        ],
+                             "ingress":  {
+                                             "external":  true,
+                                             "fqdn":  "web-f2x63scvgkwrq.agreeableriver-89b4784c.eastus2.azurecontainerapps.io",
+                                             "targetPort":  8080,
+                                             "traffic":  [
+                                                             {
+                                                                 "latestRevision":  true,
+                                                                 "weight":  100
+                                                             }
+                                                         ],
+                                             "transport":  "Http"
+                                         },
+                             "location":  "East US 2",
+                             "maxReplicas":  3,
+                             "minReplicas":  0,
+                             "name":  "web-f2x63scvgkwrq",
+                             "polling":  30,
+                             "registries":  [
+                                                {
+                                                    "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                                    "server":  "crf2x63scvgkwrq.azurecr.io"
+                                                }
+                                            ],
+                             "revisionMode":  "Single",
+                             "scaleRules":  [
+                                                {
+                                                    "httpConcurrency":  "10",
+                                                    "name":  "http"
+                                                }
+                                            ],
+                             "secrets":  [
+                                             {
+                                                 "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                                 "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/app-key",
+                                                 "name":  "app-key"
+                                             },
+                                             {
+                                                 "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                                 "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/db-app-password",
+                                                 "name":  "db-app-password"
+                                             },
+                                             {
+                                                 "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                                 "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/storage-key",
+                                                 "name":  "storage-key"
+                                             }
+                                         ],
+                             "state":  "Succeeded"
+                         }
+                     ],
+    "jobs":  [
+                 {
+                     "containers":  [
+                                        {
+                                            "name":  "migrate",
+                                            "resources":  {
+                                                              "cpu":  0.5,
+                                                              "memory":  "1Gi"
+                                                          }
+                                        }
+                                    ],
+                     "environment":  [
+                                         {
+                                             "name":  "APP_ENV",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "APP_DEBUG",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "APP_KEY",
+                                             "secretRef":  "app-key"
+                                         },
+                                         {
+                                             "name":  "APP_URL",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "LOG_CHANNEL",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_HOST",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_PORT",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_DATABASE",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "MYSQL_ATTR_SSL_CA",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "MYSQL_ATTR_SSL_VERIFY_SERVER_CERT",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "SESSION_DRIVER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "SESSION_SECURE_COOKIE",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "CACHE_STORE",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "QUEUE_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "MAIL_MAILER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "BROADCAST_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_FILESYSTEM_ENABLED",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_NAME",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_KEY",
+                                             "secretRef":  "storage-key"
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_CONTAINER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_PRIVATE_CONTAINER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "WHATSAPP_MEDIA_DISK",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_USERNAME",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_PASSWORD",
+                                             "secretRef":  "db-password"
+                                         },
+                                         {
+                                             "name":  "DB_APP_USERNAME",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_APP_PASSWORD",
+                                             "secretRef":  "db-app-password"
+                                         }
+                                     ],
+                     "environmentId":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.App/managedEnvironments/cae-f2x63scvgkwrq",
+                     "identityType":  "UserAssigned",
+                     "images":  [
+                                    "crf2x63scvgkwrq.azurecr.io/ecommerce-serverless/web-production:azd-deploy-1796980248"
+                                ],
+                     "location":  "East US 2",
+                     "name":  "migrate-f2x63scvgkwrq",
+                     "registries":  [
+                                        {
+                                            "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                            "server":  "crf2x63scvgkwrq.azurecr.io"
+                                        }
+                                    ],
+                     "replicaRetryLimit":  0,
+                     "replicaTimeout":  1800,
+                     "schedule":  null,
+                     "secrets":  [
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/app-key",
+                                         "name":  "app-key"
+                                     },
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/db-app-password",
+                                         "name":  "db-app-password"
+                                     },
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/storage-key",
+                                         "name":  "storage-key"
+                                     },
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/db-password",
+                                         "name":  "db-password"
+                                     }
+                                 ],
+                     "triggerType":  "Manual"
+                 },
+                 {
+                     "containers":  [
+                                        {
+                                            "name":  "scheduler",
+                                            "resources":  {
+                                                              "cpu":  0.5,
+                                                              "memory":  "1Gi"
+                                                          }
+                                        }
+                                    ],
+                     "environment":  [
+                                         {
+                                             "name":  "APP_ENV",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "APP_DEBUG",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "APP_KEY",
+                                             "secretRef":  "app-key"
+                                         },
+                                         {
+                                             "name":  "APP_URL",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "LOG_CHANNEL",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_HOST",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_PORT",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_DATABASE",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "MYSQL_ATTR_SSL_CA",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "MYSQL_ATTR_SSL_VERIFY_SERVER_CERT",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "SESSION_DRIVER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "SESSION_SECURE_COOKIE",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "CACHE_STORE",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "QUEUE_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "MAIL_MAILER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "BROADCAST_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_FILESYSTEM_ENABLED",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_NAME",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_KEY",
+                                             "secretRef":  "storage-key"
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_CONTAINER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "AZURE_STORAGE_PRIVATE_CONTAINER",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "WHATSAPP_MEDIA_DISK",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_USERNAME",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_PASSWORD",
+                                             "secretRef":  "db-app-password"
+                                         },
+                                         {
+                                             "name":  "DB_BACKUP_CONNECTION",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_BACKUP_USERNAME",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_BACKUP_PASSWORD",
+                                             "secretRef":  "db-password"
+                                         },
+                                         {
+                                             "name":  "DB_BACKUP_OFFSITE_DISK",
+                                             "secretRef":  null
+                                         },
+                                         {
+                                             "name":  "DB_BACKUP_RETENTION_DAYS",
+                                             "secretRef":  null
+                                         }
+                                     ],
+                     "environmentId":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.App/managedEnvironments/cae-f2x63scvgkwrq",
+                     "identityType":  "UserAssigned",
+                     "images":  [
+                                    "crf2x63scvgkwrq.azurecr.io/ecommerce-serverless/web-production:azd-deploy-1796980248"
+                                ],
+                     "location":  "East US 2",
+                     "name":  "scheduler-f2x63scvgkwrq",
+                     "registries":  [
+                                        {
+                                            "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                            "server":  "crf2x63scvgkwrq.azurecr.io"
+                                        }
+                                    ],
+                     "replicaRetryLimit":  1,
+                     "replicaTimeout":  300,
+                     "schedule":  {
+                                      "cronExpression":  "* * * * *",
+                                      "parallelism":  1,
+                                      "replicaCompletionCount":  1
+                                  },
+                     "secrets":  [
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/app-key",
+                                         "name":  "app-key"
+                                     },
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/db-app-password",
+                                         "name":  "db-app-password"
+                                     },
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/storage-key",
+                                         "name":  "storage-key"
+                                     },
+                                     {
+                                         "identity":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-f2x63scvgkwrq",
+                                         "keyVaultUrl":  "https://kv-f2x63scvgkwrq.vault.azure.net/secrets/db-password",
+                                         "name":  "db-password"
+                                     }
+                                 ],
+                     "triggerType":  "Schedule"
+                 }
+             ],
+    "environment":  {
+                        "domain":  "agreeableriver-89b4784c.eastus2.azurecontainerapps.io",
+                        "infrastructureSubnetId":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-f2x63scvgkwrq/subnets/container-apps",
+                        "internal":  false,
+                        "location":  "East US 2",
+                        "logCustomerId":  "8662cbfb-616e-4085-8b8d-1a1745ee20aa",
+                        "logDestination":  "log-analytics",
+                        "name":  "cae-f2x63scvgkwrq",
+                        "profiles":  [
+                                         {
+                                             "enableFips":  false,
+                                             "name":  "Consumption",
+                                             "workloadProfileType":  "Consumption"
+                                         }
+                                     ],
+                        "provisioningState":  "Succeeded",
+                        "zoneRedundant":  false
+                    },
+    "mysql":  {
+                  "backup":  {
+                                 "backupIntervalHours":  24,
+                                 "backupRetentionDays":  7,
+                                 "earliestRestoreDate":  "2026-12-10T10:31:52.932041+00:00",
+                                 "geoRedundantBackup":  "Disabled"
+                             },
+                  "highAvailability":  {
+                                           "mode":  "Disabled",
+                                           "replicationMode":  "BinaryLog",
+                                           "standbyAvailabilityZone":  "",
+                                           "state":  "NotEnabled"
+                                       },
+                  "location":  "Mexico Central",
+                  "name":  "mysql-f2x63scvgkwrq-gz6te",
+                  "network":  {
+                                  "delegatedSubnetResourceId":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-gz6te-f2x63scvgkwrq/subnets/mysql",
+                                  "privateDnsZoneResourceId":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/privateDnsZones/private.mysql.database.azure.com",
+                                  "publicNetworkAccess":  "Disabled"
+                              },
+                  "sku":  {
+                              "name":  "Standard_B1ms",
+                              "tier":  "Burstable"
+                          },
+                  "state":  "Ready",
+                  "storage":  {
+                                  "autoGrow":  "Disabled",
+                                  "autoIoScaling":  "Disabled",
+                                  "iops":  360,
+                                  "logOnDisk":  "Disabled",
+                                  "storageRedundancy":  "LocalRedundancy",
+                                  "storageSizeGb":  20,
+                                  "storageSku":  "Premium_LRS"
+                              },
+                  "version":  "8.0.21"
+              },
+    "networks":  [
+                     {
+                         "addressSpace":  [
+                                              "10.44.0.0/24"
+                                          ],
+                         "location":  "centralus",
+                         "name":  "vnet-db-lvjmf-f2x63scvgkwrq",
+                         "peerings":  [
+                                          {
+                                              "name":  "peer-app-lvjmf-f2x63scvgkwrq",
+                                              "remote":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-f2x63scvgkwrq",
+                                              "state":  "Connected"
+                                          }
+                                      ],
+                         "subnets":  [
+                                         {
+                                             "delegations":  [
+                                                                 "Microsoft.DBforMySQL/flexibleServers"
+                                                             ],
+                                             "name":  "mysql",
+                                             "prefix":  "10.44.0.0/27"
+                                         }
+                                     ]
+                     },
+                     {
+                         "addressSpace":  [
+                                              "10.42.0.0/23"
+                                          ],
+                         "location":  "eastus2",
+                         "name":  "vnet-f2x63scvgkwrq",
+                         "peerings":  [
+                                          {
+                                              "name":  "peer-db-f2x63scvgkwrq",
+                                              "remote":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-f2x63scvgkwrq",
+                                              "state":  "Connected"
+                                          },
+                                          {
+                                              "name":  "peer-db-lvjmf-f2x63scvgkwrq",
+                                              "remote":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-lvjmf-f2x63scvgkwrq",
+                                              "state":  "Connected"
+                                          },
+                                          {
+                                              "name":  "peer-db-gz6te-f2x63scvgkwrq",
+                                              "remote":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-gz6te-f2x63scvgkwrq",
+                                              "state":  "Connected"
+                                          }
+                                      ],
+                         "subnets":  [
+                                         {
+                                             "delegations":  [
+                                                                 "Microsoft.App/environments"
+                                                             ],
+                                             "name":  "container-apps",
+                                             "prefix":  "10.42.0.0/27"
+                                         },
+                                         {
+                                             "delegations":  [
+                                                                 "Microsoft.DBforMySQL/flexibleServers"
+                                                             ],
+                                             "name":  "mysql",
+                                             "prefix":  "10.42.0.32/27"
+                                         }
+                                     ]
+                     },
+                     {
+                         "addressSpace":  [
+                                              "10.43.0.0/24"
+                                          ],
+                         "location":  "westus3",
+                         "name":  "vnet-db-f2x63scvgkwrq",
+                         "peerings":  [
+                                          {
+                                              "name":  "peer-app-f2x63scvgkwrq",
+                                              "remote":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-f2x63scvgkwrq",
+                                              "state":  "Connected"
+                                          }
+                                      ],
+                         "subnets":  [
+                                         {
+                                             "delegations":  [
+                                                                 "Microsoft.DBforMySQL/flexibleServers"
+                                                             ],
+                                             "name":  "mysql",
+                                             "prefix":  "10.43.0.0/27"
+                                         }
+                                     ]
+                     },
+                     {
+                         "addressSpace":  [
+                                              "10.46.0.0/24"
+                                          ],
+                         "location":  "mexicocentral",
+                         "name":  "vnet-db-gz6te-f2x63scvgkwrq",
+                         "peerings":  [
+                                          {
+                                              "name":  "peer-app-gz6te-f2x63scvgkwrq",
+                                              "remote":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-f2x63scvgkwrq",
+                                              "state":  "Connected"
+                                          }
+                                      ],
+                         "subnets":  [
+                                         {
+                                             "delegations":  [
+                                                                 "Microsoft.DBforMySQL/flexibleServers"
+                                                             ],
+                                             "name":  "mysql",
+                                             "prefix":  "10.46.0.0/27"
+                                         }
+                                     ]
+                     }
+                 ],
+    "privateDnsLinks":  [
+                            {
+                                "name":  "link-db-f2x63scvgkwrq",
+                                "registration":  false,
+                                "state":  "Completed",
+                                "vnet":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-f2x63scvgkwrq"
+                            },
+                            {
+                                "name":  "link-db-gz6te-f2x63scvgkwrq",
+                                "registration":  false,
+                                "state":  "Completed",
+                                "vnet":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-gz6te-f2x63scvgkwrq"
+                            },
+                            {
+                                "name":  "link-db-lvjmf-f2x63scvgkwrq",
+                                "registration":  false,
+                                "state":  "Completed",
+                                "vnet":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-db-lvjmf-f2x63scvgkwrq"
+                            },
+                            {
+                                "name":  "link-f2x63scvgkwrq",
+                                "registration":  false,
+                                "state":  "Completed",
+                                "vnet":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Network/virtualNetworks/vnet-f2x63scvgkwrq"
+                            }
+                        ],
+    "deployedImageTagManifest":  {
+                                     "canDelete":  true,
+                                     "canWrite":  true,
+                                     "created":  "2026-12-11T09:10:59.2407732Z",
+                                     "digest":  "sha256:fe00432ff53321491d0c9664b3d8a3d7159632ac670550084bc20e8818308700"
+                                 },
+    "identityRoles":  [
+                          {
+                              "principalType":  "ServicePrincipal",
+                              "role":  "AcrPull",
+                              "scope":  "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourcegroups/rg-production/providers/Microsoft.ContainerRegistry/registries/crf2x63scvgkwrq"
+                          }
+                      ],
+    "keyVault":  {
+                     "accessPolicies":  [
+                                            {
+                                                "objectId":  "768db1e5-dbfd-4fca-94a1-4a03bc657bf7",
+                                                "permissions":  {
+                                                                    "certificates":  null,
+                                                                    "keys":  null,
+                                                                    "secrets":  [
+                                                                                    "get"
+                                                                                ],
+                                                                    "storage":  null
+                                                                }
+                                            }
+                                        ],
+                     "location":  "eastus2",
+                     "name":  "kv-f2x63scvgkwrq",
+                     "publicNetworkAccess":  "Enabled",
+                     "rbac":  false
+                 }
+}

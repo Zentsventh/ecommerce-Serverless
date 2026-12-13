@@ -1,7 +1,7 @@
 {
-  "version": "3.0",
-  "reviewed": "09/12/2026",
-  "scope": "Centro de ayuda de Ferretería Kimora. Documenta la tienda, los módulos vigentes del panel, los procesos de operación y las guías por rol. Las capturas proceden de la aplicación local en funcionamiento; se ocultan las identidades y los datos personales. No se crean compras ni se ejecutan pagos para ilustrar el flujo. La disponibilidad de acciones depende de los permisos, las funciones y las integraciones activas.",
+  "version": "3.1",
+  "reviewed": "10/12/2026",
+  "scope": "Centro de ayuda de Ferretería Kimora. Documenta la tienda, los módulos vigentes del panel, los procesos de operación y las guías por rol. Las capturas proceden de la aplicación local en funcionamiento; las imágenes del checkout son de escritorio y usan datos ficticios. La solicitud de pago se bloqueó antes del servidor para no crear pedidos ni cargos. La disponibilidad de acciones depende de los permisos, las funciones y las integraciones activas.",
   "books": [
     {
       "id": "tienda",
@@ -140,8 +140,8 @@
           "screens": [
             {
               "src": "/images/manuals/checkout-carrito-real.png",
-              "title": "Carrito real de compras",
-              "description": "Vista real con un producto añadido, importe visible y controles de cantidad.",
+              "title": "Carrito de compras en web",
+              "description": "Vista de escritorio con un producto, importe, controles de cantidad y resumen de compra.",
               "callouts": [
                 {
                   "title": "Producto seleccionado",
@@ -156,7 +156,7 @@
                   "text": "Avanza al formulario de entrega sin confirmar todavía el pedido."
                 }
               ],
-              "caption": "Captura directa de la tienda real · datos de demostración · 09/12/2026"
+              "caption": "Captura de escritorio de la tienda local · producto y datos de demostración · 10/12/2026"
             }
           ],
           "outcome": "La selección está lista para completar el checkout."
@@ -191,23 +191,23 @@
           "screens": [
             {
               "src": "/images/manuals/checkout-entrega-real.png",
-              "title": "Datos reales de entrega",
-              "description": "Formulario real para domicilio o retiro, con resumen del pedido.",
+              "title": "Entrega y contacto en web",
+              "description": "Formulario de escritorio con retiro en Ate seleccionado y resumen lateral del pedido.",
               "callouts": [
                 {
-                  "title": "Modalidad",
-                  "text": "Selecciona envío a domicilio o retiro gratuito en la sede Ate."
+                  "title": "Modalidad de entrega",
+                  "text": "La captura muestra retiro gratuito en la sede Ate; el formulario también permite elegir envío a domicilio."
                 },
                 {
-                  "title": "Datos de contacto",
-                  "text": "Completa documento, nombres, celular y correo de confirmación."
+                  "title": "Datos de demostración",
+                  "text": "La interfaz solicita documento, nombres, celular y correo. Los valores visibles son ficticios."
                 },
                 {
-                  "title": "Dirección y resumen",
-                  "text": "Verifica distrito, dirección, costo y total antes de continuar."
+                  "title": "Resumen del pedido",
+                  "text": "Revisa producto, subtotal, modalidad de entrega y total estimado antes de avanzar."
                 }
               ],
-              "caption": "Captura directa del checkout real · datos de demostración · 09/12/2026"
+              "caption": "Captura de escritorio del checkout local · valores ficticios · 10/12/2026"
             }
           ],
           "outcome": "Modalidad, receptor y costo de entrega están confirmados."
@@ -242,23 +242,23 @@
           "screens": [
             {
               "src": "/images/manuals/checkout-pago-real.png",
-              "title": "Confirmación y pago seguro real",
-              "description": "Vista real del paso de pago y el estado efectivo de la pasarela.",
+              "title": "Pago web con Culqi Sandbox",
+              "description": "Vista de escritorio del checkout actual, el resumen y las marcas de tarjeta visibles en Culqi Sandbox.",
               "callouts": [
                 {
                   "title": "Entrega confirmada",
-                  "text": "Verifica receptor, dirección o retiro antes de preparar el pago."
+                  "text": "Verifica receptor y modalidad de entrega; los datos que aparecen en la captura son ficticios."
                 },
                 {
-                  "title": "Medios disponibles",
-                  "text": "El formulario informa medios compatibles, como tarjetas, Yape y PagoEfectivo."
+                  "title": "Culqi Sandbox",
+                  "text": "La tienda identifica el entorno de pruebas y muestra las marcas habilitadas para esta sesión."
                 },
                 {
-                  "title": "Estado de Niubiz",
-                  "text": "Si la pasarela no está disponible, no se debe repetir ni inventar un cobro."
+                  "title": "Antes de pagar",
+                  "text": "Confirma el resultado de Culqi. Si queda incierto, consulta la referencia y no repitas el cobro."
                 }
               ],
-              "caption": "Captura directa del checkout real · estado efectivo de la pasarela · 09/12/2026"
+              "caption": "Captura web de escritorio · valores ficticios · sesión de pago bloqueada para documentar sin crear pedido ni cargo · 10/12/2026"
             }
           ],
           "outcome": "El cliente recibe un resultado del pago o una indicación de cómo resolverlo."

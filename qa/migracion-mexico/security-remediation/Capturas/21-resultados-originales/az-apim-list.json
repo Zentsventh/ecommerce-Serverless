@@ -1,0 +1,78 @@
+﻿[
+  {
+    "additionalLocations": null,
+    "apiVersionConstraint": {
+      "minApiVersion": null
+    },
+    "certificates": null,
+    "createdAtUtc": "2026-12-11T07:35:00.597857+00:00",
+    "customProperties": {
+      "Microsoft.WindowsAzure.ApiManagement.Gateway.Protocols.Server.Http2": "False",
+      "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Backend.Protocols.Ssl30": "False",
+      "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Backend.Protocols.Tls10": "False",
+      "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Backend.Protocols.Tls11": "False",
+      "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Protocols.Tls10": "False",
+      "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Protocols.Tls11": "False"
+    },
+    "developerPortalUrl": null,
+    "disableGateway": false,
+    "enableClientCertificate": null,
+    "etag": "AAAAARZmD+g=",
+    "gatewayRegionalUrl": null,
+    "gatewayUrl": "https://apim-kimora-f2x63scvgkwrq.azure-api.net",
+    "hostnameConfigurations": [
+      {
+        "certificate": null,
+        "certificatePassword": null,
+        "certificateSource": "BuiltIn",
+        "certificateStatus": null,
+        "defaultSslBinding": true,
+        "encodedCertificate": null,
+        "hostName": "apim-kimora-f2x63scvgkwrq.azure-api.net",
+        "identityClientId": null,
+        "keyVaultId": null,
+        "negotiateClientCertificate": false,
+        "type": "Proxy"
+      }
+    ],
+    "id": "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.ApiManagement/service/apim-kimora-f2x63scvgkwrq",
+    "identity": null,
+    "location": "East US 2",
+    "managementApiUrl": null,
+    "name": "apim-kimora-f2x63scvgkwrq",
+    "natGatewayState": "Unsupported",
+    "notificationSenderEmail": "apimgmt-noreply@mail.windowsazure.com",
+    "outboundPublicIpAddresses": null,
+    "platformVersion": "mtv1",
+    "portalUrl": null,
+    "privateEndpointConnections": null,
+    "privateIpAddresses": null,
+    "provisioningState": "Succeeded",
+    "publicIpAddressId": null,
+    "publicIpAddresses": null,
+    "publicNetworkAccess": "Enabled",
+    "publisherEmail": "kimora-academic@example.com",
+    "publisherName": "KIMORA",
+    "resourceGroup": "rg-production",
+    "restore": null,
+    "scmUrl": null,
+    "sku": {
+      "capacity": 0,
+      "name": "Consumption"
+    },
+    "systemData": {
+      "createdAt": "2026-12-11T07:35:00.255818+00:00",
+      "createdBy": "eduardocapcha10@gmail.com",
+      "createdByType": "User",
+      "lastModifiedAt": "2026-12-11T07:35:00.255818+00:00",
+      "lastModifiedBy": "eduardocapcha10@gmail.com",
+      "lastModifiedByType": "User"
+    },
+    "tags": {},
+    "targetProvisioningState": "",
+    "type": "Microsoft.ApiManagement/service",
+    "virtualNetworkConfiguration": null,
+    "virtualNetworkType": "None",
+    "zones": null
+  }
+]

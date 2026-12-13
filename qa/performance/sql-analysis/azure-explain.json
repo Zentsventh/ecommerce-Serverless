@@ -1,0 +1,9 @@
+{
+  "observed_utc": "2026-12-12T22:50:00Z",
+  "time_note": "Marca aproximada; capturado durante la auditoría.",
+  "operation": "EXPLAIN sobre consulta agrupada por marca con ORDER BY CASE por nombre, similar a la consulta de facetas de búsqueda",
+  "result": "SQLSTATE 42000",
+  "limitations": "No se capturó el código específico del motor ni el registro de la petición HTTP; una consulta posterior recibió 429 en la consola de Container Apps, por lo que no se puede declarar demostrada la causa exacta del HTTP 500.",
+  "script": "../diagnose-groupby.ps1",
+  "script_note": "El script actual agrega una comparación sin ORDER BY; esa versión recibió 429 y queda pendiente de ejecución. El resultado anterior corresponde únicamente al EXPLAIN con ORDER BY."
+}

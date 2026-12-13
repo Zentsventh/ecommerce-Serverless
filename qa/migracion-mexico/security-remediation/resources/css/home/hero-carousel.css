@@ -1,0 +1,158 @@
+/* Carrusel principal de portada — sobrio y proporcionado */
+
+.efe-hero-carousel {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: #0b2545;
+    touch-action: pan-y;
+}
+
+.efe-hero-track {
+    display: flex;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .efe-hero-track {
+        transition: none;
+    }
+}
+
+.efe-hero-slide {
+    width: 100%;
+    flex-shrink: 0;
+    aspect-ratio: 2367 / 728;
+}
+
+.efe-hero-slide > a,
+.efe-hero-slide picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.efe-hero-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+
+.efe-hero-slide > .efe-hero-live { display: flex; align-items: center; justify-content: space-between; gap: 30px; padding: 3% max(8%, calc((100% - 1200px) / 2)); background: linear-gradient(115deg, #003670, #0059a9); color: #fff; text-decoration: none; }
+.efe-hero-live-copy { max-width: 620px; min-width: 0; }
+.efe-hero-live-kicker { display: inline-block; padding: 6px 10px; border-radius: 6px; background: #f59e0b; color: #102a43; font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; }
+.efe-hero-live h2 { margin: 12px 0; font-size: clamp(24px, 3vw, 42px); line-height: 1.1; color: #fff; }
+.efe-hero-live-price { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.efe-hero-live-price strong { font-size: clamp(24px, 2.6vw, 38px); }
+.efe-hero-live-price del { color: #d4e4f4; }
+.efe-hero-live-action { display: inline-block; margin-top: 16px; padding: 10px 16px; border-radius: 8px; background: #fff; color: #004797; font-size: 14px; font-weight: 750; }
+.efe-hero-live-image { width: min(30%, 270px); height: min(78%, 250px); padding: 10px; border-radius: 14px; background: #fff; }
+.efe-hero-live-image img { object-fit: contain; }
+
+.efe-hero-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #ffffff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.efe-hero-arrow:hover {
+    background: #004797;
+    border-color: rgba(255, 255, 255, 0.55);
+}
+
+.efe-hero-arrow--prev {
+    left: 16px;
+}
+
+.efe-hero-arrow--next {
+    right: 16px;
+}
+
+.efe-hero-controls-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.efe-hero-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.efe-hero-dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.45);
+    cursor: pointer;
+    transition: width 0.22s ease, background-color 0.22s ease;
+}
+
+.efe-hero-dot.is-active {
+    width: 20px;
+    background: #ffffff;
+}
+
+.hero-autoplay-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0;
+    color: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+}
+
+.hero-autoplay-toggle:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.efe-hero-carousel button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+    .efe-hero-slide {
+        aspect-ratio: 4 / 3;
+    }
+    .efe-hero-arrow {
+        display: none;
+    }
+    .efe-hero-controls-bar {
+        bottom: 8px;
+    }
+}

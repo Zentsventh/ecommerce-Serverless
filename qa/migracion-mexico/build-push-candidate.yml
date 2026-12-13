@@ -1,0 +1,91 @@
+# Preparación local: no es un workflow activo de GitHub Actions.
+# Su instalación y ejecución deben revisarse y autorizarse por separado.
+name: Build and push candidate image only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    env:
+      EXPECTED_COMMIT: e9bff37b58d08035a6e4a14b86079cc9f59117cc
+      REGISTRY_NAME: crf2x63scvgkwrq
+      REGISTRY_SERVER: crf2x63scvgkwrq.azurecr.io
+      IMAGE_REPOSITORY: ecommerce-serverless/web-candidate
+
+    steps:
+      - name: Checkout exact reviewed application commit
+        uses: actions/checkout@v5
+        with:
+          ref: e9bff37b58d08035a6e4a14b86079cc9f59117cc
+          persist-credentials: false
+
+      - name: Verify source commit and prepare unique image reference
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_commit="$(git rev-parse HEAD)"
+          if [[ "$actual_commit" != "$EXPECTED_COMMIT" ]]; then
+            echo '::error::Checkout does not match the reviewed commit.'
+            exit 1
+          fi
+          tag="candidate-${EXPECTED_COMMIT:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          image="${REGISTRY_SERVER}/${IMAGE_REPOSITORY}:${tag}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Source commit: $actual_commit"
+          echo "Candidate image: $image"
+
+      - name: Build image on the GitHub runner
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker build --pull --label "org.opencontainers.image.revision=$EXPECTED_COMMIT" --tag "$IMAGE_REF" .
+
+      - name: Authenticate with Azure using GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to the existing ACR
+        run: az acr login --name "$REGISTRY_NAME" --only-show-errors
+
+      - name: Push unique candidate tag
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.image }}
+        run: docker push "$IMAGE_REF"
+
+      - name: Resolve and record registry digest
+        env:
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest=''
+          for attempt in 1 2 3 4 5; do
+            digest="$(az acr repository show --name "$REGISTRY_NAME" --image "${IMAGE_REPOSITORY}:${IMAGE_TAG}" --query digest --output tsv --only-show-errors)" || digest=''
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] && break
+            sleep 3
+          done
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo '::error::Image may have been pushed, but its registry digest could not be verified.'
+            exit 1
+          fi
+          immutable_image="${REGISTRY_SERVER}/${IMAGE_REPOSITORY}@${digest}"
+          printf 'Candidate image: %s\nSource commit: %s\n' "$immutable_image" "$EXPECTED_COMMIT"
+          {
+            echo '### Candidate image (not deployed)'
+            printf -- '- Commit: `%s`\n' "$EXPECTED_COMMIT"
+            printf -- '- Immutable image: `%s`\n' "$immutable_image"
+          } >> "$GITHUB_STEP_SUMMARY"

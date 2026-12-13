@@ -1,0 +1,6 @@
+Primera comprobación HTTP, anterior a la serie de muestras registrada en http-samples.jsonl; una solicitud por sitio, sin guardar cuerpos ni cookies. Las cifras provienen de curl y no tienen marca de tiempo individual.
+
+cPanel: HTTP 200, DNS 0.068154 s, TCP 0.274989 s, TLS acumulado 0.582559 s, TTFB 1.587371 s, total 2.235722 s, 105435 bytes.
+Azure: HTTP 200, DNS 0.119129 s, TCP 0.214435 s, TLS acumulado 0.396915 s, TTFB 4.547822 s, total 4.850291 s, 105891 bytes.
+
+Esta comprobación no usó --compressed; no comparar directamente los bytes con la serie posterior, que sí lo usó.

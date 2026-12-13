@@ -1,0 +1,237 @@
+{
+  "captured": "2026-12-09",
+  "note": "Capturas directas del navegador en la aplicación local. Las pantallas administrativas ocultan identidades y datos personales. No se crean compras ni se ejecutan pagos.",
+  "screens": [
+    {
+      "id": "cuenta-cliente",
+      "component": "Auth/Login",
+      "route": "/perfil → /login sin sesión",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "login-cliente",
+      "component": "Auth/Login",
+      "route": "/login",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "dashboard",
+      "component": "Admin/Inicio",
+      "route": "/admin",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "catalogo",
+      "component": "Catalogo",
+      "route": "/catalogo",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "producto",
+      "component": "Producto",
+      "route": "/producto/taladro-percutor-crown-1-2-600w",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "carrito",
+      "component": "Cart",
+      "route": "/carrito",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "seguimiento",
+      "component": "Seguimiento",
+      "route": "/seguimiento",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "acceso",
+      "component": "Admin/Login",
+      "route": "/admin/login",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "productos",
+      "component": "Admin/Products/Index",
+      "route": "/admin/products",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "inventario",
+      "component": "Admin/Inventario/Dashboard",
+      "route": "/admin/inventario",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "kardex",
+      "component": "Admin/Inventario/Movimientos",
+      "route": "/admin/inventario/movimientos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "pedidos",
+      "component": "Admin/Pedidos/Index",
+      "route": "/admin/pedidos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "pos",
+      "component": "Admin/Pos/Index",
+      "route": "/admin/pos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "clientes",
+      "component": "Admin/Clientes/Index",
+      "route": "/admin/clientes",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "inbox",
+      "component": "Admin/Inbox/Index",
+      "route": "/admin/inbox",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "roles",
+      "component": "Admin/Roles/Index",
+      "route": "/admin/roles",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "permisos",
+      "component": "Admin/Roles/Edit",
+      "route": "/admin/roles/2/edit",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "trabajadores",
+      "component": "Admin/Trabajadores/Index",
+      "route": "/admin/trabajadores",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "panel-rol-admin",
+      "component": "Admin/Inicio",
+      "route": "/admin",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "panel-rol-administracion",
+      "component": "Admin/Inicio",
+      "route": "/admin",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "panel-rol-cajero",
+      "component": "Admin/Pos/Index",
+      "route": "/admin/pos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "panel-rol-almacen",
+      "component": "Admin/Inventario/Dashboard",
+      "route": "/admin/inventario",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "panel-rol-atencion",
+      "component": "Admin/Inbox/Index",
+      "route": "/admin/inbox",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "pos-cajero",
+      "component": "Admin/Pos/Index",
+      "route": "/admin/pos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "inventario-almacen",
+      "component": "Admin/Inventario/Dashboard",
+      "route": "/admin/inventario",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "kardex-almacen",
+      "component": "Admin/Inventario/Movimientos",
+      "route": "/admin/inventario/movimientos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "inbox-atencion",
+      "component": "Admin/Inbox/Index",
+      "route": "/admin/inbox",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "pedidos-atencion",
+      "component": "Admin/Pedidos/Index",
+      "route": "/admin/pedidos",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "analiticas",
+      "component": "Admin/Analiticas/Index",
+      "route": "/admin/analiticas",
+      "source": "anonymized",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "inicio-tienda-v2",
+      "component": "Home",
+      "route": "/",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "checkout-carrito-real",
+      "component": "Cart",
+      "route": "/carrito",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "checkout-entrega-real",
+      "component": "Checkout",
+      "route": "/checkout",
+      "source": "live",
+      "captured": "2026-12-09"
+    },
+    {
+      "id": "checkout-pago-real",
+      "component": "Checkout",
+      "route": "/checkout",
+      "source": "live",
+      "captured": "2026-12-09"
+    }
+  ]
+}

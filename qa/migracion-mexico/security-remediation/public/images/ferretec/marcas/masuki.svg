@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100" role="img" aria-label="MASUKI">
+  <title>MASUKI</title>
+  <!-- Emblema circular superior M + escudo alado rojo basado en el sello real de los equipos MASUKI -->
+  <circle cx="120" cy="27" r="22" fill="#C9182B"/>
+  <circle cx="120" cy="27" r="18.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+  <text x="120" y="34" text-anchor="middle" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="900" font-style="italic">M</text>
+  <path d="M12 40 H228 V68 L120 88 L12 68 Z" fill="#C9182B"/>
+  <path d="M18 44.5 H222 V65 L120 82.5 L18 65 Z" fill="none" stroke="#ffffff" stroke-width="2"/>
+  <text x="120" y="65" text-anchor="middle" fill="#ffffff" font-family="Impact, 'Arial Black', Arial, sans-serif" font-size="28" font-weight="900" letter-spacing="2">MASUKI</text>
+</svg>

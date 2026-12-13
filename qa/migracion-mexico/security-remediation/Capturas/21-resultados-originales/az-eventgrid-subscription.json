@@ -1,0 +1,35 @@
+﻿{
+  "deadLetterDestination": null,
+  "deadLetterWithResourceIdentity": null,
+  "deliveryWithResourceIdentity": null,
+  "destination": {
+    "endpointType": "StorageQueue",
+    "queueMessageTimeToLiveInSeconds": null,
+    "queueName": "image-events",
+    "resourceId": "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.Storage/storageAccounts/stf2x63scvgkwrq"
+  },
+  "eventDeliverySchema": "EventGridSchema",
+  "expirationTimeUtc": null,
+  "filter": {
+    "advancedFilters": null,
+    "enableAdvancedFilteringOnArrays": null,
+    "includedEventTypes": [
+      "Microsoft.Storage.BlobCreated"
+    ],
+    "isSubjectCaseSensitive": true,
+    "subjectBeginsWith": "/blobServices/default/containers/private/blobs/image-originals/productos/",
+    "subjectEndsWith": ""
+  },
+  "id": "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.EventGrid/systemTopics/images-f2x63scvgkwrq/eventSubscriptions/product-originals",
+  "labels": null,
+  "name": "product-originals",
+  "provisioningState": "Succeeded",
+  "resourceGroup": "rg-production",
+  "retryPolicy": {
+    "eventTimeToLiveInMinutes": 60,
+    "maxDeliveryAttempts": 3
+  },
+  "systemData": null,
+  "topic": "/subscriptions/01186051-6113-46f7-abc5-71a3d1acb52d/resourceGroups/rg-production/providers/Microsoft.EventGrid/systemTopics/images-f2x63scvgkwrq",
+  "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions"
+}

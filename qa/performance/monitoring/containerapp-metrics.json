@@ -1,0 +1,245 @@
+﻿[
+  {
+    "data": [
+      {
+        "timeStamp": "2026-12-12T21:32:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:37:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:42:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:47:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:52:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:57:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:02:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:07:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:12:00Z"
+      },
+      {
+        "average": 13326662.0,
+        "timeStamp": "2026-12-12T22:17:00Z"
+      },
+      {
+        "average": 4437667.0,
+        "timeStamp": "2026-12-12T22:22:00Z"
+      },
+      {
+        "average": 4057869.6,
+        "timeStamp": "2026-12-12T22:27:00Z"
+      }
+    ],
+    "name": "UsageNanoCores",
+    "unit": "NanoCores"
+  },
+  {
+    "data": [
+      {
+        "timeStamp": "2026-12-12T21:32:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:37:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:42:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:47:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:52:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:57:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:02:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:07:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:12:00Z"
+      },
+      {
+        "average": 208091818.66666666,
+        "timeStamp": "2026-12-12T22:17:00Z"
+      },
+      {
+        "average": 224814284.8,
+        "timeStamp": "2026-12-12T22:22:00Z"
+      },
+      {
+        "average": 232599961.6,
+        "timeStamp": "2026-12-12T22:27:00Z"
+      }
+    ],
+    "name": "WorkingSetBytes",
+    "unit": "Bytes"
+  },
+  {
+    "data": [
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:32:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:37:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:42:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:47:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:52:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:57:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T22:02:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T22:07:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T22:12:00Z"
+      },
+      {
+        "average": 0.8,
+        "timeStamp": "2026-12-12T22:17:00Z"
+      },
+      {
+        "average": 1.0,
+        "timeStamp": "2026-12-12T22:22:00Z"
+      },
+      {
+        "average": 1.0,
+        "timeStamp": "2026-12-12T22:27:00Z"
+      }
+    ],
+    "name": "Replicas",
+    "unit": "Count"
+  },
+  {
+    "data": [
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:32:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:37:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:42:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:47:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:52:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T21:57:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T22:02:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T22:07:00Z"
+      },
+      {
+        "average": 0.0,
+        "timeStamp": "2026-12-12T22:12:00Z"
+      },
+      {
+        "average": 15.375,
+        "timeStamp": "2026-12-12T22:17:00Z"
+      },
+      {
+        "average": 15.25,
+        "timeStamp": "2026-12-12T22:22:00Z"
+      },
+      {
+        "average": 1.25,
+        "timeStamp": "2026-12-12T22:27:00Z"
+      }
+    ],
+    "name": "Requests",
+    "unit": "Count"
+  },
+  {
+    "data": [
+      {
+        "timeStamp": "2026-12-12T21:32:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:37:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:42:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:47:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:52:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T21:57:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:02:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:07:00Z"
+      },
+      {
+        "timeStamp": "2026-12-12T22:12:00Z"
+      },
+      {
+        "average": 1091.25,
+        "timeStamp": "2026-12-12T22:17:00Z"
+      },
+      {
+        "average": 434.0,
+        "timeStamp": "2026-12-12T22:22:00Z"
+      },
+      {
+        "average": 3141.0,
+        "timeStamp": "2026-12-12T22:27:00Z"
+      }
+    ],
+    "name": "ResponseTime",
+    "unit": "MilliSeconds"
+  }
+]

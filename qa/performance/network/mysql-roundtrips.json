@@ -1,0 +1,10 @@
+{
+  "observed_utc": "2026-12-12T22:49:00Z",
+  "time_note": "Marca aproximada; salida capturada durante la auditoría.",
+  "source": "PHP CLI dentro de revisión activa de Container Apps, conexión configurada por Laravel",
+  "destination": "Azure MySQL Flexible Server privado en Mexico Central",
+  "connection_ms": 358.54,
+  "select_1_ms": [91.67, 91.65, 92.45, 91.44, 91.78],
+  "method": "Conexión nueva y cinco consultas SELECT 1 secuenciales sobre esa conexión; no mide planes o datos de clientes.",
+  "script": "../measure-db-latency.ps1"
+}

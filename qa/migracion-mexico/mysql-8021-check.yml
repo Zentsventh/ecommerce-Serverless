@@ -1,0 +1,104 @@
+# Copia de preparación: no es un workflow activo bajo .github/workflows.
+# No publicar ni ejecutar sin revisar los cambios y seleccionar el commit exacto.
+name: MySQL 8.0.21 - catalog and critical regression
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Full commit SHA to test, containing the catalog regression
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mysql-8021:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0.21
+        env:
+          MYSQL_ROOT_PASSWORD: testing
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: ferreteria_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptesting"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      DB_CONNECTION: mysql
+      DB_URL: ''
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ferreteria_test
+      DB_USERNAME: root
+      DB_PASSWORD: testing
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BROADCAST_CONNECTION: log
+      CHATBOT_SEMANTIC_SEARCH: 'false'
+      GEMINI_API_KEY: ''
+      GEMINI_API_KEY_SECONDARY: ''
+
+    steps:
+      - name: Require an exact commit SHA
+        env:
+          REQUESTED_COMMIT: ${{ inputs.commit_sha }}
+        run: |
+          if [[ ! "$REQUESTED_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo 'commit_sha must be a 40-character hexadecimal SHA.' >&2
+            exit 1
+          fi
+
+      - name: Checkout the requested revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Confirm the required regression is present
+        run: |
+          test -f tests/Feature/CatalogSearchAggregationTest.php
+          test -f phpunit.mysql.xml
+          grep -F 'tests/Feature/CatalogSearchAggregationTest.php' phpunit.mysql.xml
+          git rev-parse HEAD
+          docker image inspect mysql:8.0.21 --format '{{json .RepoDigests}}'
+
+      - name: Install PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, dom, fileinfo, gd, mbstring, mysqlnd, openssl, pdo_mysql, xml, zip
+          tools: composer:v2
+
+      - name: Confirm disposable database version and strict aggregation mode
+        run: |
+          php -r '
+            $pdo = new PDO("mysql:host=127.0.0.1;port=3306;dbname=ferreteria_test", "root", "testing", [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $row = $pdo->query("SELECT VERSION() AS version, @@SESSION.sql_mode AS sql_mode")->fetch(PDO::FETCH_ASSOC);
+            echo "MySQL version: ".$row["version"]."\nSQL mode: ".$row["sql_mode"]."\n";
+            if (!preg_match("/^8\\.0\\.21(?:-|$)/", $row["version"]) || !in_array("ONLY_FULL_GROUP_BY", explode(",", $row["sql_mode"]), true)) { exit(1); }
+          '
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare a disposable Laravel configuration
+        run: |
+          cp .env.example .env
+          php artisan config:clear
+          php artisan key:generate --force
+
+      - name: Run catalog regression and critical MySQL suite
+        run: php vendor/bin/phpunit --configuration=phpunit.mysql.xml

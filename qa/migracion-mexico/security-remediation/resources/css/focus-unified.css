@@ -1,0 +1,42 @@
+/*
+ * Foco unificado de campos de formulario (panel, tienda y autenticación).
+ *
+ * Problema: varias hojas dibujaban un anillo propio (border + box-shadow) y, a la vez,
+ * una regla global :focus-visible añadía un `outline` -> se veían DOS bordes.
+ * Solución: en campos de texto el `outline` nativo se anula y queda UN solo anillo
+ * (el borde + sombra de cada componente, o este anillo base si el componente no define uno).
+ * Botones, enlaces, casillas y radios conservan su indicador de foco accesible.
+ */
+
+:is(
+  .panel-shell, .team-workspace, .team-call-room, .omni-workspace,
+  .knowledge-page, .account-page, .storefront, .auth-page-wrapper, .admin-layout, #app
+) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+  select,
+  textarea
+):is(:focus, :focus-visible) {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+
+/* Anillo base (especificidad 0): sólo aplica si el campo no define su propio estilo de foco. */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="search"]),
+  select,
+  textarea
+):focus-visible {
+  border-color: #004797;
+  box-shadow: 0 0 0 3px rgba(0, 71, 151, 0.15);
+}
+
+/* Campos dentro de contenedores de búsqueda que ya dibujan su propio anillo en el wrapper. */
+:where([class*="search"], [role="search"]) :where(input):focus-visible {
+  box-shadow: none;
+}
+
+/* Un solo anillo cuando el foco está en un grupo (select + input de documento, etc.). */
+:where(.premium-form-group, .form-row, .purchase-field) :where(input, select):focus-visible {
+  position: relative;
+  z-index: 1;
+}

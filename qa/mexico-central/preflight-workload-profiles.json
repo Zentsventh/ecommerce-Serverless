@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "existingVnetName": { "type": "string", "defaultValue": "vnet-db-gz6te-f2x63scvgkwrq" },
+    "subnetName": { "type": "string", "defaultValue": "aca-preflight-only" },
+    "environmentName": { "type": "string", "defaultValue": "aca-mexico-preflight-only" }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2024-05-01",
+      "name": "[format('{0}/{1}', parameters('existingVnetName'), parameters('subnetName'))]",
+      "properties": {
+        "addressPrefix": "10.46.0.32/27",
+        "delegations": [
+          { "name": "aca-delegation", "properties": { "serviceName": "Microsoft.App/environments" } }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2024-03-01",
+      "name": "[parameters('environmentName')]",
+      "location": "mexicocentral",
+      "dependsOn": [ "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('existingVnetName'), parameters('subnetName'))]" ],
+      "properties": {
+        "vnetConfiguration": {
+          "infrastructureSubnetId": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('existingVnetName'), parameters('subnetName'))]",
+          "internal": false
+        },
+        "workloadProfiles": [ { "name": "Consumption", "workloadProfileType": "Consumption" } ]
+      }
+    }
+  ]
+}

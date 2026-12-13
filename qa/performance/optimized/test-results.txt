@@ -1,0 +1,19 @@
+Registro de ejecución local de PHPUnit — 12/12/2026
+
+Configuración: copia aislada del proyecto Serverless, PHP 8.3.33, PHPUnit 11.5.57.
+Primera selección sin APP_KEY: 60 pruebas, 25 errores MissingAppKeyException y 3 riesgos; la copia no tenía .env de prueba.
+Selección repetida con APP_KEY temporal de prueba y SQLite en memoria:
+  --filter CommerceLogicTest|CatalogSearchAggregationTest|StorefrontIntegrityTest
+  OK (60 tests, 395 assertions)
+
+CatalogSearchAggregationTest antes de quitar los ORDER BY:
+  SQLite: FAIL, la consulta de facetas incluye ORDER BY.
+  MariaDB 10.4 aislada: FAIL, la consulta de facetas incluye ORDER BY.
+Después:
+  SQLite: OK (1 test, 5 assertions)
+  MariaDB 10.4 aislada: OK (1 test, 5 assertions)
+
+Las trazas de MariaDB se guardaron en ../sql-analysis/mariadb-before.txt y mariadb-after.txt.
+CI GitHub Actions 49037213821, commit e9bff37b58d08035a6e4a14b86079cc9f59117cc:
+  Application (8.3): success; MySQL Strict (MySQL 8.4): success.
+No se desplegó la imagen modificada; Azure reporta MySQL 8.0.21.
