@@ -5,14 +5,43 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Services\Catalog\CatalogQueryService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CatalogSearchAggregationTest extends TestCase
 {
-    use RefreshDatabase;
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Only the disposable GitHub Actions service is permitted. Never run any
+        // migrations, DROP, TRUNCATE, or destructive cleanup in this test.
+        if (getenv('GITHUB_ACTIONS') !== 'true'
+            || config('database.default') !== 'mysql'
+            || config('database.connections.mysql.host') !== '127.0.0.1'
+            || config('database.connections.mysql.database') !== 'ferreteria_test') {
+            throw new \RuntimeException('This fixture only runs against the disposable GitHub Actions service.');
+        }
+        $this->assertStringStartsWith('8.0.21', DB::selectOne('SELECT VERSION() AS version')->version);
+        $this->assertStringContainsString('ONLY_FULL_GROUP_BY', DB::selectOne('SELECT @@SESSION.sql_mode AS mode')->mode);
+
+        $schema = [
+            'CREATE TABLE marca (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(255), deleted_at TIMESTAMP NULL)',
+            'CREATE TABLE categoria (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(255), slug VARCHAR(255), activa BOOLEAN, categoria_padre_id BIGINT UNSIGNED NULL, orden INT DEFAULT 0, deleted_at TIMESTAMP NULL)',
+            'CREATE TABLE producto (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(255), descripcion TEXT NULL, sku_base VARCHAR(255), marca_id BIGINT UNSIGNED, activo BOOLEAN, retiro_tienda BOOLEAN DEFAULT 0, envio_domicilio BOOLEAN DEFAULT 1, deleted_at TIMESTAMP NULL, created_at TIMESTAMP NULL)',
+            'CREATE TABLE producto_categoria (producto_id BIGINT UNSIGNED, categoria_id BIGINT UNSIGNED)',
+            'CREATE TABLE producto_especificaciones (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, producto_id BIGINT UNSIGNED, clave VARCHAR(255), valor VARCHAR(255))',
+            'CREATE TABLE variante (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, producto_id BIGINT UNSIGNED, activo BOOLEAN, precio DECIMAL(12,2), deleted_at TIMESTAMP NULL)',
+            'CREATE TABLE producto_imagen (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, producto_id BIGINT UNSIGNED, orden INT DEFAULT 0)',
+            'CREATE TABLE stock_almacen (variante_id BIGINT UNSIGNED, almacen_id BIGINT UNSIGNED, cantidad INT)',
+            'CREATE TABLE reservas_stock (variante_id BIGINT UNSIGNED, cantidad INT, expires_at DATETIME, session_id VARCHAR(255))',
+            'CREATE TABLE configuracion_sitio (clave VARCHAR(255), valor TEXT NULL)',
+            'CREATE TABLE banners (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, activo BOOLEAN, posicion VARCHAR(255), fecha_inicio DATETIME NULL, fecha_fin DATETIME NULL, orden INT DEFAULT 0)',
+        ];
+        foreach ($schema as $sql) {
+            DB::statement($sql);
+        }
+    }
 
     public function test_search_facets_do_not_inherit_relevance_order_and_results_keep_it(): void
     {
