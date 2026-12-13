@@ -108,3 +108,7 @@ Pruebas específicas: `php artisan test --filter="OptimizedImagesTest|ImageMaint
 ## Integraciones externas
 
 Correo, Niubiz, Meta y otros proveedores requieren credenciales y configuración propias. `MAIL_MAILER=log` registra correos sin entregarlos; `NIUBIZ_ENV=sandbox` sirve para pruebas. Las funciones con estado `INTEGRATION_PENDING` permanecen pendientes de validación externa. No se deben presentar compras o mensajes de prueba como operaciones reales.
+
+# Despliegue Azure
+
+La arquitectura administrada, los costos, el flujo de GitHub Actions, la importación SQL y la recuperación están en [docs/azure-deployment.md](docs/azure-deployment.md). No ejecutes despliegues antes de aprobar el presupuesto y preparar las credenciales.

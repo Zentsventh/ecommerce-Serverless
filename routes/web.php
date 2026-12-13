@@ -37,6 +37,13 @@ use App\Http\Controllers\StorePasswordController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+// Preserve legacy /storage/... links after public uploads move to Azure Blob.
+Route::get('/storage/{path}', function (string $path) {
+    abort_unless(config('filesystems.disks.public.driver') === 'azure', 404);
+    abort_if(str_contains($path, '..') || str_starts_with($path, '/'), 404);
+    return redirect()->away(\Illuminate\Support\Facades\Storage::disk('public')->url($path), 302);
+})->where('path', '.*');
+
 // ==========================================
 // RUTAS PÚBLICAS Y DE TIENDA
 // ==========================================

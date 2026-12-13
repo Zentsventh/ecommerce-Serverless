@@ -38,16 +38,24 @@ return [
         ],
 
         'local' => [
-            'driver' => 'local',
+            'driver' => env('AZURE_FILESYSTEM_ENABLED', false) ? 'azure' : 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'name' => env('AZURE_STORAGE_NAME'),
+            'key' => env('AZURE_STORAGE_KEY'),
+            'container' => env('AZURE_STORAGE_PRIVATE_CONTAINER', 'private'),
+            'is_public' => false,
+            'serve' => ! env('AZURE_FILESYSTEM_ENABLED', false),
             'throw' => false,
             'report' => false,
         ],
 
         'public' => [
-            'driver' => 'local',
+            'driver' => env('AZURE_FILESYSTEM_ENABLED', false) ? 'azure' : 'local',
             'root' => storage_path('app/public'),
+            'name' => env('AZURE_STORAGE_NAME'),
+            'key' => env('AZURE_STORAGE_KEY'),
+            'container' => env('AZURE_STORAGE_CONTAINER', 'media'),
+            'is_public' => true,
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
             'visibility' => 'public',
             'throw' => false,

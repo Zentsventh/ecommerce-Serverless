@@ -20,10 +20,16 @@ Schedule::command('app:clear-expired-reservations')->everyFifteenMinutes();
 // Verificar stock bajo cada mañana
 Schedule::command('stock:check-alerts')->dailyAt('08:00');
 Schedule::command('store:integrity-check')->dailyAt('07:00')->withoutOverlapping();
-Schedule::command('store:database-backup')->dailyAt('01:00')->withoutOverlapping();
-Schedule::command('store:database-backup --verify')->weeklyOn(0, '02:00')->withoutOverlapping();
+// Azure jobs keep their temporary dump locally for verification and upload the
+// encrypted artifact and manifest to the configured private Blob disk.
+if (! env('AZURE_FILESYSTEM_ENABLED', false) || config('database_operations.offsite_disk')) {
+    Schedule::command('store:database-backup')->dailyAt('01:00')->withoutOverlapping();
+    Schedule::command('store:database-backup --verify')->weeklyOn(0, '02:00')->withoutOverlapping();
+}
+if (! env('AZURE_FILESYSTEM_ENABLED', false)) {
+    Schedule::command('store:archive-binlogs')->everyFifteenMinutes()->withoutOverlapping();
+}
 Schedule::command('store:prune-operational')->dailyAt('03:00')->withoutOverlapping();
-Schedule::command('store:archive-binlogs')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('store:review-payment-attempts')->everyMinute()->withoutOverlapping();
 Schedule::command('payments:reconcile --provider=culqi')->everyTenMinutes()->withoutOverlapping();
 Schedule::call(fn () => \App\Services\Orders\StorefrontTaskService::recover())

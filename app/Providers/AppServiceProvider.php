@@ -9,7 +9,7 @@ use App\Observers\PedidoObserver;
 use AzureOss\Storage\Blob\BlobServiceClient;
 use AzureOss\Storage\BlobFlysystem\AzureBlobStorageAdapter;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Filesystem\FilesystemAdapter;
+use App\Support\AzureFilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
@@ -122,7 +122,7 @@ class AppServiceProvider extends ServiceProvider
                 isPublicContainer: (bool) ($config['is_public'] ?? true)
             );
 
-            return new FilesystemAdapter(
+            return new AzureFilesystemAdapter(
                 new Filesystem($adapter, $config),
                 $adapter,
                 $config

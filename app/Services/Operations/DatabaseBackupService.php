@@ -27,6 +27,8 @@ final class DatabaseBackupService
         if (in_array($config['host'], ['127.0.0.1', 'localhost'], true)) {
             $isMaria = str_contains(strtolower((string) (DB::selectOne('SELECT VERSION() as v')->v ?? '')), 'mariadb');
             file_put_contents($path, $isMaria ? "ssl=0\n" : "ssl-mode=DISABLED\n", FILE_APPEND);
+        } else {
+            file_put_contents($path, "ssl-ca=/etc/ssl/certs/ca-certificates.crt\nssl-verify-server-cert\n", FILE_APPEND);
         }
         chmod($path, 0600);
         return $path;
@@ -103,7 +105,14 @@ final class DatabaseBackupService
                 if ($restored->table($table)->count() !== $count) throw new \RuntimeException('Conteo restaurado diferente: '.$table);
             }
             $manifest['last_restore_verified_at'] = now()->toIso8601String();
-            file_put_contents($manifestPath, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+            $manifestJson = json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+            file_put_contents($manifestPath, $manifestJson);
+            $manifestName = basename($manifest['file'], '.sql.gz.enc').'.json';
+            foreach (array_unique(array_filter([config('database_operations.offsite_disk'), config('database_operations.secondary_disk')])) as $disk) {
+                if (!Storage::disk($disk)->put('database-backups/'.$manifestName, $manifestJson)) {
+                    throw new \RuntimeException('Falló la actualización del manifiesto remoto del respaldo verificado.');
+                }
+            }
             return ['verified_tables' => count($manifest['tables']), 'verified_at' => $manifest['last_restore_verified_at']];
         } finally {
             DB::purge('backup_verification');

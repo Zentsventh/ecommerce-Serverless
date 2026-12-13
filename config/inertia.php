@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // SSR needs a separate Node service; this deployment renders via the client.
+    'ssr' => ['enabled' => env('INERTIA_SSR_ENABLED', false)],
     // Match the actual directory casing on the Linux server and CI runners.
     'pages' => [
         'ensure_pages_exist' => false,
