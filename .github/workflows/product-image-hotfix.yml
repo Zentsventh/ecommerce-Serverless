@@ -1,0 +1,83 @@
+name: Product image hotfix
+
+on:
+  push:
+    branches: [fix/producto-imagen-azure]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: product-image-hotfix-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, dom, fileinfo, gd, intl, mbstring, pdo_sqlite, sqlite3, xml, zip
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate --force
+      - run: php artisan test tests/Feature/OptimizedImagesTest.php
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      REGISTRY: crf2x63scvgkwrq.azurecr.io
+      REPOSITORY: ecommerce-serverless/web-candidate
+      OLD_DIGEST: sha256:4587419c76e325a6de82d83cb7d9b30f0416310217dbca0eb90efb621a8b226e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Check running image and build the reviewed patch
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          old_image="$REGISTRY/$REPOSITORY@$OLD_DIGEST"
+          current="$(az containerapp show -g rg-production -n web-kimora-mexico --query 'properties.template.containers[0].image' -o tsv)"
+          if [[ "$current" != "$old_image" ]]; then
+            echo '::error::The running image changed; review the deployment before proceeding.'
+            exit 1
+          fi
+          az acr login --name crf2x63scvgkwrq --only-show-errors
+          image="$REGISTRY/$REPOSITORY:product-image-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}"
+          docker build --file docker/Dockerfile.product-image-hotfix --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image" .
+          docker push "$image"
+          digest="$(az acr repository show --name crf2x63scvgkwrq --image "${image#"$REGISTRY/"}" --query digest -o tsv)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "immutable=$REGISTRY/$REPOSITORY@$digest" >> "$GITHUB_OUTPUT"
+      - name: Deploy image and check public endpoints
+        env:
+          IMAGE: ${{ steps.image.outputs.immutable }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          old_image="$REGISTRY/$REPOSITORY@$OLD_DIGEST"
+          az containerapp update -g rg-production -n web-kimora-mexico --image "$IMAGE" --only-show-errors -o none
+          for attempt in {1..18}; do
+            health="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://serverless.ferreteriakimora.me/up || true)"
+            page="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://serverless.ferreteriakimora.me/admin/products/create || true)"
+            if [[ "$health" == 200 && ( "$page" == 200 || "$page" == 302 || "$page" == 303 ) ]]; then
+              printf 'Deployed image: %s\nHealth: %s; admin page: %s\n' "$IMAGE" "$health" "$page" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo '::error::Health checks failed; restoring the previous image.'
+          az containerapp update -g rg-production -n web-kimora-mexico --image "$old_image" --only-show-errors -o none
+          exit 1

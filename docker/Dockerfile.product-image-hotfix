@@ -1,0 +1,4 @@
+FROM crf2x63scvgkwrq.azurecr.io/ecommerce-serverless/web-candidate@sha256:4587419c76e325a6de82d83cb7d9b30f0416310217dbca0eb90efb621a8b226e
+
+COPY --chown=www-data:www-data app/Services/Media/OptimizedImageService.php /var/www/html/app/Services/Media/OptimizedImageService.php
+COPY --chown=www-data:www-data app/Services/Admin/Product/ImageUploadService.php /var/www/html/app/Services/Admin/Product/ImageUploadService.php
