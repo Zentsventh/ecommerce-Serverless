@@ -95,7 +95,9 @@ final class OptimizedImageService
                 throw new \RuntimeException('No se pudo conservar el original de la imagen.');
             }
         } finally {
-            fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
             $disk->delete($temporary);
         }
     }

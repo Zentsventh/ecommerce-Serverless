@@ -70,7 +70,9 @@ class ImageUploadService
                 throw new \RuntimeException('No se pudo recuperar la imagen anterior.');
             }
         } finally {
-            fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
     }
 }

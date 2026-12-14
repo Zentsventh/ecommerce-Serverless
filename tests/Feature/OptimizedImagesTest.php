@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ProductoImagen;
 use App\Rules\ProductImageInput;
+use App\Services\Admin\Product\ImageUploadService;
 use App\Services\Media\OptimizedImageService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -101,6 +102,42 @@ class OptimizedImagesTest extends TestCase
         Storage::shouldReceive('disk')->with('local')->andReturn($private);
         $this->expectException(\RuntimeException::class);
         app(OptimizedImageService::class)->store(UploadedFile::fake()->image('test.png'), 'productos/1', 'Prueba');
+    }
+
+    public function test_original_can_be_preserved_when_storage_closes_the_stream(): void
+    {
+        Storage::fake('public');
+        $public = Storage::disk('public');
+        $private = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $private->shouldReceive('exists')->once()->andReturn(false);
+        $private->shouldReceive('writeStream')->once()->andReturnUsing(function ($path, $stream) {
+            fclose($stream);
+            return true;
+        });
+        $private->shouldReceive('move')->once()->andReturn(true);
+        $private->shouldReceive('delete')->once()->andReturn(true);
+        Storage::shouldReceive('disk')->with('public')->andReturn($public);
+        Storage::shouldReceive('disk')->with('local')->andReturn($private);
+
+        $path = app(OptimizedImageService::class)->store(UploadedFile::fake()->image('test.png'), 'productos/1', 'Prueba');
+        $this->assertStringEndsWith('-1600.webp', $path);
+    }
+
+    public function test_legacy_image_can_be_copied_when_storage_closes_the_stream(): void
+    {
+        $public = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $private = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+        $public->shouldReceive('exists')->once()->andReturn(false);
+        $private->shouldReceive('exists')->once()->andReturn(true);
+        $private->shouldReceive('readStream')->once()->andReturnUsing(fn () => fopen('php://temp', 'r+'));
+        $public->shouldReceive('writeStream')->once()->andReturnUsing(function ($path, $stream) {
+            fclose($stream);
+            return true;
+        });
+        Storage::shouldReceive('disk')->with('public')->andReturn($public);
+        Storage::shouldReceive('disk')->with('local')->andReturn($private);
+
+        $this->assertSame('productos/1/foto.jpg', app(ImageUploadService::class)->formatExistingImageUrl('/storage/productos/1/foto.jpg'));
     }
 
     public function test_path_and_url_validation_rejects_unsafe_references(): void
