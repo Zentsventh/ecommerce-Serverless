@@ -28,17 +28,11 @@ class ProviderChain
             );
         }
 
-        // Limita intentos duplicados: como máximo una clave por proveedor y consulta.
-        $attemptedProviders = [];
         foreach ($providers as $provider) {
-            if (isset($attemptedProviders[$provider['name']])) {
-                continue;
-            }
             $cooldown = 'ai:quota:'.hash('sha256', $provider['name'].':'.$provider['key']);
             if (Cache::has($cooldown)) {
                 continue;
             }
-            $attemptedProviders[$provider['name']] = true;
 
             try {
                 if ($provider['name'] === 'gemini') {
@@ -55,7 +49,7 @@ class ProviderChain
                     }
                     $model = $geminiModel ?: config('chatbot.model');
                     $response = Http::withOptions(['verify' => config('services.gemini.ca_bundle') ?: config('http.ca_bundle') ?: true])
-                        ->withHeaders(['x-goog-api-key' => $provider['key']])->connectTimeout(2)->timeout(8)
+                        ->withHeaders(['x-goog-api-key' => $provider['key']])->connectTimeout(5)->timeout(30)
                         ->post(rtrim(config('omnichannel.gemini.base_url'), '/').'/'.$model.':generateContent', $payload);
                     if ($response->successful()) {
                         $content = $response->json('candidates.0.content');
@@ -78,7 +72,7 @@ class ProviderChain
                         ]], $tools);
                         $payload['tool_choice'] = 'auto';
                     }
-                    $response = Http::withToken($provider['key'])->connectTimeout(2)->timeout(8)
+                    $response = Http::withToken($provider['key'])->connectTimeout(5)->timeout(30)
                         ->post('https://api.groq.com/openai/v1/chat/completions', $payload);
                     if ($response->successful()) {
                         $message = $response->json('choices.0.message', []);
@@ -129,8 +123,8 @@ class ProviderChain
     {
         $slots = [
             ['name' => 'gemini', 'slot' => 1, 'key' => config('services.gemini.key')],
-            ['name' => 'gemini', 'slot' => 2, 'key' => config('services.gemini.secondary_key')],
             ['name' => 'groq', 'slot' => 3, 'key' => config('services.groq.key')],
+            ['name' => 'gemini', 'slot' => 2, 'key' => config('services.gemini.secondary_key')],
             ['name' => 'groq', 'slot' => 4, 'key' => config('services.groq.secondary_key')],
         ];
 

@@ -68,6 +68,11 @@ class ProcessWebChatbotMessageJob implements ShouldQueue
             $isAiGenerated = false;
         }
 
+        $current = $conversation->fresh();
+        if (! $current || $current->is_bot_paused || in_array($current->status, ['closed', 'resolved'], true)) {
+            return;
+        }
+
         $outboundMessage = DB::transaction(function () use ($conversation, $reply, $isAiGenerated) {
             $message = OmnichannelMessage::create([
                 'conversation_id' => $this->conversationId,

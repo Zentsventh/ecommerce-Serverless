@@ -11,6 +11,22 @@ use Tests\TestCase;
 
 class AiProviderChainTest extends TestCase
 {
+    public function test_uses_secondary_key_when_primary_key_fails(): void
+    {
+        config(['services.gemini.key' => 'primary', 'services.gemini.secondary_key' => 'secondary',
+            'services.groq.key' => null, 'services.groq.secondary_key' => null]);
+        Cache::flush();
+        $keys = [];
+        Http::fake(function ($request) use (&$keys) {
+            $keys[] = $request->header('x-goog-api-key')[0];
+            return count($keys) === 1 ? Http::response([], 429) : Http::response([
+                'candidates' => [['content' => ['role' => 'model', 'parts' => [['text' => 'Respuesta']]]]],
+            ]);
+        });
+        $result = app(ProviderChain::class)->generate('Ayuda', [['role' => 'user', 'parts' => [['text' => 'Hola']]]]);
+        $this->assertSame(['primary', 'secondary'], $keys);
+        $this->assertSame('Respuesta', $result['content']['parts'][0]['text']);
+    }
     public function test_tries_one_key_per_provider_after_rate_limits(): void
     {
         config(['services.gemini.key' => 'gemini-one', 'services.gemini.secondary_key' => 'gemini-two',

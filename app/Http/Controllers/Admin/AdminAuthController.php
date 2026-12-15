@@ -7,7 +7,6 @@ use App\Http\Requests\Admin\Auth\AdminLoginRequest;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 
@@ -42,14 +41,6 @@ class AdminAuthController extends Controller
 
             $request->session()->regenerate();
 
-            // Desloguear a este usuario de cualquier otra computadora/sesión activa
-            if (config('session.driver') === 'database') {
-                DB::table(config('session.table', 'sessions'))
-                    ->where('user_id', $user->id)
-                    ->where('id', '!=', $request->session()->getId())
-                    ->delete();
-            }
-
             if ($destination = $this->destination($user)) {
                 return $request->header('X-Inertia')
                     ? Inertia::location($destination)
@@ -68,7 +59,7 @@ class AdminAuthController extends Controller
     public function logout(Request $request)
     {
         Auth::guard('admin')->logout();
-        $request->session()->invalidate();
+        $request->session()->regenerate();
         $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');

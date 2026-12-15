@@ -65,6 +65,12 @@ class ConversationApiController extends Controller
         $user = auth()->user();
         $isAdmin = $user->roles()->where('nombre', 'admin')->exists();
 
+        if ($user->omnichannelConfig?->status === 'online') {
+            $assignments = app(TicketAssignmentService::class);
+            $assignments->processQueueForAgent($user);
+            $assignments->recoverUnassignedWhatsApp();
+        }
+
         $query = OmnichannelConversation::with(['contact.usuario', 'assignedUser'])
             ->orderBy('last_message_at', 'desc')
             ->orderBy('updated_at', 'desc');
@@ -218,6 +224,12 @@ class ConversationApiController extends Controller
             'content' => 'required|string|max:4096',
         ]);
         $content = $request->input('content');
+
+        // A human response takes over the conversation from the bot.
+        if ($conversation->status === 'bot_active') {
+            app(TicketAssignmentService::class)->handoffToHuman($conversation);
+            $conversation->refresh();
+        }
 
         // Crear el mensaje en BD
         $message = OmnichannelMessage::create([
@@ -523,6 +535,7 @@ class ConversationApiController extends Controller
             'time' => $msg->created_at->format('H:i'),
             'date_formatted' => $dateFormatted,
             'status' => $msg->status,
+            'errorMessage' => $msg->error_message,
             'isInternalNote' => (bool) $msg->is_internal_note,
             'isAiGenerated' => (bool) $msg->is_ai_generated,
         ];
@@ -550,10 +563,11 @@ class ConversationApiController extends Controller
                     'external_message_id' => $result['data']['messages'][0]['id'],
                     'status' => 'sent',
                 ]);
-            } elseif ($result['success']) {
+            } elseif ($result['success'] && $conversation->channel === 'web') {
                 $message->update(['status' => 'sent']);
             } else {
-                $errorMsg = $result['data']['error'] ?? 'Error desconocido al enviar';
+                $error = $result['data']['error'] ?? null;
+                $errorMsg = is_array($error) ? ($error['message'] ?? 'El canal rechazó el mensaje.') : ($error ?: 'El canal no confirmó el envío.');
                 $message->update(['status' => 'failed', 'error_message' => $errorMsg]);
                 Log::error('INBOX_SEND_ERROR', [
                     'channel' => $conversation->channel,
@@ -621,7 +635,7 @@ class ConversationApiController extends Controller
         $toUser = ConversationAccess::agent((int) $request->input('to_user_id'));
 
         app(TicketAssignmentService::class)->transferConversation(
-            $conversation, $toUser, $fromUser, $request->input('reason', '')
+            $conversation, $toUser, $fromUser, (string) $request->input('reason', '')
         );
 
         OmnichannelMessage::create([
