@@ -358,22 +358,27 @@ jobs:
             echo "::error::The candidate did not pass HTTPS health and storefront checks; production traffic stays on the prior revision."
             exit 1
           fi
-          node --input-type=module <<'NODE'
+          npm install --prefix "$RUNNER_TEMP/reverb-probe" --no-save --no-audit --no-fund --ignore-scripts ws@8.23.2
+          REVERB_PROBE_MODULE="$RUNNER_TEMP/reverb-probe/node_modules/ws" node <<'NODE'
+          const WebSocket = require(process.env.REVERB_PROBE_MODULE);
           const host = process.env.REVERB_HOST;
           const key = process.env.REVERB_APP_KEY;
-          const socket = new WebSocket(`wss://${host}/app/${encodeURIComponent(key)}?protocol=7&client=js&version=8.4.0&flash=false`);
-          const timeout = setTimeout(() => { socket.close(); process.exit(1); }, 15000);
-          socket.addEventListener('message', (message) => {
+          const socket = new WebSocket(
+            `wss://${host}/app/${encodeURIComponent(key)}?protocol=7&client=js&version=8.4.0&flash=false`,
+            { headers: { Origin: process.env.APP_URL } },
+          );
+          const timeout = setTimeout(() => { socket.terminate(); process.exit(1); }, 15000);
+          socket.on('message', (message) => {
             try {
-              if (JSON.parse(message.data).event === 'pusher:connection_established') {
+              if (JSON.parse(message.toString()).event === 'pusher:connection_established') {
                 clearTimeout(timeout);
                 console.log('Reverb WebSocket handshake succeeded.');
-                socket.close(1000);
+                socket.close();
                 process.exit(0);
               }
             } catch {}
           });
-          socket.addEventListener('error', () => { clearTimeout(timeout); process.exit(1); });
+          socket.on('error', () => { clearTimeout(timeout); console.error('Reverb WebSocket probe failed.'); process.exit(1); });
           NODE
           cutover=false
           rollback_traffic() {
