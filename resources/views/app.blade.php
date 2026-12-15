@@ -48,6 +48,12 @@
         <script type="application/ld+json">{!! json_encode($productSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
     @endif
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if(config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key') && config('broadcasting.connections.reverb.options.host'))
+        <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
+        <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
+        <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port', 443) }}">
+        <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme', 'https') }}">
+    @endif
     <title inertia>{{ $seoTitle }}</title>
     <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('favicon.png') }}?v={{ file_exists(public_path('favicon.png')) ? filemtime(public_path('favicon.png')) : '1' }}">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v={{ file_exists(public_path('favicon.ico')) ? filemtime(public_path('favicon.ico')) : '1' }}">

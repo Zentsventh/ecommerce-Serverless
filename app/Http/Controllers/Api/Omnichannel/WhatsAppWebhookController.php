@@ -69,7 +69,9 @@ class WhatsAppWebhookController extends Controller
                 $value = $change['value'] ?? [];
 
                 // Enviar TODO el payload al Job para que se procese asíncronamente
-                ProcessIncomingWebhookJob::dispatchSync($change);
+                ProcessIncomingWebhookJob::dispatch($change)
+                    ->onConnection('database')
+                    ->onQueue('default');
             }
         }
 

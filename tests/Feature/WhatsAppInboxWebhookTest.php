@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\Omnichannel\ProcessIncomingWebhookJob;
 use App\Jobs\Omnichannel\ProcessWhatsAppMediaJob;
 use App\Models\Permiso;
 use App\Models\Rol;
@@ -35,7 +36,7 @@ class WhatsAppInboxWebhookTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_signed_whatsapp_message_is_visible_in_the_admin_inbox_without_a_queue_worker(): void
+    public function test_signed_whatsapp_webhook_is_acknowledged_and_processed_idempotently_from_the_durable_queue(): void
     {
         DB::table('omnichannel_chatbot_config')->update(['is_bot_active' => false]);
         $payload = ['object' => 'whatsapp_business_account', 'entry' => [[
@@ -52,9 +53,16 @@ class WhatsAppInboxWebhookTest extends TestCase
         $this->call('POST', '/api/webhooks/whatsapp', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => $signature,
         ], $body)->assertOk();
+        $this->assertDatabaseCount('omnichannel_messages', 0);
+        $this->assertDatabaseCount('jobs', 1);
         $this->call('POST', '/api/webhooks/whatsapp', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => $signature,
         ], $body)->assertOk();
+        $this->assertDatabaseCount('jobs', 2);
+
+        $change = $payload['entry'][0]['changes'][0];
+        (new ProcessIncomingWebhookJob($change))->handle();
+        (new ProcessIncomingWebhookJob($change))->handle();
 
         $this->assertSame(1, DB::table('omnichannel_messages')->where('direction', 'inbound')->count());
         $conversation = DB::table('omnichannel_conversations')->first();
@@ -88,7 +96,7 @@ class WhatsAppInboxWebhookTest extends TestCase
         $this->assertDatabaseCount('omnichannel_messages', 0);
     }
 
-    public function test_bot_reply_is_queued_even_when_default_connection_is_sync(): void
+    public function test_bot_reply_is_queued_after_the_durable_webhook_job_runs(): void
     {
         config(['queue.default' => 'sync']);
         DB::table('omnichannel_chatbot_config')->update(['is_bot_active' => true]);
@@ -99,12 +107,15 @@ class WhatsAppInboxWebhookTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'secret-test'),
         ], $body)->assertOk();
+        $this->assertDatabaseCount('omnichannel_messages', 0);
+        $payload = json_decode($body, true);
+        (new ProcessIncomingWebhookJob($payload['entry'][0]['changes'][0]))->handle();
         $this->assertDatabaseHas('omnichannel_messages', ['external_message_id' => 'wamid.async-1', 'direction' => 'inbound']);
         $this->assertDatabaseHas('jobs', ['queue' => 'default']);
         $this->assertDatabaseMissing('omnichannel_messages', ['direction' => 'outbound']);
     }
 
-    public function test_media_message_appears_immediately_and_attachment_is_queued(): void
+    public function test_media_message_is_processed_from_the_webhook_queue_and_attachment_is_queued(): void
     {
         config(['queue.default' => 'database']);
         Storage::fake('local');
@@ -121,9 +132,12 @@ class WhatsAppInboxWebhookTest extends TestCase
             'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'secret-test'),
         ], $body)->assertOk();
 
+        $this->assertDatabaseCount('omnichannel_messages', 0);
+        (new ProcessIncomingWebhookJob($payload['entry'][0]['changes'][0]))->handle();
+
         $this->assertDatabaseHas('omnichannel_messages', ['external_message_id' => 'wamid.image-1',
             'message_type' => 'image', 'content' => '[Imagen]']);
-        $this->assertDatabaseCount('jobs', 1);
+        $this->assertDatabaseCount('jobs', 2);
 
         Http::fake([
             'graph.facebook.com/*' => Http::response(['url' => 'https://media.example/image']),

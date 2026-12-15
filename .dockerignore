@@ -1,21 +1,68 @@
+# ==============================================================================
+# KIMORA - Docker Build Context Exclusions (Seguridad y Optimización)
+# ==============================================================================
+
+# Control de versiones y CI/CD
 .git
-.github
+.gitignore
+.gitattributes
 .azure
-.env*
-!.env.example
-node_modules
-vendor
-storage/logs
-storage/framework/cache
-storage/framework/sessions
-storage/framework/views
-storage/app
-public/storage
-public/build
-public/hot
-tests
-docs
+.github
+.cpanel.yml
+
+# Secretos y configuraciones de entorno (NUNCA incorporar secretos en la imagen)
+.env
+.env.*
+auth.json
+*.enc
+*.dpapi
+*.key
+*.pem
+
+# Dependencias del host Windows (se reconstruyen nativamente en Linux)
+/vendor
+/node_modules
+
+# Compilaciones previas y enlaces simbólicos del host
+/public/build
+/public/hot
+/public/storage
+
+# Artefactos pesados de QA, pruebas, documentación y respaldos locales
+/qa
+/tests
+/docs
+/backups
+/.phpunit.cache
+.phpunit.result.cache
+phpunit.xml
+phpunit.mysql.xml
+phpstan.neon
+
+# Almacenamiento privado y cachés de runtime del host
+/bootstrap/cache/*.php
+/storage/*
+!/storage/app
+/storage/app/*
+!/storage/app/public
+/storage/app/public/*
+!/storage/app/public/productos
+
+# Volcados SQL, comprimidos, logs y archivos temporales de SO/IDE
 *.sql
 *.sql.gz
+*.sql.gz.enc
+*.bak
+*.dump
 *.zip
+*.tar
+*.tar.gz
 *.log
+/tmp
+/.idea
+/.vscode
+/.fleet
+/.nova
+/.zed
+.DS_Store
+Thumbs.db

@@ -6,14 +6,20 @@ window.Pusher = Pusher;
 window.axios = axios;
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
-if (import.meta.env.VITE_REVERB_APP_KEY) {
+const metaContent = (name) => document.querySelector(`meta[name="${name}"]`)?.content;
+const reverbKey = metaContent('reverb-app-key') || import.meta.env.VITE_REVERB_APP_KEY;
+const reverbHost = metaContent('reverb-host') || import.meta.env.VITE_REVERB_HOST;
+const reverbPort = metaContent('reverb-port') || import.meta.env.VITE_REVERB_PORT || 443;
+const reverbScheme = metaContent('reverb-scheme') || import.meta.env.VITE_REVERB_SCHEME || 'https';
+
+if (reverbKey && reverbHost) {
     window.Echo = new Echo({
         broadcaster: 'reverb',
-        key: import.meta.env.VITE_REVERB_APP_KEY,
-        wsHost: import.meta.env.VITE_REVERB_HOST ?? window.location.hostname,
-        wsPort: import.meta.env.VITE_REVERB_PORT ?? 8080,
-        wssPort: import.meta.env.VITE_REVERB_PORT ?? 8080,
-        forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'https') === 'https',
-        enabledTransports: (import.meta.env.VITE_REVERB_SCHEME ?? 'https') === 'https' ? ['wss'] : ['ws'],
+        key: reverbKey,
+        wsHost: reverbHost,
+        wsPort: reverbPort,
+        wssPort: reverbPort,
+        forceTLS: reverbScheme === 'https',
+        enabledTransports: reverbScheme === 'https' ? ['wss'] : ['ws'],
     });
 }
