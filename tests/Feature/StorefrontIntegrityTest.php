@@ -22,12 +22,12 @@ class StorefrontIntegrityTest extends TestCase
         config(['services.shippo.key' => null]);
         // Deliberately isolated SQLite fixtures: never migrate or seed the shop database.
         Schema::create('producto', function (Blueprint $t) {
-            $t->id(); $t->string('nombre'); $t->boolean('activo'); $t->softDeletes();
+            $t->id(); $t->string('nombre'); $t->string('slug')->nullable(); $t->boolean('activo'); $t->softDeletes();
             $t->text('descripcion')->nullable(); $t->integer('marca_id')->nullable();
         });
         Schema::create('variante', function (Blueprint $t) {
-            $t->id(); $t->unsignedBigInteger('producto_id'); $t->boolean('activo');
-            $t->decimal('precio', 12, 2); $t->softDeletes();
+            $t->id(); $t->unsignedBigInteger('producto_id'); $t->boolean('activo'); $t->string('sku')->nullable();
+            $t->decimal('precio', 12, 2); $t->decimal('precio_anterior', 12, 2)->nullable(); $t->softDeletes();
             $t->decimal('peso', 12, 2)->default(1);
             $t->decimal('shipping_length_cm', 10, 2)->nullable();
             $t->decimal('shipping_width_cm', 10, 2)->nullable();
@@ -36,6 +36,10 @@ class StorefrontIntegrityTest extends TestCase
         Schema::create('producto_imagen', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('producto_id'); $t->string('url'); $t->integer('orden')->default(0);
         });
+        Schema::create('marca', function (Blueprint $t) { $t->id(); $t->string('nombre'); $t->softDeletes(); });
+        Schema::create('categoria', function (Blueprint $t) { $t->id(); $t->string('nombre'); $t->string('slug')->nullable(); $t->softDeletes(); });
+        Schema::create('producto_categoria', function (Blueprint $t) { $t->unsignedBigInteger('producto_id'); $t->unsignedBigInteger('categoria_id'); });
+        Schema::create('producto_especificaciones', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('producto_id'); $t->string('clave'); $t->text('valor'); $t->timestamps(); });
         Schema::create('configuracion_sitio', function (Blueprint $t) { $t->id(); $t->string('clave'); $t->text('valor'); });
         Schema::create('stock_almacen', function (Blueprint $t) {
             $t->id(); $t->integer('almacen_id'); $t->integer('variante_id'); $t->integer('cantidad');
@@ -48,11 +52,11 @@ class StorefrontIntegrityTest extends TestCase
         Schema::create('producto_promocion', function (Blueprint $t) { $t->integer('producto_id'); $t->integer('promocion_id'); });
         Cache::flush();
         session()->start();
-        DB::table('producto')->insert(['id' => 1, 'nombre' => 'Producto de prueba', 'activo' => true]);
+        DB::table('producto')->insert(['id' => 1, 'nombre' => 'Producto de prueba', 'slug' => 'producto-de-prueba', 'activo' => true]);
         DB::table('variante')->insert([
-            ['id' => 1, 'producto_id' => 1, 'activo' => false, 'precio' => 1],
-            ['id' => 2, 'producto_id' => 1, 'activo' => true, 'precio' => 50],
-            ['id' => 3, 'producto_id' => 1, 'activo' => true, 'precio' => 80],
+            ['id' => 1, 'producto_id' => 1, 'activo' => false, 'precio' => 1, 'precio_anterior' => null],
+            ['id' => 2, 'producto_id' => 1, 'activo' => true, 'precio' => 50, 'precio_anterior' => 60],
+            ['id' => 3, 'producto_id' => 1, 'activo' => true, 'precio' => 80, 'precio_anterior' => null],
         ]);
         DB::table('stock_almacen')->insert(['almacen_id' => 1, 'variante_id' => 2, 'cantidad' => 3]);
     }
@@ -64,6 +68,36 @@ class StorefrontIntegrityTest extends TestCase
         $this->assertSame(2, session('cart.1.variante_id'));
         $this->assertSame(50.0, session('cart.1.precio'));
         $this->assertDatabaseCount('reservas_stock', 0); // Cart browsing does not hold stock; payment preparation does.
+    }
+
+    public function test_chatbot_reports_the_active_promotional_price(): void
+    {
+        $promotionId = DB::table('promociones')->insertGetId([
+            'activa' => true,
+            'tipo_descuento' => 'porcentaje',
+            'valor_descuento' => 10,
+        ]);
+        DB::table('producto_promocion')->insert(['producto_id' => 1, 'promocion_id' => $promotionId]);
+        DB::table('marca')->insert(['id' => 1, 'nombre' => 'DWT']);
+        DB::table('producto')->where('id', 1)->update(['marca_id' => 1]);
+        DB::table('producto_especificaciones')->insert(['producto_id' => 1, 'clave' => 'Potencia', 'valor' => '600W']);
+        DB::table('categoria')->insert(['id' => 1, 'nombre' => 'Abrasivos', 'slug' => 'abrasivos']);
+        DB::table('producto_categoria')->insert(['producto_id' => 1, 'categoria_id' => 1]);
+
+        $results = app(\App\Services\Chatbot\Tools\ProductSearchTool::class)->execute(['query' => 'Producto']);
+
+        $this->assertSame(45.0, $results[0]['precio_soles']);
+        $this->assertSame(60.0, $results[0]['precio_anterior_soles']);
+        $this->assertSame(25, $results[0]['descuento_porcentaje']);
+        $this->assertSame(3, $results[0]['stock_disponible']);
+        $this->assertSame('DWT', $results[0]['marca']);
+        $this->assertSame([['nombre' => 'Potencia', 'valor' => '600W']], $results[0]['especificaciones']);
+        $this->assertSame(['Abrasivos'], $results[0]['categorias']);
+        $this->assertSame(route('producto', ['slug' => 'producto-de-prueba']), $results[0]['url']);
+        $this->assertSame(1, count(app(\App\Services\Chatbot\Tools\ProductSearchTool::class)->execute(['query' => 'Abrasivos'])));
+        $this->assertSame(1, count(app(\App\Services\Chatbot\Tools\ProductSearchTool::class)->execute(['query' => 'DWT'])));
+        $this->assertSame(1, count(app(\App\Services\Chatbot\Tools\ProductSearchTool::class)->execute(['query' => '600W'])));
+        $this->assertNotEmpty(app(\App\Services\Chatbot\Tools\ProductSearchTool::class)->execute(['query' => '¿Qué productos venden?']));
     }
 
     public function test_inactive_product_cannot_be_added(): void
@@ -238,9 +272,6 @@ class StorefrontIntegrityTest extends TestCase
 
     public function test_search_preserves_synonyms_brand_category_and_all_word_matching(): void
     {
-        Schema::create('marca', function (Blueprint $t) { $t->id(); $t->string('nombre'); $t->softDeletes(); });
-        Schema::create('categoria', function (Blueprint $t) { $t->id(); $t->string('nombre'); $t->softDeletes(); });
-        Schema::create('producto_categoria', function (Blueprint $t) { $t->integer('producto_id'); $t->integer('categoria_id'); });
         DB::table('marca')->insert(['id' => 1, 'nombre' => 'Notebook Lenovo']);
         DB::table('categoria')->insert(['id' => 1, 'nombre' => 'Laptops']);
         DB::table('producto')->where('id', 1)->update(['descripcion' => 'Notebook Lenovo']);

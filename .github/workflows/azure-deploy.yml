@@ -1,18 +1,16 @@
 name: Azure production deployment
+
 on:
   workflow_dispatch:
-    inputs:
-      database_ready:
-        description: Confirm the database is restored or ready for Laravel migrations
-        required: true
-        default: false
-        type: boolean
+
 permissions:
   contents: read
   id-token: write
+
 concurrency:
   group: azure-production
   cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -50,6 +48,7 @@ jobs:
           php artisan key:generate --force
           php artisan test
       - run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
   deploy:
     needs: verify
     runs-on: ubuntu-latest
@@ -58,310 +57,359 @@ jobs:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
-      AZURE_MYSQL_LOCATION: ${{ vars.AZURE_MYSQL_LOCATION }}
-      APP_KEY: ${{ secrets.APP_KEY }}
-      DB_ADMIN_PASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
-      DB_APP_PASSWORD: ${{ secrets.DB_APP_PASSWORD }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_API_KEY_SECONDARY: ${{ secrets.GEMINI_API_KEY_SECONDARY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_API_KEY_SECONDARY: ${{ secrets.GROQ_API_KEY_SECONDARY }}
+      WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+      WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+      WHATSAPP_BUSINESS_ACCOUNT_ID: ${{ secrets.WHATSAPP_BUSINESS_ACCOUNT_ID }}
+      WHATSAPP_VERIFY_TOKEN: ${{ secrets.WHATSAPP_VERIFY_TOKEN }}
+      WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
+      WHATSAPP_API_VERSION: ${{ secrets.WHATSAPP_API_VERSION }}
+      REVERB_APP_ID: ${{ secrets.REVERB_APP_ID }}
+      REVERB_APP_KEY: ${{ secrets.REVERB_APP_KEY }}
+      REVERB_APP_SECRET: ${{ secrets.REVERB_APP_SECRET }}
     steps:
       - uses: actions/checkout@v5
-      - uses: Azure/setup-azd@v2.3.0
-      - name: Authenticate Azure CLI with GitHub OIDC
+      - name: Authenticate with Azure using GitHub OIDC
         uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Validate deployment configuration
+      - name: Validate deployment secrets
         shell: bash
         run: |
           set -euo pipefail
-          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_LOCATION AZURE_MYSQL_LOCATION APP_KEY DB_ADMIN_PASSWORD DB_APP_PASSWORD; do
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID GEMINI_API_KEY GEMINI_API_KEY_SECONDARY GROQ_API_KEY GROQ_API_KEY_SECONDARY WHATSAPP_TOKEN WHATSAPP_PHONE_NUMBER_ID WHATSAPP_BUSINESS_ACCOUNT_ID WHATSAPP_VERIFY_TOKEN WHATSAPP_APP_SECRET WHATSAPP_API_VERSION REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Required GitHub Environment variable or secret is missing: $name"
               exit 1
             fi
           done
-          if [[ ! "$APP_KEY" =~ ^base64:[A-Za-z0-9+/]+=*$ ]]; then
-            echo "::error::APP_KEY must be a Laravel base64 key."
+          if [[ ! "$WHATSAPP_PHONE_NUMBER_ID" =~ ^[0-9]+$ || ! "$WHATSAPP_BUSINESS_ACCOUNT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::WhatsApp Cloud API identifiers must be numeric."
             exit 1
           fi
-          if (( ${#DB_ADMIN_PASSWORD} < 20 )); then
-            echo "::error::DB_ADMIN_PASSWORD must contain at least 20 characters."
+          if [[ ! "$WHATSAPP_API_VERSION" =~ ^v[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::WHATSAPP_API_VERSION has an invalid format."
             exit 1
           fi
-          if (( ${#DB_APP_PASSWORD} < 32 )); then
-            echo "::error::DB_APP_PASSWORD must contain at least 32 characters."
-            exit 1
-          fi
-      - name: Authenticate with GitHub OIDC
-        run: azd auth login --client-id "$AZURE_CLIENT_ID" --tenant-id "$AZURE_TENANT_ID" --federated-credential-provider github
-      - name: Configure azd environment
-        run: azd env new production --subscription "$AZURE_SUBSCRIPTION_ID" --location "$AZURE_LOCATION" --no-prompt
-      - name: Set deployment secrets and database region
-        shell: bash
-        run: |
-          set -euo pipefail
-          azd env set APP_KEY "$APP_KEY" --environment production
-          azd env set DB_ADMIN_PASSWORD "$DB_ADMIN_PASSWORD" --environment production
-          azd env set DB_APP_PASSWORD "$DB_APP_PASSWORD" --environment production
-          azd env set DB_APP_USERNAME "kimora_app" --environment production
-          azd env set CREATE_DATABASE "false" --environment production
-          azd env set AZURE_MYSQL_LOCATION "$AZURE_MYSQL_LOCATION" --environment production
-      - name: Preserve the deployed app state during provisioning
+      - name: Capture current production state
+        id: live
         shell: bash
         run: |
           set -euo pipefail
           resource_group="rg-production"
-          default_image="mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
-          web_name="$(az containerapp list \
-            --resource-group "$resource_group" \
-            --query "[?starts_with(name, 'web-')].name | [0]" \
-            --output tsv 2>/dev/null || true)"
-          scheduler_name="$(az containerapp job list \
-            --resource-group "$resource_group" \
-            --query "[?starts_with(name, 'scheduler-')].name | [0]" \
-            --output tsv 2>/dev/null || true)"
-          ingress_external="false"
-          scheduler_cron="0 0 29 2 *"
-          container_image="$default_image"
-          database_app_user_active="false"
-          if [[ -n "$web_name" && "$web_name" != "None" ]]; then
-            current_ingress="$(az containerapp show \
-              --name "$web_name" \
-              --resource-group "$resource_group" \
-              --query 'properties.configuration.ingress.external' \
-              --output tsv)"
-            current_image="$(az containerapp show \
-              --name "$web_name" \
-              --resource-group "$resource_group" \
-              --query 'properties.template.containers[0].image' \
-              --output tsv)"
-            current_db_username="$(az containerapp show \
-              --name "$web_name" \
-              --resource-group "$resource_group" \
-              --query "properties.template.containers[0].env[?name=='DB_USERNAME'].value | [0]" \
-              --output tsv)"
-            if [[ "$current_ingress" == "true" || "$current_ingress" == "false" ]]; then
-              ingress_external="$current_ingress"
-            fi
-            if [[ -n "$current_image" && "$current_image" != "None" ]]; then
-              container_image="$current_image"
-            fi
-            if [[ "$current_db_username" == "kimora_app" ]]; then
-              database_app_user_active="true"
-            fi
-          fi
-          if [[ -n "$scheduler_name" && "$scheduler_name" != "None" ]]; then
-            current_cron="$(az containerapp job show \
-              --name "$scheduler_name" \
-              --resource-group "$resource_group" \
-              --query 'properties.configuration.scheduleTriggerConfig.cronExpression' \
-              --output tsv)"
-            if [[ -n "$current_cron" && "$current_cron" != "None" ]]; then
-              scheduler_cron="$current_cron"
-            fi
-          fi
-          azd env set WEB_INGRESS_EXTERNAL "$ingress_external" --environment production
-          azd env set SCHEDULER_CRON_EXPRESSION "$scheduler_cron" --environment production
-          azd env set CONTAINER_IMAGE "$container_image" --environment production
-          azd env set DATABASE_APP_USER_ACTIVE "$database_app_user_active" --environment production
-      - name: Provision Azure infrastructure
-        run: azd provision --environment production --no-prompt
-      - name: Authorize image push to ACR
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(azd env get-values --environment production)"
-          principal_id="$(az ad sp show --id "$AZURE_CLIENT_ID" --query id --output tsv)"
-          registry_id="$(az acr show --name "$AZURE_CONTAINER_REGISTRY_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query id --output tsv)"
-          role_assignment="$(az role assignment list \
-            --assignee-object-id "$principal_id" \
-            --scope "$registry_id" \
-            --query "[?roleDefinitionName=='AcrPush'].id | [0]" \
-            --output tsv)"
-          if [[ -z "$role_assignment" || "$role_assignment" == "None" ]]; then
-            az role assignment create \
-              --assignee-object-id "$principal_id" \
-              --assignee-principal-type ServicePrincipal \
-              --role AcrPush \
-              --scope "$registry_id" \
-              --output none
-          fi
-          az acr login --name "$AZURE_CONTAINER_REGISTRY_NAME"
-      - name: Build and deploy from GitHub runner
-        run: azd deploy --environment production --no-prompt
-      - name: Update Container Apps jobs to the deployed image
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(azd env get-values)"
-          web_image="$(az containerapp show \
-            --name "$WEB_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --query 'properties.template.containers[0].image' \
-            --output tsv)"
-          if [[ -z "$web_image" || "$web_image" == "null" ]]; then
-            echo "::error::Could not resolve the deployed web image."
+          web_name="$(az containerapp list --resource-group "$resource_group" --query "[?starts_with(name, 'web-')].name | [0]" --output tsv)"
+          scheduler_name="$(az containerapp job list --resource-group "$resource_group" --query "[?starts_with(name, 'scheduler-')].name | [0]" --output tsv)"
+          migrate_name="$(az containerapp job list --resource-group "$resource_group" --query "[?starts_with(name, 'migrate-')].name | [0]" --output tsv)"
+          if [[ -z "$web_name" || "$web_name" == "None" || -z "$scheduler_name" || "$scheduler_name" == "None" || -z "$migrate_name" || "$migrate_name" == "None" ]]; then
+            echo "::error::The existing production web, scheduler, and migration resources must be present."
             exit 1
           fi
-          az containerapp job update \
-            --name "$MIGRATE_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --image "$web_image"
-          az containerapp job update \
-            --name "$SCHEDULER_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --image "$web_image"
-      - name: Create the least-privilege application database user
-        if: ${{ inputs.database_ready }}
+          web_json="$(az containerapp show --name "$web_name" --resource-group "$resource_group" --output json)"
+          mode="$(jq -r '.properties.configuration.activeRevisionsMode' <<<"$web_json")"
+          traffic_count="$(jq -r '.properties.configuration.ingress.traffic | length' <<<"$web_json")"
+          previous_revision="$(jq -r '.properties.configuration.ingress.traffic[] | select(.weight == 100) | .revisionName' <<<"$web_json")"
+          if [[ "$mode" != "Multiple" || "$traffic_count" != "1" || -z "$previous_revision" ]]; then
+            echo "::error::Current production traffic is not a single 100% revision in Multiple mode; refusing to change it."
+            exit 1
+          fi
+          current_image="$(jq -r '.properties.template.containers[0].image' <<<"$web_json")"
+          registry_server="${current_image%%/*}"
+          registry_name="${registry_server%%.*}"
+          environment_id="$(jq -r '.properties.environmentId' <<<"$web_json")"
+          environment_name="${environment_id##*/}"
+          identity_id="$(jq -r '.identity.userAssignedIdentities | keys[0]' <<<"$web_json")"
+          identity_name="${identity_id##*/}"
+          key_vault_url="$(jq -r '.properties.configuration.secrets[] | select(.name == "app-key") | .keyVaultUrl' <<<"$web_json")"
+          key_vault_name="${key_vault_url#https://}"
+          key_vault_name="${key_vault_name%%.*}"
+          app_location="$(jq -r '.location' <<<"$web_json" | tr '[:upper:]' '[:lower:]' | tr ' ' '')"
+          env_value() {
+            jq -r --arg key "$1" '.properties.template.containers[0].env[] | select(.name == $key) | .value // empty' <<<"$web_json" | head -n 1
+          }
+          db_host="$(env_value DB_HOST)"
+          app_url="$(env_value APP_URL)"
+          db_database="$(env_value DB_DATABASE)"
+          db_username="$(env_value DB_USERNAME)"
+          storage_name="$(env_value AZURE_STORAGE_NAME)"
+          storage_container="$(env_value AZURE_STORAGE_CONTAINER)"
+          storage_private_container="$(env_value AZURE_STORAGE_PRIVATE_CONTAINER)"
+          if [[ -z "$db_host" || -z "$app_url" || -z "$db_database" || -z "$db_username" || -z "$storage_name" ]]; then
+            echo "::error::Could not preserve the current application or database configuration."
+            exit 1
+          fi
+          echo "PREVIOUS_WEB_REVISION=$previous_revision" >> "$GITHUB_ENV"
+          echo "WEB_NAME=$web_name" >> "$GITHUB_ENV"
+          echo "SCHEDULER_NAME=$scheduler_name" >> "$GITHUB_ENV"
+          echo "MIGRATE_NAME=$migrate_name" >> "$GITHUB_ENV"
+          echo "REGISTRY_NAME=$registry_name" >> "$GITHUB_ENV"
+          echo "REGISTRY_SERVER=$registry_server" >> "$GITHUB_ENV"
+          echo "CONTAINER_ENVIRONMENT=$environment_name" >> "$GITHUB_ENV"
+          echo "IDENTITY_NAME=$identity_name" >> "$GITHUB_ENV"
+          echo "IDENTITY_ID=$identity_id" >> "$GITHUB_ENV"
+          echo "KEY_VAULT_NAME=$key_vault_name" >> "$GITHUB_ENV"
+          echo "APP_LOCATION=$app_location" >> "$GITHUB_ENV"
+          echo "DB_HOST=$db_host" >> "$GITHUB_ENV"
+          echo "DB_DATABASE=$db_database" >> "$GITHUB_ENV"
+          echo "DB_USERNAME=$db_username" >> "$GITHUB_ENV"
+          echo "APP_URL=$app_url" >> "$GITHUB_ENV"
+          echo "AZURE_STORAGE_NAME=$storage_name" >> "$GITHUB_ENV"
+          echo "AZURE_STORAGE_CONTAINER=$storage_container" >> "$GITHUB_ENV"
+          echo "AZURE_STORAGE_PRIVATE_CONTAINER=$storage_private_container" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/deployment-backup"
+          jq 'del(.properties.configuration.secrets[].value)' <<<"$web_json" > "$RUNNER_TEMP/deployment-backup/web-before.json"
+          az containerapp job show --name "$scheduler_name" --resource-group "$resource_group" --output json > "$RUNNER_TEMP/deployment-backup/scheduler-before.json"
+          az containerapp job show --name "$migrate_name" --resource-group "$resource_group" --output json > "$RUNNER_TEMP/deployment-backup/migrate-before.json"
+          {
+            echo "## Production snapshot"
+            echo "- Web app: \`$web_name\`"
+            echo "- Previous revision: \`$previous_revision\`"
+            echo "- Environment: \`$environment_name\` ($app_location)"
+            echo "- Current image: \`$current_image\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and publish the commit image
+        id: image
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(azd env get-values --environment production)"
-          restore_migration_command() {
+          az acr login --name "$REGISTRY_NAME"
+          image_tag="$REGISTRY_SERVER/ecommerce-serverless/web-candidate:$GITHUB_SHA"
+          docker build --pull --tag "$image_tag" .
+          docker push "$image_tag"
+          digest="$(az acr repository show --name "$REGISTRY_NAME" --image "ecommerce-serverless/web-candidate:$GITHUB_SHA" --query digest --output tsv)"
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::Azure Container Registry did not return a valid image digest."
+            exit 1
+          fi
+          image_ref="$REGISTRY_SERVER/ecommerce-serverless/web-candidate@$digest"
+          echo "IMAGE_REF=$image_ref" >> "$GITHUB_ENV"
+          echo "image_ref=$image_ref" >> "$GITHUB_OUTPUT"
+          echo "- Published image: \`$image_ref\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy the persistent queue worker and Reverb service
+        shell: bash
+        run: |
+          set -euo pipefail
+          deployment_name="conversation-services-${GITHUB_SHA:0:10}"
+          parameter_file="$RUNNER_TEMP/conversation-services-parameters.json"
+          export DEPLOYMENT_PARAMETER_FILE="$parameter_file"
+          trap 'rm -f "$parameter_file"' EXIT
+          python - <<'PY'
+          import json, os
+
+          parameters = {
+              "location": os.environ["APP_LOCATION"],
+              "environmentName": os.environ["CONTAINER_ENVIRONMENT"],
+              "identityName": os.environ["IDENTITY_NAME"],
+              "registryName": os.environ["REGISTRY_NAME"],
+              "keyVaultName": os.environ["KEY_VAULT_NAME"],
+              "containerImage": os.environ["IMAGE_REF"],
+              "appUrl": os.environ["APP_URL"],
+              "dbHost": os.environ["DB_HOST"],
+              "dbDatabase": os.environ["DB_DATABASE"],
+              "dbUsername": os.environ["DB_USERNAME"],
+              "storageName": os.environ["AZURE_STORAGE_NAME"],
+              "storageContainer": os.environ["AZURE_STORAGE_CONTAINER"],
+              "storagePrivateContainer": os.environ["AZURE_STORAGE_PRIVATE_CONTAINER"],
+              "allowedOrigins": "ferreteriakimora.me",
+              "whatsappApiVersion": os.environ["WHATSAPP_API_VERSION"],
+              "geminiApiKey": os.environ["GEMINI_API_KEY"],
+              "geminiApiKeySecondary": os.environ["GEMINI_API_KEY_SECONDARY"],
+              "groqApiKey": os.environ["GROQ_API_KEY"],
+              "groqApiKeySecondary": os.environ["GROQ_API_KEY_SECONDARY"],
+              "whatsappToken": os.environ["WHATSAPP_TOKEN"],
+              "whatsappPhoneNumberId": os.environ["WHATSAPP_PHONE_NUMBER_ID"],
+              "whatsappBusinessAccountId": os.environ["WHATSAPP_BUSINESS_ACCOUNT_ID"],
+              "whatsappVerifyToken": os.environ["WHATSAPP_VERIFY_TOKEN"],
+              "whatsappAppSecret": os.environ["WHATSAPP_APP_SECRET"],
+              "reverbAppId": os.environ["REVERB_APP_ID"],
+              "reverbAppKey": os.environ["REVERB_APP_KEY"],
+              "reverbAppSecret": os.environ["REVERB_APP_SECRET"],
+          }
+          payload = {key: {"value": value} for key, value in parameters.items()}
+          fd = os.open(os.environ["DEPLOYMENT_PARAMETER_FILE"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+          with os.fdopen(fd, "w", encoding="utf-8") as stream:
+              json.dump(payload, stream)
+          PY
+          az deployment group create \
+            --name "$deployment_name" \
+            --resource-group rg-production \
+            --template-file infra/production-conversation-services.bicep \
+            --parameters "@$parameter_file" \
+            --output none
+          echo "WORKER_NAME=worker-kimora-mexico" >> "$GITHUB_ENV"
+          echo "REVERB_NAME=reverb-kimora-mexico" >> "$GITHUB_ENV"
+          reverb_host="$(az containerapp show --name reverb-kimora-mexico --resource-group rg-production --query properties.configuration.ingress.fqdn --output tsv)"
+          if [[ -z "$reverb_host" || "$reverb_host" == "None" ]]; then
+            echo "::error::Could not resolve the Reverb service hostname."
+            exit 1
+          fi
+          echo "REVERB_HOST=$reverb_host" >> "$GITHUB_ENV"
+      - name: Wait for the background services
+        shell: bash
+        run: |
+          set -euo pipefail
+          for app in "$WORKER_NAME" "$REVERB_NAME"; do
+            ready=false
+            for attempt in {1..24}; do
+              revision="$(az containerapp show --name "$app" --resource-group rg-production --query properties.latestRevisionName --output tsv)"
+              state="$(az containerapp revision show --name "$app" --resource-group rg-production --revision "$revision" --query properties.runningState --output tsv 2>/dev/null || true)"
+              if [[ "$state" == "Running" ]]; then
+                ready=true
+                break
+              fi
+              sleep 10
+            done
+            if [[ "$ready" != true ]]; then
+              echo "::error::Container App $app did not reach Running state."
+              exit 1
+            fi
+          done
+      - name: Configure secure integrations on the existing web app
+        shell: bash
+        run: |
+          set -euo pipefail
+          az containerapp secret set \
+            --name "$WEB_NAME" \
+            --resource-group rg-production \
+            --secrets \
+              "gemini-api-key=$GEMINI_API_KEY" \
+              "gemini-api-key-alt=$GEMINI_API_KEY_SECONDARY" \
+              "groq-api-key=$GROQ_API_KEY" \
+              "groq-api-key-alt=$GROQ_API_KEY_SECONDARY" \
+              "whatsapp-token=$WHATSAPP_TOKEN" \
+              "whatsapp-phone-id=$WHATSAPP_PHONE_NUMBER_ID" \
+              "whatsapp-waba-id=$WHATSAPP_BUSINESS_ACCOUNT_ID" \
+              "whatsapp-verify=$WHATSAPP_VERIFY_TOKEN" \
+              "whatsapp-app-secret=$WHATSAPP_APP_SECRET" \
+              "reverb-app-id=$REVERB_APP_ID" \
+              "reverb-app-key=$REVERB_APP_KEY" \
+              "reverb-app-secret=$REVERB_APP_SECRET" \
+            --output none
+          az containerapp update \
+            --name "$WEB_NAME" \
+            --resource-group rg-production \
+            --image "$IMAGE_REF" \
+            --set-env-vars \
+              APP_NAME=KIMORA \
+              APP_LOCALE=es \
+              APP_TIMEZONE=America/Lima \
+              ASSET_URL="$APP_URL" \
+              GEMINI_API_KEY=secretref:gemini-api-key \
+              GEMINI_API_KEY_SECONDARY=secretref:gemini-api-key-alt \
+              GROQ_API_KEY=secretref:groq-api-key \
+              GROQ_API_KEY_SECONDARY=secretref:groq-api-key-alt \
+              WHATSAPP_TOKEN=secretref:whatsapp-token \
+              WHATSAPP_PHONE_NUMBER_ID=secretref:whatsapp-phone-id \
+              WHATSAPP_BUSINESS_ACCOUNT_ID=secretref:whatsapp-waba-id \
+              WHATSAPP_VERIFY_TOKEN=secretref:whatsapp-verify \
+              WHATSAPP_APP_SECRET=secretref:whatsapp-app-secret \
+              WHATSAPP_API_VERSION="$WHATSAPP_API_VERSION" \
+              WHATSAPP_MEDIA_DISK=local \
+              BROADCAST_CONNECTION=reverb \
+              REVERB_APP_ID=secretref:reverb-app-id \
+              REVERB_APP_KEY=secretref:reverb-app-key \
+              REVERB_APP_SECRET=secretref:reverb-app-secret \
+              REVERB_HOST="$REVERB_HOST" \
+              REVERB_PORT=443 \
+              REVERB_SCHEME=https \
+              REVERB_ALLOWED_ORIGINS=ferreteriakimora.me
+      - name: Update scheduled jobs to the deployed image
+        shell: bash
+        run: |
+          set -euo pipefail
+          az containerapp job update \
+            --name "$SCHEDULER_NAME" \
+            --resource-group rg-production \
+            --image "$IMAGE_REF" \
+            --command start-app \
+            --args scheduler-once
+          az containerapp job update \
+            --name "$MIGRATE_NAME" \
+            --resource-group rg-production \
+            --image "$IMAGE_REF"
+      - name: Test candidate and promote with rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          web_uri="$(az containerapp show --name "$WEB_NAME" --resource-group rg-production --query properties.configuration.ingress.fqdn --output tsv)"
+          candidate_revision="$(az containerapp show --name "$WEB_NAME" --resource-group rg-production --query properties.latestRevisionName --output tsv)"
+          if [[ -z "$candidate_revision" || "$candidate_revision" == "$PREVIOUS_WEB_REVISION" ]]; then
+            echo "::error::Could not identify a new web revision."
+            exit 1
+          fi
+          az containerapp ingress traffic set --name "$WEB_NAME" --resource-group rg-production --revision-weight "$PREVIOUS_WEB_REVISION=100" --output none
+          candidate_label="r${GITHUB_SHA:0:8}"
+          az containerapp revision label add --name "$WEB_NAME" --resource-group rg-production --revision "$candidate_revision" --label "$candidate_label" --output none
+          candidate_uri="${web_uri%%.*}---${candidate_label}.${web_uri#*.}"
+          candidate_ready=false
+          for attempt in {1..18}; do
+            if curl --fail --silent --show-error --output /dev/null "https://${candidate_uri}/up" \
+              && curl --fail --silent --show-error --output /dev/null "https://${candidate_uri}/"; then
+              candidate_ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$candidate_ready" != true ]]; then
+            echo "::error::The candidate did not pass HTTPS health and storefront checks; production traffic stays on the prior revision."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          const host = process.env.REVERB_HOST;
+          const key = process.env.REVERB_APP_KEY;
+          const socket = new WebSocket(`wss://${host}/app/${encodeURIComponent(key)}?protocol=7&client=js&version=8.4.0&flash=false`);
+          const timeout = setTimeout(() => { socket.close(); process.exit(1); }, 15000);
+          socket.addEventListener('message', (message) => {
+            try {
+              if (JSON.parse(message.data).event === 'pusher:connection_established') {
+                clearTimeout(timeout);
+                console.log('Reverb WebSocket handshake succeeded.');
+                socket.close(1000);
+                process.exit(0);
+              }
+            } catch {}
+          });
+          socket.addEventListener('error', () => { clearTimeout(timeout); process.exit(1); });
+          NODE
+          cutover=false
+          rollback_traffic() {
             local exit_code=$?
             trap - EXIT
-            if ! az containerapp job update \
-              --name "$MIGRATE_NAME" \
-              --resource-group "$AZURE_RESOURCE_GROUP" \
-              --command start-app \
-              --args migrate; then
-              echo "::error::Could not restore the migration job command."
-              exit 1
+            if [[ "$exit_code" -ne 0 && "$cutover" == true ]]; then
+              az containerapp ingress traffic set --name "$WEB_NAME" --resource-group rg-production --revision-weight "$PREVIOUS_WEB_REVISION=100" --output none || true
+              echo "Restored traffic to the previous healthy revision."
             fi
             exit "$exit_code"
           }
-          trap restore_migration_command EXIT
-          az containerapp job update \
-            --name "$MIGRATE_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --command php \
-            --args artisan cloud:ensure-app-database-user
-          execution_name="$(az containerapp job start \
-            --name "$MIGRATE_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --query name \
-            --output tsv)"
-          if [[ -z "$execution_name" || "$execution_name" == "None" ]]; then
-            echo "::error::Could not start the application database-user setup job."
-            exit 1
-          fi
-          bootstrap_succeeded=false
-          for attempt in {1..30}; do
-            status="$(az containerapp job execution show \
-              --name "$MIGRATE_NAME" \
-              --resource-group "$AZURE_RESOURCE_GROUP" \
-              --job-execution-name "$execution_name" \
-              --query properties.status \
-              --output tsv)"
-            case "$status" in
-              Succeeded)
-                bootstrap_succeeded=true
-                break
-                ;;
-              Failed|Canceled|Degraded)
-                echo "::error::Application database-user setup ended with status $status."
-                exit 1
-                ;;
-            esac
-            sleep 10
-          done
-          if [[ "$bootstrap_succeeded" == true ]]; then
-            echo "Least-privilege application database user is ready."
-            exit 0
-          fi
-          echo "::error::Timed out waiting for the application database-user setup job."
-          exit 1
-      - name: Switch web and scheduler to the application database user
-        if: ${{ inputs.database_ready }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(azd env get-values --environment production)"
-          az containerapp update \
-            --name "$WEB_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --set-env-vars "DB_USERNAME=$DB_APP_USERNAME" "DB_PASSWORD=secretref:db-app-password"
-          az containerapp job update \
-            --name "$SCHEDULER_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --set-env-vars "DB_USERNAME=$DB_APP_USERNAME" "DB_PASSWORD=secretref:db-app-password"
-      - name: Run database migrations after explicit database confirmation
-        if: ${{ inputs.database_ready }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(azd env get-values --environment production)"
-          execution_name="$(az containerapp job start \
-            --name "$MIGRATE_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --query name \
-            --output tsv)"
-          if [[ -z "$execution_name" || "$execution_name" == "None" ]]; then
-            echo "::error::Could not start the migration job."
-            exit 1
-          fi
-          for attempt in {1..60}; do
-            status="$(az containerapp job execution show \
-              --name "$MIGRATE_NAME" \
-              --resource-group "$AZURE_RESOURCE_GROUP" \
-              --job-execution-name "$execution_name" \
-              --query properties.status \
-              --output tsv)"
-            case "$status" in
-              Succeeded)
-                echo "Database migration completed successfully."
-                exit 0
-                ;;
-              Failed|Canceled|Degraded)
-                echo "::error::Database migration ended with status $status."
-                exit 1
-                ;;
-            esac
-            sleep 10
-          done
-          echo "::error::Timed out waiting for the database migration job."
-          exit 1
-      - name: Enable the public HTTPS endpoint after database confirmation
-        if: ${{ inputs.database_ready }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(azd env get-values --environment production)"
-          az containerapp job update \
-            --name "$SCHEDULER_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --cron-expression '* * * * *'
-          az containerapp ingress enable \
-            --name "$WEB_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --type external \
-            --target-port 8080
-      - name: Verify the public health endpoint
-        if: ${{ inputs.database_ready }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(azd env get-values --environment production)"
-          web_uri="$(az containerapp show \
-            --name "$WEB_NAME" \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --query 'properties.configuration.ingress.fqdn' \
-            --output tsv)"
+          trap rollback_traffic EXIT
+          az containerapp ingress traffic set --name "$WEB_NAME" --resource-group rg-production --revision-weight "$candidate_revision=100" --output none
+          cutover=true
           for attempt in {1..18}; do
-            if curl --fail --silent --show-error "https://${web_uri}/up" >/dev/null; then
-              if curl --fail --silent --show-error "https://${web_uri}/" >/dev/null; then
-                headers="$(curl --silent --show-error --head "https://${web_uri}/" | tr -d '\r')"
-                if grep -qi '^Strict-Transport-Security: max-age=31536000$' <<<"$headers"; then
-                  echo "Health and storefront smoke checks passed over HTTPS."
-                  exit 0
-                fi
-                echo "::error::The HTTPS response is missing the expected HSTS header."
-                exit 1
+            if curl --fail --silent --show-error --output /dev/null "https://ferreteriakimora.me/up" \
+              && curl --fail --silent --show-error --output /dev/null "https://ferreteriakimora.me/"; then
+              headers="$(curl --silent --show-error --head "https://ferreteriakimora.me/" | tr -d '\r')"
+              if grep -qi '^Strict-Transport-Security: max-age=31536000$' <<<"$headers"; then
+                az containerapp revision label remove --name "$WEB_NAME" --resource-group rg-production --label "$candidate_label" --yes --output none
+                echo "New revision serves the public domain; HTTPS and Reverb passed post-deployment checks."
+                echo "- Active web revision: \`$candidate_revision\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Active queue worker: \`$WORKER_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Reverb endpoint: \`wss://$REVERB_HOST\`" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
               fi
             fi
             sleep 10
           done
-          echo "::error::The deployed application did not pass its HTTPS health/storefront smoke checks."
+          echo "::error::The public domain failed after cutover; restoring the previous revision."
           exit 1
+      - name: Save production deployment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-production-${{ github.sha }}
+          path: ${{ runner.temp }}/deployment-backup/
+          if-no-files-found: ignore
+          retention-days: 30

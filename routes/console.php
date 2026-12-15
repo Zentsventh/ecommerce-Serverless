@@ -41,18 +41,3 @@ Schedule::call(function () {
     DB::table('order_notification_outbox')->where('status', 'sending')->where('updated_at', '<', now()->subMinutes(10))
         ->update(['status' => 'failed', 'error' => 'Proceso interrumpido: verifica la entrega antes de reintentar.', 'updated_at' => now()]);
 })->name('recover-order-notifications')->everyMinute()->withoutOverlapping();
-
-Schedule::command('queue:work storefront --queue=storefront --stop-when-empty --max-time=25 --tries=1 --timeout=90')
-    ->name('work-storefront-queue')
-    ->everyMinute()
-    ->withoutOverlapping();
-
-Schedule::command('queue:work chatbot --queue=chatbot --stop-when-empty --max-time=15 --tries=2 --timeout=60')
-    ->name('work-chatbot-queue')
-    ->everyMinute()
-    ->withoutOverlapping();
-
-Schedule::command('queue:work database --queue=default,omnichannel-realtime --stop-when-empty --max-time=15 --tries=2 --timeout=60')
-    ->name('work-default-queue')
-    ->everyMinute()
-    ->withoutOverlapping();
