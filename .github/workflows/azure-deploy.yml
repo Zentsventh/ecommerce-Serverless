@@ -399,7 +399,7 @@ jobs:
               && curl --fail --silent --show-error --output /dev/null "https://ferreteriakimora.me/"; then
               headers="$(curl --silent --show-error --head "https://ferreteriakimora.me/" | tr -d '\r')"
               if grep -qi '^Strict-Transport-Security: max-age=31536000$' <<<"$headers"; then
-                az containerapp revision label remove --name "$WEB_NAME" --resource-group rg-production --label "$candidate_label" --yes --output none
+                az containerapp revision label remove --name "$WEB_NAME" --resource-group rg-production --label "$candidate_label" --output none
                 echo "New revision serves the public domain; HTTPS and Reverb passed post-deployment checks."
                 echo "- Active web revision: \`$candidate_revision\`" >> "$GITHUB_STEP_SUMMARY"
                 echo "- Active queue worker: \`$WORKER_NAME\`" >> "$GITHUB_STEP_SUMMARY"
