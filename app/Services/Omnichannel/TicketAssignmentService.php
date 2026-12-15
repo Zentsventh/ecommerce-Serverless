@@ -29,8 +29,8 @@ class TicketAssignmentService
         })->whereHas('omnichannelConfig', fn ($q) => $q->where('status', 'online'))
             ->with(['omnichannelConfig', 'roles'])
             ->withCount(['omnichannelConversations as active_chats_count' => fn ($q) => $q->whereNotIn('status', ['resolved', 'closed'])])
-            ->get()->filter(fn ($agent) => $agent->active_chats_count < ($agent->omnichannelConfig->max_chats ?? 5))
-            ->sortBy(fn ($agent) => [$agent->roles->contains('nombre', 'admin') ? 1 : 0, $agent->active_chats_count, $agent->id])->first();
+            ->get()->filter(fn ($agent) => $agent->getAttribute('active_chats_count') < ($agent->omnichannelConfig->max_chats ?? 5))
+            ->sortBy(fn ($agent) => [$agent->roles->contains('nombre', 'admin') ? 1 : 0, $agent->getAttribute('active_chats_count'), $agent->id])->first();
     }
 
     /** Assign incoming WhatsApp conversations while preserving an enabled bot. */
