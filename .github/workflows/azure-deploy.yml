@@ -257,7 +257,7 @@ jobs:
             for attempt in {1..24}; do
               revision="$(az containerapp show --name "$app" --resource-group rg-production --query properties.latestRevisionName --output tsv)"
               state="$(az containerapp revision show --name "$app" --resource-group rg-production --revision "$revision" --query properties.runningState --output tsv 2>/dev/null || true)"
-              if [[ "$state" == "Running" ]]; then
+              if [[ "$state" == "Running" || "$state" == "RunningAtMaxScale" ]]; then
                 ready=true
                 break
               fi
