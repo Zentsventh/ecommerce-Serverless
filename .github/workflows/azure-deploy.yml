@@ -127,7 +127,7 @@ jobs:
           key_vault_url="$(jq -r '.properties.configuration.secrets[] | select(.name == "app-key") | .keyVaultUrl' <<<"$web_json")"
           key_vault_name="${key_vault_url#https://}"
           key_vault_name="${key_vault_name%%.*}"
-          app_location="$(jq -r '.location' <<<"$web_json" | tr '[:upper:]' '[:lower:]' | tr ' ' '')"
+          app_location="$(jq -r '.location' <<<"$web_json" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
           env_value() {
             jq -r --arg key "$1" '.properties.template.containers[0].env[] | select(.name == $key) | .value // empty' <<<"$web_json" | head -n 1
           }
