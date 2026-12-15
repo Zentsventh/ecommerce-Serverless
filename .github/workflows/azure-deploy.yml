@@ -111,9 +111,10 @@ jobs:
           fi
           web_json="$(az containerapp show --name "$web_name" --resource-group "$resource_group" --output json)"
           mode="$(jq -r '.properties.configuration.activeRevisionsMode' <<<"$web_json")"
-          traffic_count="$(jq -r '.properties.configuration.ingress.traffic | length' <<<"$web_json")"
+          full_weight_count="$(jq -r '[.properties.configuration.ingress.traffic[] | select((.weight // 0) == 100)] | length' <<<"$web_json")"
+          traffic_total="$(jq -r '[.properties.configuration.ingress.traffic[] | (.weight // 0)] | add // 0' <<<"$web_json")"
           previous_revision="$(jq -r '.properties.configuration.ingress.traffic[] | select(.weight == 100) | .revisionName' <<<"$web_json")"
-          if [[ "$mode" != "Multiple" || "$traffic_count" != "1" || -z "$previous_revision" ]]; then
+          if [[ "$mode" != "Multiple" || "$full_weight_count" != "1" || "$traffic_total" != "100" || -z "$previous_revision" ]]; then
             echo "::error::Current production traffic is not a single 100% revision in Multiple mode; refusing to change it."
             exit 1
           fi
