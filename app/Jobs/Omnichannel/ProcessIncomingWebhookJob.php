@@ -12,6 +12,7 @@ use App\Models\Omnichannel\OmnichannelContact;
 use App\Models\Omnichannel\OmnichannelConversation;
 use App\Models\Omnichannel\OmnichannelMessage;
 use App\Services\Features\FeatureFlags;
+use App\Services\Omnichannel\TicketAssignmentService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -107,10 +108,26 @@ class ProcessIncomingWebhookJob implements ShouldQueue
         $contact->update(['last_interaction_at' => now()]);
 
         // Buscar o crear conversación
-        $conversation = OmnichannelConversation::firstOrCreate(
-            ['contact_id' => $contact->id, 'channel' => 'whatsapp'],
-            ['status' => 'bot_active', 'priority' => 'normal', 'message_count' => 0, 'unread_count' => 0]
-        );
+        $conversation = OmnichannelConversation::where('contact_id', $contact->id)
+            ->where('channel', 'whatsapp')->whereNotIn('status', ['resolved', 'closed'])
+            ->latest('id')->first();
+        if (! $conversation) {
+            $conversation = OmnichannelConversation::create([
+                'contact_id' => $contact->id, 'channel' => 'whatsapp', 'status' => 'bot_active',
+                'priority' => 'normal', 'message_count' => 0, 'unread_count' => 0,
+            ]);
+        }
+
+        $settings = ChatbotConfig::first();
+        $botEnabled = $conversation->status === 'bot_active' && ! $conversation->is_bot_paused
+            && (bool) ($settings?->is_bot_active);
+        if (! $conversation->assigned_user_id) {
+            app(TicketAssignmentService::class)->assignIncoming($conversation, $botEnabled);
+            $conversation->refresh();
+        } elseif (! $botEnabled && $conversation->status === 'bot_active') {
+            app(TicketAssignmentService::class)->handoffToHuman($conversation);
+            $conversation->refresh();
+        }
 
         // Guardar mensaje
         $inboundMessage = OmnichannelMessage::create([
@@ -153,7 +170,6 @@ class ProcessIncomingWebhookJob implements ShouldQueue
 
         // Respuesta automática del bot
         if ($conversation->status === 'bot_active' && $from && $type === 'text') {
-            $settings = ChatbotConfig::first();
             if ($settings && $settings->is_bot_active) {
                 ProcessWhatsAppMessageJob::dispatch($inboundMessage->id)->onConnection('database')->onQueue('default');
             }

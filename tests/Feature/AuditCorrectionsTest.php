@@ -90,6 +90,32 @@ class AuditCorrectionsTest extends TestCase
         $this->assertDatabaseCount('omnichannel_messages', 0);
     }
 
+    public function test_transfer_with_empty_optional_reason_pauses_the_bot(): void
+    {
+        $actor = Usuario::factory()->create(['estado' => 'activo']);
+        $actor->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        $target = Usuario::factory()->create(['estado' => 'activo']);
+        $target->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        $conversation = $this->conversation();
+        $this->actingAs($actor, 'admin')->postJson('/admin/api/omnichannel/conversations/'.$conversation->id.'/transfer', [
+            'to_user_id' => $target->id, 'reason' => null,
+        ])->assertOk();
+        $this->assertSame($target->id, $conversation->fresh()->assigned_user_id);
+        $this->assertSame('human_active', $conversation->fresh()->status);
+        $this->assertTrue($conversation->fresh()->is_bot_paused);
+    }
+
+    public function test_store_logout_keeps_the_admin_session(): void
+    {
+        $admin = Usuario::factory()->create(['estado' => 'activo']);
+        $admin->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        $customer = Usuario::factory()->create();
+        $this->actingAs($customer, 'web')->actingAs($admin, 'admin');
+        $this->post('/logout')->assertRedirect();
+        $this->assertAuthenticatedAs($admin, 'admin');
+        $this->assertGuest('web');
+    }
+
     public function test_legacy_cleanup_preserves_populated_tables(): void
     {
         if (! Schema::hasTable('gastos')) Schema::create('gastos', function (Blueprint $table) { $table->id(); $table->string('concepto'); $table->decimal('monto'); $table->date('fecha_gasto'); });

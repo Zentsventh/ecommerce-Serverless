@@ -949,7 +949,7 @@ function InboxIndex() {
 
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.message || `Error ${res.status}`);
+                throw new Error(res.status === 401 ? 'Tu sesión del panel terminó. Inicia sesión nuevamente; tu respuesta quedó guardada.' : (errorData.message || `Error ${res.status}`));
             }
 
             const data = await res.json();
@@ -960,7 +960,7 @@ function InboxIndex() {
                 if (data.message?.status === 'failed') {
                     saveDraft(conversationId,currentMode,content);
                     if (activeConvRef.current?.id === conversationId && replyModeRef.current === currentMode) setMessageInput(content);
-                    showToast('El canal no pudo entregar el mensaje. Tu respuesta se conserva para reintentar.', 'error');
+                    showToast(`${data.message?.errorMessage || 'El canal no pudo entregar el mensaje.'} Tu respuesta se conserva para reintentar.`, 'error');
                 }
                 if (currentMode === 'note') showToast('Nota interna añadida', 'success');
             } else {
@@ -1111,7 +1111,10 @@ function InboxIndex() {
                 },
                 body: JSON.stringify({ to_user_id: toUserId, reason })
             });
-            if (!res.ok) throw new Error('No se pudo transferir la conversación');
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(res.status === 401 ? 'Tu sesión del panel terminó. Inicia sesión nuevamente.' : (errorData.message || 'No se pudo transferir la conversación.'));
+            }
             if (res.ok) {
                 if (!isSupervisor && Number(toUserId) !== Number(auth?.user?.id)) {
                     saveDraft(activeConv.id,replyMode,messageInput); activeConvRef.current=null; setActiveConv(null); setMessages([]); setMessageInput(''); setContactProfile(null); setIsMobileChatOpen(false);
@@ -1125,7 +1128,7 @@ function InboxIndex() {
                 fetchConversations();
                 fetchAgentStatus();
             }
-        } catch (e) { showToast('Error al transferir conversación', 'error'); }
+        } catch (e) { showToast(e.message, 'error'); }
     };
 
     const handleCloseWithReason = async (reason) => {

@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use App\Services\Omnichannel\WhatsAppMediaService;
+use App\Services\Omnichannel\TicketAssignmentService;
+use App\Models\Omnichannel\OmnichannelAgentConfig;
 use Tests\TestCase;
 
 class WhatsAppInboxWebhookTest extends TestCase
@@ -26,6 +28,85 @@ class WhatsAppInboxWebhookTest extends TestCase
             'omnichannel.whatsapp.token' => 'access-test',
             'omnichannel.whatsapp.phone_number_id' => '1234567890',
             'broadcasting.default' => 'null']);
+    }
+
+    public function test_incoming_conversations_are_assigned_to_available_staff_and_visible_to_admin(): void
+    {
+        DB::table('omnichannel_chatbot_config')->update(['is_bot_active' => false]);
+        $admin = Usuario::factory()->create(['estado' => 'activo']);
+        $admin->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        OmnichannelAgentConfig::create(['usuario_id' => $admin->id, 'status' => 'online', 'max_chats' => 5]);
+        $role = Rol::firstOrCreate(['nombre' => 'atencion_digital']);
+        $permission = Permiso::firstOrCreate(['nombre' => 'gestionar_omnichannel']);
+        $role->permisos()->syncWithoutDetaching([$permission->id]);
+        $agent = Usuario::factory()->create(['estado' => 'activo']);
+        $agent->roles()->attach($role->id);
+        OmnichannelAgentConfig::create(['usuario_id' => $agent->id, 'status' => 'online', 'max_chats' => 1]);
+        $change = ['field' => 'messages', 'value' => ['messages' => [[
+            'from' => '51999111222', 'id' => 'wamid.assigned', 'type' => 'text', 'text' => ['body' => 'Hola'],
+        ]]]];
+        (new ProcessIncomingWebhookJob($change))->handle();
+        $conversation = DB::table('omnichannel_conversations')->first();
+        $this->assertSame($agent->id, $conversation->assigned_user_id);
+        $this->assertSame('human_active', $conversation->status);
+        $this->actingAs($agent, 'admin')->getJson('/admin/api/omnichannel/conversations?channel=whatsapp')
+            ->assertOk()->assertJsonPath('data.0.id', $conversation->id);
+        $this->actingAs($admin, 'admin')->getJson('/admin/api/omnichannel/conversations?channel=whatsapp')
+            ->assertOk()->assertJsonPath('data.0.id', $conversation->id);
+
+        DB::table('omnichannel_conversations')->where('id', $conversation->id)->update(['status' => 'closed']);
+        $change['value']['messages'][0]['id'] = 'wamid.new';
+        (new ProcessIncomingWebhookJob($change))->handle();
+        $this->assertDatabaseCount('omnichannel_conversations', 2);
+        $this->assertDatabaseHas('omnichannel_conversations', ['assigned_user_id' => $agent->id, 'status' => 'human_active']);
+    }
+
+    public function test_waiting_message_is_assigned_when_agent_becomes_available(): void
+    {
+        DB::table('omnichannel_chatbot_config')->update(['is_bot_active' => false]);
+        $change = ['field' => 'messages', 'value' => ['messages' => [[
+            'from' => '51999111222', 'id' => 'wamid.waiting', 'type' => 'text', 'text' => ['body' => 'Hola'],
+        ]]]];
+        (new ProcessIncomingWebhookJob($change))->handle();
+        $this->assertDatabaseHas('omnichannel_conversations', ['status' => 'waiting', 'assigned_user_id' => null]);
+        $agent = Usuario::factory()->create(['estado' => 'activo']);
+        $agent->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        OmnichannelAgentConfig::create(['usuario_id' => $agent->id, 'status' => 'online', 'max_chats' => 1]);
+        app(TicketAssignmentService::class)->processQueueForAgent($agent);
+        $this->assertDatabaseHas('omnichannel_conversations', ['status' => 'human_active', 'assigned_user_id' => $agent->id]);
+        $this->assertDatabaseCount('omnichannel_queues', 0);
+    }
+
+    public function test_enabled_bot_is_assigned_without_stopping_it_and_occupies_capacity(): void
+    {
+        DB::table('omnichannel_chatbot_config')->update(['is_bot_active' => true]);
+        $agent = Usuario::factory()->create(['estado' => 'activo']);
+        $agent->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        OmnichannelAgentConfig::create(['usuario_id' => $agent->id, 'status' => 'online', 'max_chats' => 1]);
+        $change = ['field' => 'messages', 'value' => ['messages' => [[
+            'from' => '51999111222', 'id' => 'wamid.bot1', 'type' => 'text', 'text' => ['body' => 'Hola'],
+        ]]]];
+        (new ProcessIncomingWebhookJob($change))->handle();
+        $this->assertDatabaseHas('omnichannel_conversations', ['status' => 'bot_active', 'assigned_user_id' => $agent->id, 'is_bot_paused' => false]);
+        $change['value']['messages'][0]['from'] = '51999111223';
+        $change['value']['messages'][0]['id'] = 'wamid.bot2';
+        (new ProcessIncomingWebhookJob($change))->handle();
+        $this->assertDatabaseHas('omnichannel_conversations', ['status' => 'bot_active', 'assigned_user_id' => null]);
+        $this->assertDatabaseCount('omnichannel_queues', 1);
+    }
+
+    public function test_meta_error_is_saved_as_text_for_the_failed_message(): void
+    {
+        $admin = Usuario::factory()->create(['estado' => 'activo']);
+        $admin->roles()->attach(Rol::firstOrCreate(['nombre' => 'admin']));
+        $contact = \App\Models\Omnichannel\OmnichannelContact::create(['name' => 'Cliente', 'phone_number' => '51999111222']);
+        $conversation = \App\Models\Omnichannel\OmnichannelConversation::create([
+            'contact_id' => $contact->id, 'channel' => 'whatsapp', 'status' => 'human_active', 'priority' => 'normal',
+        ]);
+        Http::fake(['graph.facebook.com/*' => Http::response(['error' => ['message' => 'Token inválido', 'code' => 190]], 400)]);
+        $this->actingAs($admin, 'admin')->postJson('/admin/api/omnichannel/conversations/'.$conversation->id.'/messages', ['content' => 'Hola'])
+            ->assertOk()->assertJsonPath('message.status', 'failed')->assertJsonPath('message.errorMessage', 'Token inválido');
+        $this->assertDatabaseHas('omnichannel_messages', ['status' => 'failed', 'error_message' => 'Token inválido']);
     }
 
     public function test_meta_can_verify_the_public_callback(): void

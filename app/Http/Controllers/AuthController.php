@@ -59,8 +59,8 @@ class AuthController extends Controller
             $user = Auth::user();
             
             if ($user->estado === 'bloqueado') {
-                Auth::logout();
-                $request->session()->invalidate();
+                Auth::guard('web')->logout();
+                $request->session()->regenerate();
                 $request->session()->regenerateToken();
                 return back()->withErrors(['email' => 'Tu cuenta ha sido bloqueada. Contacta con soporte.'])->onlyInput('email');
             }
@@ -88,9 +88,9 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
-        Auth::logout();
+        Auth::guard('web')->logout();
 
-        $request->session()->invalidate();
+        $request->session()->regenerate();
         $request->session()->regenerateToken();
 
         return redirect('/?login=1');

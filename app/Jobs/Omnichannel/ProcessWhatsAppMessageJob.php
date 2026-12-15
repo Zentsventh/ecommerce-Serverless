@@ -98,6 +98,8 @@ RULES;
             $settings->ai_temperature ?? 0.7
         );
 
+        if ($conversation->fresh()?->status !== 'bot_active') return;
+
         // Procesar la respuesta (siempre array con type, data, tokens, duration_ms)
         $tokens = $response['tokens'] ?? 0;
         $durationMs = (int) ($response['duration_ms'] ?? 0);
